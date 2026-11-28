@@ -31,8 +31,7 @@ internal data class RouteCosts(
 
 /**
  * What differs between a belt and a pipe tunnel: the reach and the underground entity, whether a
- * tunnel may start anywhere, whether the route may reverse, and the straight surface run a landing
- * needs before the next tunnel.
+ * tunnel may start anywhere, and the straight surface run a landing needs before the next tunnel.
  */
 internal data class TunnelRules(
     /** Maximum length of a run, matching the prototype's `max_distance`. */
@@ -41,8 +40,6 @@ internal data class TunnelRules(
     val undergroundType: String,
     /** Whether a tunnel may only be started over an obstacle (belts) or anywhere (pipes). */
     val tunnelOnlyWhenBlocked: Boolean,
-    /** Whether the route may immediately reverse into the tile it came from. */
-    val forbidReverse: Boolean = true,
     /**
      * How many straight surface tiles a tunnel landing must run before the next tunnel may start.
      * An exit can join the next entrance directly, but a belt route keeps one surface tile for
@@ -64,5 +61,10 @@ internal data class RouteRequest(
     val to: Coordinate,
     val allowed: (Coordinate, Direction) -> Boolean,
     val profile: RouteProfile,
-    val strictStart: Boolean = false,
+    /**
+     * Whether the route may begin with an underground run. False when [from] is an entity the
+     * caller already owns — an existing pipe, a marker's source tile, a splitter's output — because
+     * that tile cannot become a tunnel end.
+     */
+    val startTunnel: Boolean,
 )

@@ -103,7 +103,11 @@ internal class LayoutBoard(
     fun isFree(coordinate: Coordinate) = grid[coordinate]?.entity == null
 
     fun isReserved(coordinate: Coordinate) =
-        grid[coordinate]?.reserved == true || rowReservations.isReserved(coordinate)
+        grid[coordinate]?.reserved == true || rowReservations.isReserved(coordinate.x, coordinate.y)
+
+    /** The tile query without building a [Coordinate], for hot route neighbors. */
+    fun isReserved(x: Int, y: Int) =
+        rowReservations.isReserved(x, y) || grid[Coordinate(x, y)]?.reserved == true
 
     /** Marks [coordinate] as needed by a feed or source of [material]. */
     fun reserve(coordinate: Coordinate, material: Material, approach: Boolean = false) {
@@ -172,8 +176,7 @@ internal class RowReservations {
         sections[y] = Section(fromX, material)
     }
 
-    fun isReserved(coordinate: Coordinate) =
-        sections[coordinate.y]?.let { coordinate.x >= it.fromX } == true
+    fun isReserved(x: Int, y: Int) = sections[y]?.let { x >= it.fromX } == true
 
     fun materialAt(coordinate: Coordinate) =
         sections[coordinate.y]?.takeIf { coordinate.x >= it.fromX }?.material
@@ -184,3 +187,10 @@ internal class RowReservations {
 /** Reserves [y] from [fromX] east for [material], so only a tunnel may cross it there. */
 internal fun LayoutBoard.reserveRow(y: Int, fromX: Int, material: Material) =
     rowReservations.reserve(y, fromX, material)
+
+/**
+ * Whether a tile beside [x]/[y] is reserved, checked north, east, south and west. Reading the four
+ * neighbors directly avoids the list and four [Coordinate]s `Coordinate.neighbors.any` allocates.
+ */
+internal fun LayoutBoard.hasReservedNeighbor(x: Int, y: Int) =
+    isReserved(x, y - 1) or isReserved(x + 1, y) or isReserved(x, y + 1) or isReserved(x - 1, y)

@@ -96,8 +96,9 @@ internal class SplitDeliveryRouter(
                     candidate.exit,
                     candidate.direction,
                     sink.feed,
-                    rules.allowed(material, sink, splitterTiles),
-                    strictStart = true,
+                    // the branch may not come back onto its own exit: that would leave a dead end
+                    rules.allowed(material, sink, splitterTiles + candidate.exit),
+                    startTunnel = false,
                 ) ?: continue
             // a branch that reuses one of its own belt tiles would lose the belt it already placed
             val nodes = listOf(candidate.exit) + segment

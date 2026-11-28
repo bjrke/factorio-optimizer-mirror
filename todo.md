@@ -148,43 +148,6 @@ and asserts `entityAt`/`isReserved`/`removeAt` after `replaceAll`; a
 `RowReservations` case with negative and sparse rows; the full layout suite
 (every golden URL and blueprint) unchanged.
 
-### Key the route search by packed node ids
-
-Delivered-feed routing is 50% of the run (9,086 samples) and 68% of it is hash
-traffic. `RouteSearch.relax` is 2,773 inclusive samples (15%) and
-`expandSurface` 6,006 (33%); `gScore`
-(`blueprint/placing/route/RouteSearch.kt:84`) and `previous` (`:85`) are keyed
-by the three-component data class `RouteNode` (`:41`), and
-`HashMap.getNode` is 4,642 self samples (26%). `RouteNode.equals` itself is
-only 13 self samples now, but a fresh `RouteNode` and `Coordinate` are
-allocated for every expansion attempt and the `Int` score is boxed. The
-allocation is `TileGeometryKt.getNeighbors` 14,138 MB plus the four helpers
-(south 13,254, north 12,466, east 12,320, west 10,595 MB), `Coordinate.plus`
-15,756 MB and `Integer.valueOf` 12,337 MB. `MAX_ROUTE_EXPANSIONS` is 1,000,000
-per route (`:34`), so a route that never fits burns the full budget in hash
-lookups.
-
-Encode a node as one `Int`/`Long` instead: `x` is bounded by
-`ROUTE_WEST_BOUND..eastBound`, `y` by `northBound..southBound`, the heading is
-one of four ordinals and `straight` is a small int, so the region size is known
-once per search. Use a small int-keyed open-addressing map owned by the route
-package (commonMain has no primitive map) for `gScore`, and store the
-predecessor as a packed key too; keep `RouteNode` only for `reconstructRoute`.
-`RouteSearch.kt:134` also computes `surface.neighbors.any(board::isReserved)`,
-which allocates an `ArrayList` plus four `Coordinate`s per expansion
-(`TileGeometry.kt:53`); replace it with the four ordered checks against the
-int-based board query from the dense-grid item. The documented neighbor order
-(north, east, south, west) and the `MAX_ROUTE_EXPANSIONS` cap stay as they are.
-Let `MinHeap` compare through the element's own `compareTo` when no comparator
-is passed (`MinHeap.kt:87`) — the comparator lambda is 830 self samples (5%),
-and `siftDown`/`siftUp` add 304 + 106; drop the second write of the element in
-`add` (`MinHeap.kt:24-25`).
-
-Add tests: a routing unit case where two nodes differ only in `straight` and
-must not share a `gScore` entry, one where they differ only in heading, one
-where two nodes from different regions must not collide when the packing is
-wrong, and the existing routing and golden layout suites unchanged.
-
 ### Reuse the band-search feed windows
 
 Band search is down to 9% of the run (1,688 samples, only 132 hash samples)

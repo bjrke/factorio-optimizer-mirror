@@ -1,11 +1,10 @@
 package de.bjrke.factorio.optimizer.common.blueprint.printing
 
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidRowPlan
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
-import de.bjrke.factorio.optimizer.common.core.model.east
-import de.bjrke.factorio.optimizer.common.core.model.west
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.petroleum
 import de.bjrke.factorio.optimizer.common.fixtures.sulfurRecipe
@@ -124,28 +123,19 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         }
 
     /**
-     * The assembling machine 1 takes fluid through a side pipe, and no port table lists it, so the
-     * feed falls back to the machine's side edge. That edge faces no lane and no belt, so the fluid
-     * still reaches the machine through exactly one pipe.
+     * A machine the port table does not name takes no fluid: the assembling machine 1 has no pipe
+     * connection, and no generated plan pairs it with a fluid, so the feed reports the fluid
+     * instead of guessing a side edge that a pipe there would not reach.
      */
     @Test
-    fun aMachineWithoutAPortTableIsFedThroughOneSidePipe() {
-        assertEquals(
-            emptyList(),
-            prototypeFluidPorts(Factory.ASSEMBLING_MACHINE_1),
-        )
+    fun aMachineWithoutAPortTableReportsItsFluid() {
+        assertEquals(emptyList(), prototypeFluidPorts(Factory.ASSEMBLING_MACHINE_1))
         val layout = Layout(fluidRowPlan(Factory.ASSEMBLING_MACHINE_1))
         val machine = layout.machineEntities.single().area
 
-        assertAll(
-            { assertEquals(emptyList(), layout.failures) },
-            // the pipe that serves the machine is the one touching its side, not a lane pipe
-            {
-                assertEquals(
-                    listOf(Coordinate(machine.x - 1, machine.y)),
-                    layout.plumbing.keys.filter { it.west() in machine || it.east() in machine },
-                )
-            },
+        assertEquals(
+            listOf(LayoutIssue("petroleum-gas to assembling-machine-1 (no fluid port)", machine)),
+            layout.failures,
         )
     }
 }

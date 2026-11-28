@@ -58,7 +58,6 @@ internal class LayoutRouter(
                     range = PIPE_UNDERGROUND_RANGE,
                     undergroundType = board.names.pipeToGround,
                     tunnelOnlyWhenBlocked = false,
-                    forbidReverse = false,
                 ),
         )
 
@@ -73,7 +72,7 @@ internal class LayoutRouter(
         fromDirection: Direction,
         to: Coordinate,
         allowed: (Coordinate, Direction) -> Boolean,
-        strictStart: Boolean = false,
+        startTunnel: Boolean,
     ) =
         route(
             RouteRequest(
@@ -82,7 +81,7 @@ internal class LayoutRouter(
                 to,
                 allowed,
                 beltProfile,
-                strictStart,
+                startTunnel,
             ),
         )
 

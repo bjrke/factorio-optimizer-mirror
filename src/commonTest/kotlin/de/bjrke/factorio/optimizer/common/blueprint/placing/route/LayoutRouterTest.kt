@@ -59,6 +59,7 @@ class LayoutRouterTest : BaseGameCtxTest() {
                     SOUTH,
                     sink.feed,
                     BeltRouteRules(board).allowed(ironPlate, sink),
+                    startTunnel = true,
                 )
 
         assertEquals(
@@ -86,6 +87,7 @@ class LayoutRouterTest : BaseGameCtxTest() {
                     SOUTH,
                     sink.feed,
                     BeltRouteRules(board).allowed(ironPlate, sink),
+                    startTunnel = true,
                 )
 
         assertEquals(
@@ -114,6 +116,7 @@ class LayoutRouterTest : BaseGameCtxTest() {
                     EAST,
                     sink.feed,
                     BeltRouteRules(board).allowed(ironPlate, sink),
+                    startTunnel = true,
                 )
 
         assertEquals(listOf(tile(2, 2), tile(3, 2)), route)
@@ -157,11 +160,40 @@ class LayoutRouterTest : BaseGameCtxTest() {
 
             val route =
                 LayoutRouter(board, failures)
-                    .findRoute(tile(3, 0), SOUTH, goal, allowed = { _, _ -> true })
+                    .findRoute(
+                        tile(3, 0),
+                        SOUTH,
+                        goal,
+                        allowed = { _, _ -> true },
+                        startTunnel = true,
+                    )
 
             assertNotNull(route, "the route lies inside the wide box, so it is still found")
             assertEquals(expected, failures)
         }
+
+    /**
+     * A start outside the search region is rejected instead of widening the grid around it. Such a
+     * start means the caller handed over a tile the layout never placed, so returning a route would
+     * hide the missing placement.
+     */
+    @Test
+    fun aStartOutsideTheSearchRegionIsRejected() {
+        val board = board()
+        board.placeBelt(tile(5, 0), ironPlate, EAST)
+
+        val route =
+            LayoutRouter(board)
+                .findRoute(
+                    tile(5, -1),
+                    SOUTH,
+                    tile(3, 2),
+                    allowed = { _, _ -> true },
+                    startTunnel = true,
+                )
+
+        assertNull(route, "a start above row zero is outside the search region")
+    }
 
     /**
      * The search region's north bound floors at row zero: a route that only exists above the top
@@ -182,6 +214,7 @@ class LayoutRouterTest : BaseGameCtxTest() {
                     NORTH,
                     goal,
                     allowed = { candidate, _ -> candidate == goal || candidate.y < 0 },
+                    startTunnel = true,
                 )
 
         assertNull(route, "a route above row zero is outside the search region")
@@ -218,9 +251,111 @@ class LayoutRouterTest : BaseGameCtxTest() {
                     to = tile(7, 1),
                     allowed = allowed,
                     profile = router.pipeProfile,
+                    startTunnel = true,
                 ),
             )
 
         assertNull(route)
     }
+
+    /**
+     * A pipe has no facing, so its start may step against the heading the caller passes: the start
+     * tile is already an entity the caller owns, and no tile lies behind it to be left as a dead
+     * end.
+     */
+    @Test
+    fun aPipeMayLeaveItsStartAgainstItsHeading() {
+        val board = board()
+        // an empty board has no extent, so the route region would be empty; these tiles only set it
+        board.placeBelt(tile(10, 3), ironPlate, EAST)
+        board.placeBelt(tile(20, 20), ironPlate, EAST)
+        val router = LayoutRouter(board)
+        val allowed: (Coordinate, Direction) -> Boolean = { candidate, _ ->
+            candidate.y == 0 && candidate.x in tile(7, 0).x..tile(10, 0).x
+        }
+
+        val route =
+            router.route(
+                RouteRequest(
+                    from = tile(10, 0),
+                    heading = EAST,
+                    to = tile(7, 0),
+                    allowed = allowed,
+                    profile = router.pipeProfile,
+                    startTunnel = true,
+                ),
+            )
+
+        assertEquals(listOf(tile(9, 0), tile(8, 0), tile(7, 0)), route)
+    }
+
+    /**
+     * A pipe route does not step back into the tile it came from after its first step. The turn
+     * tile would be left as a dead end, and a dive placed on the step back would point its mouth at
+     * that dead end and cut the run behind it off.
+     */
+    @Test
+    fun aPipeDoesNotTurnBackAfterItsFirstStep() {
+        val board = board()
+        board.placeBelt(tile(10, 3), ironPlate, EAST)
+        board.placeBelt(tile(20, 20), ironPlate, EAST)
+        val router = LayoutRouter(board)
+        // row 0 runs east to 12 and resumes at the goal; the wall at 9 leaves no surface crossing
+        val allowed: (Coordinate, Direction) -> Boolean = { candidate, _ ->
+            (candidate.y == 0 && candidate.x in tile(10, 0).x..tile(12, 0).x) ||
+                candidate == tile(8, 0) ||
+                candidate == tile(7, 0)
+        }
+
+        val route =
+            router.route(
+                RouteRequest(
+                    from = tile(10, 0),
+                    heading = EAST,
+                    to = tile(7, 0),
+                    allowed = allowed,
+                    profile = router.pipeProfile,
+                    startTunnel = true,
+                ),
+            )
+
+        assertNull(route, "turning back at 12 would leave it a dead end")
+    }
+
+    /**
+     * Only a caller that owns its start tile may let a route begin underground. A segment that
+     * grows out of an existing pipe has to leave it on the surface first, because that pipe cannot
+     * become a tunnel end.
+     */
+    @Test
+    fun startTunnelDecidesWhetherARouteMayBeginUnderground() =
+        assertTableOf(
+            true to listOf(tile(12, 0), tile(13, 0)),
+            false to null,
+        ) { (startTunnel, expected) ->
+            val board = board()
+            board.placeBelt(tile(10, 3), ironPlate, EAST)
+            board.placeBelt(tile(20, 20), ironPlate, EAST)
+            val router = LayoutRouter(board)
+            // the wall at 11 forces the eastward step to go underground
+            val allowed: (Coordinate, Direction) -> Boolean = { candidate, _ ->
+                candidate.y == 0 &&
+                    candidate.x in tile(10, 0).x..tile(13, 0).x &&
+                    candidate != tile(11, 0)
+            }
+
+            val route =
+                router.route(
+                    RouteRequest(
+                        from = tile(10, 0),
+                        heading = EAST,
+                        to = tile(13, 0),
+                        allowed = allowed,
+                        profile = router.pipeProfile,
+                        startTunnel = startTunnel,
+                    ),
+                )
+
+            assertEquals(expected, route)
+        }
 }

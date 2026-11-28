@@ -239,28 +239,21 @@ internal class FluidFeeder(
 
     /**
      * The tiles of [machine] a fluid can enter through, in row coordinates: the ports its edge flow
-     * leaves open to an inflow, so a top or both-way port. A machine without a port table falls
-     * back to its left then right edge, which flows both ways.
+     * leaves open to an inflow, so a top or both-way port. A machine the table does not name has
+     * none, so the caller reports its fluid as unrouted instead of guessing a side.
      */
     private fun inletTiles(row: Row, machine: PlacedMachine): List<Coordinate> {
         val factory = machine.production.factory
-        val ports =
-            prototypeFluidPorts(factory)
-                .filter {
-                    blueprintMachineEdgeFlow(
-                        factory,
-                        it,
-                        blueprintMachineEdge(factory, it),
-                    ) != PortFlow.OUTPUT
-                }
-                .map { Coordinate(machine.left + it.tile.x, row.factoryTop + it.tile.y) }
-                .distinct()
-        // a machine without a port table takes fluid on either side edge
-        return ports.ifEmpty {
-            listOf(machine.left - 1, machine.left + row.width).flatMap { x ->
-                (row.factoryTop until row.factoryTop + row.height).map { y -> Coordinate(x, y) }
+        return prototypeFluidPorts(factory)
+            .filter {
+                blueprintMachineEdgeFlow(
+                    factory,
+                    it,
+                    blueprintMachineEdge(factory, it),
+                ) != PortFlow.OUTPUT
             }
-        }
+            .map { Coordinate(machine.left + it.tile.x, row.factoryTop + it.tile.y) }
+            .distinct()
     }
 
     /**
@@ -339,11 +332,12 @@ internal class FluidFeeder(
                 from,
                 direction,
                 target,
-                { tile, _ -> tile == target || pipeAllowed(tile, fluid) },
+                // a segment may not come back onto its own start: that would leave a dead end
+                { tile, _ -> tile == target || (tile != from && pipeAllowed(tile, fluid)) },
                 router.pipeProfile,
                 // a segment grows out of an existing plain pipe, which cannot become a tunnel end:
                 // it has to leave the network on the surface for one tile before it may dive
-                strictStart = true,
+                startTunnel = false,
             ),
         )
 

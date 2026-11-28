@@ -13,10 +13,10 @@ import de.bjrke.factorio.optimizer.common.core.model.neighbors
 
 /**
  * What a belt route may do: stay off foreign belts, leave another feed's approach tile clear, avoid
- * [blocked] tiles (the splitter a branch starts from must not be routed over), and not take a tile
- * another belt already pours into. A route's belt faces the next route tile, which is free by
- * [routable], so a tile it may use never side-loads a foreign belt; judging that by the arrival
- * direction wrongly rejected corners
+ * [blocked] tiles (the splitter and the exit a branch starts from must not be routed over), and not
+ * take a tile another belt already pours into. A route's belt faces the next route tile, which is
+ * free by [routable], so a tile it may use never side-loads a foreign belt; judging that by the
+ * arrival direction wrongly rejected corners
  * (`LayoutRouterTest.aCornerMayTurnOverAForeignBeltItDoesNotFeed`).
  *
  * A buried entrance dives instead of feeding the tile it faces, so it is not a side-load either;

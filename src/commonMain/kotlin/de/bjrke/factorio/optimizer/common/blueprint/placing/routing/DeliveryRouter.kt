@@ -122,6 +122,7 @@ internal class DeliveryRouter(
                     direction,
                     sink.feed,
                     rules.allowed(material, sink, blocked),
+                    startTunnel = true,
                 ) ?: return fail(material, sink)
             val nodes = buildList {
                 add(start)

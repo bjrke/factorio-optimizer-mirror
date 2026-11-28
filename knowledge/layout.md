@@ -70,14 +70,17 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
 - `blueprint/placing/route/LayoutRouter.kt` — the belt/pipe profiles and the routing entry points;
   `blueprint/placing/route/RouteProfile.kt` groups the costs (`RouteCosts`) and tunnel rules (`TunnelRules`) with
   the `RouteRequest`, and `blueprint/placing/route/RouteSearch.kt` owns the weighted A* frontier and node
-  expansion. The belt profile prices a bend above a straight tile and a tunnel entry at seven tiles
+  expansion; a `RouteNode` keeps the tile as two ints plus the heading and remaining straight run,
+  and `RouteGrid` stores the search's scores and predecessors densely over its fixed box, so a node
+  lookup is index arithmetic rather than a hash. The belt profile prices a bend above a straight tile and a tunnel entry at seven tiles
   (`RouteCosts.turnCost`/`tunnelEntry`), so a route runs straight and rounds a belt row instead of
   tunneling under it; a long crossing still tunnels. The search region is everything placed plus
   `ROUTE_MARGIN` (3) tiles on the north, south and east side and the fixed `ROUTE_WEST_BOUND` on the
   west — the import feed column (`IMPORT_FEED` in `blueprint/layout/LayoutBoard.kt`), which bounds
   belts and pipes alike; the north bound is floored at row 0, so even the wide retry never places a
-  route above the top row. `LayoutRouter` retries with `WIDE_ROUTE_MARGIN` only when that box has no
-  route, and records the retry in the layout's failures.
+  route above the top row. A start outside that region is rejected rather than allowed to widen the
+  box: it means the caller handed over a tile the layout never placed. `LayoutRouter` retries with
+  `WIDE_ROUTE_MARGIN` only when that box has no route, and records the retry in the layout's failures.
 - `blueprint/placing/special/PathPlacer.kt` — `placePath` and the tile roles for plain and
   underground runs; shared by belt and pipe routes. `placePath` rejects a belt path that uses one
   tile twice (`pathConflicts`, the tiles are returned and nothing is placed) and lets the caller

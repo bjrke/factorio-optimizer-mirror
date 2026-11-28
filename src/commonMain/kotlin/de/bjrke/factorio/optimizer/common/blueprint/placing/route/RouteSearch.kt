@@ -2,11 +2,11 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.route
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
+import de.bjrke.factorio.optimizer.common.blueprint.layout.hasReservedNeighbor
 import de.bjrke.factorio.optimizer.common.blueprint.layout.hasTunnel
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.manhattanDist
-import de.bjrke.factorio.optimizer.common.core.model.neighbors
 import de.bjrke.factorio.optimizer.common.util.MinHeap
 
 /**
@@ -14,7 +14,7 @@ import de.bjrke.factorio.optimizer.common.util.MinHeap
  * import marker. Every marker ends one tile before that column and reaches west by its own size, so
  * no belt or pipe enters a marker whatever marker design is selected.
  */
-private const val ROUTE_WEST_BOUND = IMPORT_FEED
+internal const val ROUTE_WEST_BOUND = IMPORT_FEED
 
 /**
  * How far past everything placed a route may still search on the north, south and east side: one
@@ -38,7 +38,7 @@ private const val MAX_ROUTE_EXPANSIONS = 1_000_000
  * run straight before it may dive again. A landing keeps that straight run so a belt exit is not
  * immediately followed by the next entrance.
  */
-private data class RouteNode(val tile: Coordinate, val heading: Direction, val straight: Int)
+internal data class RouteNode(val tile: Coordinate, val heading: Direction, val straight: Int)
 
 /** One queued A* entry; ties break on `g` then insertion order, so routes are reproducible. */
 private class RouteEntry(
@@ -58,6 +58,9 @@ private class RouteEntry(
  * One weighted A* search. It only asks the [board] what a tile holds and where the layout currently
  * ends, so route costs stay independent of placement code. The search keeps its own frontier and
  * scores; [LayoutRouter] owns the belt/pipe profiles and exposes the public entry points.
+ *
+ * Every node in the search box has one dense index, `(tile, heading, straight run)`, so the scores
+ * and predecessors are plain arrays instead of hashed nodes.
  */
 internal class RouteSearch(
     private val board: LayoutBoard,
@@ -69,7 +72,7 @@ internal class RouteSearch(
     private val to = request.to
     private val allowed = request.allowed
     private val profile = request.profile
-    private val strictStart = request.strictStart
+    private val startTunnel = request.startTunnel
     private val cheapestTile = profile.costs.cheapestTile
     private val start = RouteNode(from, request.heading, straight = 0)
 
@@ -81,136 +84,134 @@ internal class RouteSearch(
     private val northBound = maxOf(0, board.minY - margin)
     private val southBound = board.endY - 1 + margin
 
-    private val gScore = mutableMapOf(start to 0)
-    private val previous = mutableMapOf<RouteNode, RouteNode>()
+    private val grid =
+        RouteGrid(
+            northBound = northBound,
+            westBound = ROUTE_WEST_BOUND,
+            width = eastBound - ROUTE_WEST_BOUND + 1,
+            height = southBound - northBound + 1,
+            straightStates = profile.tunnels.landingStraight + 1,
+        )
+
     private val heap = MinHeap<RouteEntry>()
     private var seq = 0
-    private var popped = 0
+
+    /** Within the start-to-goal corridor, where a surface tile costs no extra detour penalty. */
+    private val corridorX = minOf(from.x, to.x)..maxOf(from.x, to.x)
+    private val corridorY = minOf(from.y, to.y)..maxOf(from.y, to.y)
 
     /**
      * Runs the search and returns the tiles after [RouteRequest.from] up to the goal, or `null`
-     * when the goal is out of the region or no route stays within [MAX_ROUTE_EXPANSIONS].
+     * when the start or goal is out of the region or no route stays within [MAX_ROUTE_EXPANSIONS].
      */
     fun find(): List<Coordinate>? {
-        if (!inRegion(to)) return null
+        if (!inRegion(from) || !inRegion(to)) return null
+        grid.setScore(start, 0, predecessor = null)
         heap.add(RouteEntry(cheapestTile * from.manhattanDist(to), 0, seq++, start))
 
+        var popped = 0
         while (!heap.isEmpty() && popped++ < MAX_ROUTE_EXPANSIONS) {
             val entry = heap.removeFirst()
             val current = entry.node
-            if (entry.g > (gScore[current] ?: Int.MAX_VALUE)) continue
+            if (entry.g > grid.score(current)) continue
             if (current.tile == to) return reconstructRoute(current)
 
             // after surfacing, a run must stay on the surface for a while before it may dive again
-            val directions =
-                if (current.straight > 0) listOf(current.heading) else Direction.entries
-            for (direction in directions) {
-                expandSurface(current, direction, entry.g)
-                expandTunnel(current, direction, entry.g)
-            }
+            if (current.straight > 0) {
+                expandSurface(current, current.heading, entry.g)
+                expandTunnel(current, current.heading, entry.g)
+            } else
+                for (direction in Direction.entries) {
+                    expandSurface(current, direction, entry.g)
+                    expandTunnel(current, direction, entry.g)
+                }
         }
         return null
     }
 
+    /**
+     * A route never steps back into the tile it came from: a belt cannot make that U-turn, and a
+     * pipe would leave the tile as a dead end — and a dive placed on the step back would point its
+     * mouth at it. The start has no tile behind it, so its first step is no U-turn.
+     */
+    fun isReversed(current: RouteNode, direction: Direction) =
+        direction == current.heading.opposite() && grid.predecessor(current) != null
+
     /** Offers the surface step from [current] in [direction], if the profile allows it. */
     private fun expandSurface(current: RouteNode, direction: Direction, g: Int) {
+        if (isReversed(current, direction)) return
         val surface = current.tile + direction.step
-        // a belt cannot turn back into the tile it just came from
-        if (profile.tunnels.forbidReverse && direction == current.heading.opposite()) return
-        // never double back onto the tile a tunnel just surfaced on: that tile is one entity and
-        // cannot also become this route's next entrance
-        if (direction == current.heading.opposite() && (previous[current]?.straight ?: 0) > 0) {
-            return
-        }
-        // a split route must not step back onto its start: that would leave a dead end
-        if (strictStart && surface == from) return
         // the belt next to the goal has to face the goal, so judge that tile by the direction it
         // will leave in, not by the one it arrived from
-        val towardGoal = towardGoal(surface)
-        if (!inRegion(surface) || !allowed(surface, towardGoal ?: direction)) return
 
-        val turn = if (current.heading != direction) profile.costs.turnCost else 0
-        val detour = if (inCorridor(surface)) 0 else profile.costs.detourCost
-        val clear = if (surface.neighbors.any(board::isReserved)) profile.costs.keepClearCost else 0
-        relax(
-            current,
-            RouteNode(surface, direction, straight = maxOf(0, current.straight - 1)),
-            profile.costs.surfaceCost + turn + detour + clear,
-            g,
-        )
+        if (!inRegion(surface)) return
+
+        val towardGoal = towardGoal(surface)
+        if (!allowed(surface, towardGoal ?: direction)) return
+
+        val (surfaceX, surfaceY) = surface
+        val costs = profile.costs
+        var cost = costs.surfaceCost
+
+        if (current.heading != direction) cost += costs.turnCost
+        if (surfaceX !in corridorX || surfaceY !in corridorY) cost += costs.detourCost
+        if (board.hasReservedNeighbor(surfaceX, surfaceY)) cost += costs.keepClearCost
+
+        val next = RouteNode(surface, direction, maxOf(0, current.straight - 1))
+        relax(current, next, cost, g)
     }
 
     /** Offers every underground run from [current] in [direction], if the profile allows one. */
     private fun expandTunnel(current: RouteNode, direction: Direction, g: Int) {
         if (!canTunnel(current, direction)) return
+        val step = direction.step
         // a belt tunnels only to cross an obstacle: if the tile ahead is free, step there
-        if (
-            profile.tunnels.tunnelOnlyWhenBlocked &&
-                allowed(current.tile + direction.step, direction)
-        ) {
-            return
-        }
-        for (reach in 2..profile.tunnels.range) {
-            val target = current.tile + direction.step * reach
-            if (!tunnelTargetAllowed(current, target, direction, reach)) continue
-            relax(
-                current,
-                RouteNode(target, direction, straight = profile.tunnels.landingStraight),
-                profile.costs.tunnelEntry + reach * profile.costs.undergroundCost,
-                g,
-            )
+        var target = current.tile + step
+        if (profile.tunnels.tunnelOnlyWhenBlocked && allowed(target, direction)) return
+        var reach = 1
+        while (true) {
+            // a longer run crosses every tile a shorter one does, so one blocked tile ends it all
+            if (board.hasTunnel(target, step, profile.tunnels.undergroundType)) break
+
+            if (++reach > profile.tunnels.range) break
+            target += step
+
+            if (tunnelTargetAllowed(target, direction)) {
+                val next = RouteNode(target, direction, profile.tunnels.landingStraight)
+                val cost = profile.costs.tunnelEntry + reach * profile.costs.undergroundCost
+                relax(current, next, cost, g)
+            }
         }
     }
 
     /**
-     * A tunnel is only entered straight, never right after surfacing; a splitter branch may not
-     * start with one, because the splitter would feed its side.
+     * A tunnel is only entered straight, never right after surfacing; a route whose start tile is
+     * an existing entity may not begin with one, because that entity cannot become a tunnel end.
      */
     private fun canTunnel(current: RouteNode, direction: Direction) =
-        !(strictStart && current == start) && current.straight == 0 && current.heading == direction
+        (startTunnel || current != start) && current.straight == 0 && current.heading == direction
 
-    /** A tunnel may surface on a free, allowed tile that is not the goal or the split's start. */
-    private fun tunnelTargetAllowed(
-        current: RouteNode,
-        target: Coordinate,
-        direction: Direction,
-        reach: Int,
-    ) =
-        target != to &&
-            !(strictStart && target == from) &&
-            inRegion(target) &&
-            allowed(target, direction) &&
-            tunnelFree(current.tile, direction.step, reach)
+    /** A tunnel may surface on a free, allowed tile that is not the goal. */
+    private fun tunnelTargetAllowed(target: Coordinate, direction: Direction) =
+        target != to && inRegion(target) && allowed(target, direction)
 
     /** Records [next] when it improves the best known cost to it. */
     private fun relax(current: RouteNode, next: RouteNode, cost: Int, g: Int) {
         val tentative = g + cost
-        if (tentative >= (gScore[next] ?: Int.MAX_VALUE)) return
-        gScore[next] = tentative
-        previous[next] = current
-        heap.add(
-            RouteEntry(
-                tentative + cheapestTile * next.tile.manhattanDist(to),
-                tentative,
-                seq++,
-                next,
-            ),
-        )
+        if (grid.setScore(next, tentative, current)) {
+            val f = tentative + cheapestTile * next.tile.manhattanDist(to)
+            heap.add(RouteEntry(f, tentative, seq++, next))
+        }
     }
 
     private fun reconstructRoute(goal: RouteNode) = buildList {
         var current: RouteNode? = goal
         while (current != null && current != start) {
             add(current.tile)
-            current = previous[current]
+            current = grid.predecessor(current)
         }
     }
         .asReversed()
-
-    /** Within the start-to-goal corridor, where a surface tile costs no extra detour penalty. */
-    private fun inCorridor(tile: Coordinate) =
-        tile.x in minOf(from.x, to.x)..maxOf(from.x, to.x) &&
-            tile.y in minOf(from.y, to.y)..maxOf(from.y, to.y)
 
     /**
      * The direction from [surface] into [to], or null when the tile does not touch the goal.
@@ -243,13 +244,4 @@ internal class RouteSearch(
             coordinate.y >= northBound &&
             coordinate.x <= eastBound &&
             coordinate.y <= southBound
-
-    /**
-     * True when a tunnel of [reach] tiles in [direction] clashes with a tunnel already there. Two
-     * runs may share a tile on different axes, or with a different underground type.
-     */
-    private fun tunnelFree(from: Coordinate, direction: Coordinate, reach: Int): Boolean =
-        (1 until reach).none {
-            board.hasTunnel(from + direction * it, direction, profile.tunnels.undergroundType)
-        }
 }
