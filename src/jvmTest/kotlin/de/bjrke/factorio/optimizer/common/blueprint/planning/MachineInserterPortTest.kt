@@ -1,8 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning
 
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PortFlow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineEdge
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.PortColumns
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.inserterPortColumns
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
@@ -11,6 +9,8 @@ import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
+import de.bjrke.factorio.optimizer.common.game.prototype.PortFlow
+import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTable
 import kotlin.test.Test

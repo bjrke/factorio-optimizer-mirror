@@ -8,21 +8,29 @@ import de.bjrke.factorio.optimizer.common.fixtures.copperCableRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
 import de.bjrke.factorio.optimizer.common.fixtures.factoryOf
 import de.bjrke.factorio.optimizer.common.fixtures.gear
+import de.bjrke.factorio.optimizer.common.fixtures.heavyOil
 import de.bjrke.factorio.optimizer.common.fixtures.ironGearWheelRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.nutrients
 import de.bjrke.factorio.optimizer.common.fixtures.nutrientsFromBiterEggRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.oilRefinery
 import de.bjrke.factorio.optimizer.common.fixtures.oilRefineryRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.petroleum
 import de.bjrke.factorio.optimizer.common.fixtures.plasticBar
 import de.bjrke.factorio.optimizer.common.fixtures.plasticBarRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.production
 import de.bjrke.factorio.optimizer.common.fixtures.solidFuel
 import de.bjrke.factorio.optimizer.common.fixtures.solidFuelFromLightOilRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.sulfuricAcid
+import de.bjrke.factorio.optimizer.common.fixtures.water
 import de.bjrke.factorio.optimizer.common.fixtures.waterPumpingRecipe
+import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.ParsedRecipe
+import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.test.TOLERANCE
 import de.bjrke.test.assertAll
+import de.bjrke.test.assertTableOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -146,6 +154,42 @@ class OptimizerMachineTest : BaseGameCtxTest() {
             ),
         )
     }
+
+    /**
+     * A machine is only a candidate when it has a pipe for every fluid the recipe takes and gives,
+     * because the lanes and the target drain are the only fluid feed. A recipe with more fluids
+     * than the machine's ports is imported instead, like an AM1 fluid recipe.
+     */
+    @Test
+    fun aMachineWithTooFewFluidPortsIsNotUsed() =
+        assertTableOf(
+            // (fluid ingredients, fluid results) -> the chemical plant's 2 in / 2 out
+            Triple(3, 1, Factory.NO_FACTORY),
+            Triple(2, 1, Factory.CHEMICAL_PLANT),
+            Triple(0, 3, Factory.NO_FACTORY),
+            Triple(0, 2, Factory.CHEMICAL_PLANT),
+        ) { (inputs, outputs, expected) ->
+            val fluids = listOf(water, petroleum, heavyOil)
+            val recipe =
+                Recipe(
+                    name = "port-fit-${inputs}-${outputs}",
+                    ingredients =
+                        if (inputs == 0) mapOf(ironPlate to 1.0)
+                        else fluids.take(inputs).associateWith { 1.0 },
+                    result = (listOf(sulfuricAcid) + fluids).take(outputs).associateWith { 1.0 },
+                    time = 1.0,
+                    categories = setOf(Category.CHEMISTRY),
+                )
+
+            assertEquals(
+                expected,
+                factoryOf(
+                    sulfuricAcid,
+                    listOf(recipe),
+                    setOf(Factory.CHEMICAL_PLANT, Factory.NO_FACTORY, Factory.SCIENCE_LAB),
+                ),
+            )
+        }
 
     @Test
     fun builtInProductivityBoostsOutputWithoutExtraInput() {

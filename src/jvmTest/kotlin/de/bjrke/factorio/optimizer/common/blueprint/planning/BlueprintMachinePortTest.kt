@@ -1,17 +1,17 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning
 
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PortFlow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineDirection
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineEdge
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineEdgeFlow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineFootprint
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineInputPort
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineOutputPort
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Dimension
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
+import de.bjrke.factorio.optimizer.common.game.prototype.PortFlow
+import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTable
 import de.bjrke.test.assertTableOf

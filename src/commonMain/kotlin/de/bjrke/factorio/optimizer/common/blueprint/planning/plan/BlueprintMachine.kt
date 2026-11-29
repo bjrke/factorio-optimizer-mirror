@@ -1,10 +1,11 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.plan
 
-import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Dimension
 import de.bjrke.factorio.optimizer.common.core.model.Direction
-import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
+import de.bjrke.factorio.optimizer.common.game.prototype.FluidPort
+import de.bjrke.factorio.optimizer.common.game.prototype.PortFlow
+import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 
 /**
  * Footprint of [factory]. The width bounds how many inserters (and therefore direct-insertion
@@ -24,24 +25,6 @@ fun blueprintMachineFootprint(factory: Factory): Dimension =
         else -> Dimension(3, 3)
     }
 
-/** Which way a machine's fluid port flows: it only takes fluid, only gives it, or does both. */
-enum class PortFlow(val io: Set<Io>) {
-    INPUT(setOf(Io.INPUT)),
-    OUTPUT(setOf(Io.OUTPUT)),
-    BOTH(setOf(Io.INPUT, Io.OUTPUT)),
-}
-
-/**
- * A fluid connection of a machine: the tile just outside it (relative to the machine's top-left
- * tile) where a pipe has to sit, and which way it flows.
- */
-data class FluidPort(val tile: Coordinate, val flow: PortFlow) {
-    /**
-     * Shorthand for a port at tile (`x`, `y`), so the table below reads as a list of coordinates.
-     */
-    constructor(x: Int, y: Int, flow: PortFlow) : this(Coordinate(x, y), flow)
-}
-
 /**
  * The direction the blueprint places [factory] in. The row feeds machines from the north (or south)
  * lanes and drains them onto the belt below, so a machine is turned until its prototype's inputs
@@ -60,78 +43,6 @@ fun blueprintMachineDirection(factory: Factory): Direction =
         Factory.OIL_REFINERY -> Direction.SOUTH
         Factory.ELECTROMAGNETIC_PLANT -> Direction.EAST
         else -> Direction.NORTH
-    }
-
-/**
- * The machine's pipe connections, already in the orientation [blueprintMachineDirection] places it
- * in, so callers use the tiles as they are (the blueprint still turns the machine entity itself).
- *
- * The list order is load-bearing: the inputs come first, in the order the recipe's fluid
- * ingredients take them, then the outputs in the order of its fluid results. Machines whose
- * prototype facing differs from the blueprint facing therefore list a hand-checked order instead of
- * a rotated, coordinate-sorted one.
- *
- * The `data.raw` dump in `resources/prototypes` drops `pipe_connections` and `fluid_boxes` (see
- * `sanitizePrototypeDump`), so the curated table is the source of truth; it is verified against the
- * Wube prototype definitions, not the dump.
- */
-fun prototypeFluidPorts(factory: Factory): List<FluidPort> =
-    when (factory) {
-        Factory.ASSEMBLING_MACHINE_2,
-        Factory.ASSEMBLING_MACHINE_3 ->
-            listOf(FluidPort(1, -1, PortFlow.INPUT), FluidPort(1, 3, PortFlow.OUTPUT))
-        // the chemical plant and the biochamber have both fluids on the top corners and both
-        // outputs on the bottom corners
-        Factory.CHEMICAL_PLANT,
-        Factory.BIOCHAMBER ->
-            listOf(
-                FluidPort(0, -1, PortFlow.INPUT),
-                FluidPort(2, -1, PortFlow.INPUT),
-                FluidPort(0, 3, PortFlow.OUTPUT),
-                FluidPort(2, 3, PortFlow.OUTPUT),
-            )
-        // the oil refinery's prototype takes on the bottom edge and gives on the top edge; after
-        // the 180° turn it takes on the north edge and gives on the south edge
-        Factory.OIL_REFINERY ->
-            listOf(
-                FluidPort(3, -1, PortFlow.INPUT),
-                FluidPort(1, -1, PortFlow.INPUT),
-                FluidPort(4, 5, PortFlow.OUTPUT),
-                FluidPort(2, 5, PortFlow.OUTPUT),
-                FluidPort(0, 5, PortFlow.OUTPUT),
-            )
-        // the foundry's prototype takes on the bottom edge and gives on the top edge; after the
-        // 180° turn it takes on the north edge and gives on the south edge
-        Factory.FOUNDRY ->
-            listOf(
-                FluidPort(3, -1, PortFlow.INPUT),
-                FluidPort(1, -1, PortFlow.INPUT),
-                FluidPort(1, 5, PortFlow.OUTPUT),
-                FluidPort(3, 5, PortFlow.OUTPUT),
-            )
-        // the cryogenic plant's prototype takes on the bottom edge and gives on the top edge;
-        // after the 180° turn it takes on the north edge and gives on the south edge
-        Factory.CRYOGENIC_PLANT ->
-            listOf(
-                FluidPort(2, -1, PortFlow.INPUT),
-                FluidPort(0, -1, PortFlow.INPUT),
-                FluidPort(4, -1, PortFlow.INPUT),
-                FluidPort(0, 5, PortFlow.OUTPUT),
-                FluidPort(2, 5, PortFlow.OUTPUT),
-                FluidPort(4, 5, PortFlow.OUTPUT),
-            )
-        // the electromagnetic plant's input boxes sit west/east and its output boxes north/south;
-        // after the 90° clockwise turn one input faces north and the other south, and both
-        // outputs sit on the side edges
-        Factory.ELECTROMAGNETIC_PLANT ->
-            listOf(
-                FluidPort(1, -1, PortFlow.INPUT),
-                FluidPort(2, 4, PortFlow.INPUT),
-                FluidPort(-1, 2, PortFlow.OUTPUT),
-                FluidPort(4, 1, PortFlow.OUTPUT),
-            )
-
-        else -> emptyList()
     }
 
 /**

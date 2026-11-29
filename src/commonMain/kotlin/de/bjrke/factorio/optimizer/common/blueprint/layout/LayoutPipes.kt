@@ -16,8 +16,8 @@ internal fun Plumbing.joinsAt(tile: Coordinate): Boolean =
 
 /**
  * Whether a pipe of another fluid already connects to [tile] from a side. Only pipes that are
- * placed count: a tile merely reserved for another fluid is not a pipe yet and is the caller's
- * check (`FluidFeeder.pipeAllowed` reads it from `edgeFluidAt`).
+ * placed count: a tile merely reserved is not a pipe yet, so the caller rejects those itself
+ * (`FluidFeeder.pipeAllowed` checks `isReserved`).
  */
 internal fun LayoutBoard.touchesForeign(tile: Coordinate, material: Material): Boolean =
     tile.neighbors.any { neighbor ->

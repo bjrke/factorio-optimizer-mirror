@@ -176,13 +176,15 @@ per whole machine; the import rate is not reported because the laid-out row belt
 
 **Decision.** `prototypeFluidPorts` is the single assignment of a machine's fluids to port tiles:
 inputs first in recipe order, then outputs, already in the placed orientation. The lane side, the
-target-output route and the reserved inserter columns all read that assignment.
+drain route (the target's and a side-port byproduct's), the reserved inserter columns and the
+machine choice (`fluidPortsFit`) all read that assignment.
 
 **Guardrail.** Never re-rotate or coordinate-sort the table, and never infer an input from
 "north/west": a wrong box shows up as one fluid that never arrives while the other works. A port
 the table assigns is never fed by a second fluid, and a port never costs an input inserter.
 
-**See.** `blueprint/planning/plan/BlueprintMachine.kt` (`prototypeFluidPorts`),
+**See.** `game/prototype/MachineFluidPorts.kt` (`prototypeFluidPorts`, `fluidPortsFit`),
+`blueprint/planning/plan/BlueprintMachine.kt` (`blueprintMachineEdge`),
 `blueprint/planning/row/{RowFluidLane,FluidLane}.kt`,
 `blueprint/placing/plumbing/{FluidLaneFeed,FluidFeeder}.kt`.
 

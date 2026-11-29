@@ -6,6 +6,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.blueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlanResult
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
+import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertEveryFluidPortIsPlumbed
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.decode
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidNetworkProblems
 import de.bjrke.factorio.optimizer.common.blueprint.printing.json.toJson
@@ -95,6 +96,7 @@ class BlueprintBenchmarkTest {
             spaceAge = true,
             surface = Surface.AQUILO,
             materials = aquiloMaterials,
+            knownFailures = aquiloKnownFailures,
         )
 
     @Test
@@ -103,6 +105,7 @@ class BlueprintBenchmarkTest {
             spaceAge = true,
             surface = Surface.SPACE,
             materials = spaceMaterials,
+            knownFailures = spaceKnownFailures,
         )
 
     @Test
@@ -111,6 +114,22 @@ class BlueprintBenchmarkTest {
             spaceAge = true,
             surface = Surface.FULGORA,
             knownFailures = fulgoraKnownFailures,
+        )
+
+    @Test
+    fun aquiloBlueprintFailures() =
+        assertKnownFailures(
+            spaceAge = true,
+            surface = Surface.AQUILO,
+            knownFailures = aquiloKnownFailures,
+        )
+
+    @Test
+    fun spaceBlueprintFailures() =
+        assertKnownFailures(
+            spaceAge = true,
+            surface = Surface.SPACE,
+            knownFailures = spaceKnownFailures,
         )
 }
 
@@ -407,6 +426,36 @@ private val fulgoraKnownFailures =
         .toSet()
 
 /**
+ * The electromagnetic plant can only drain a fluid result through a port on its west or east edge,
+ * and a tightly packed row buries that tile in the neighbouring machine, so
+ * `FluidFeeder.placeDrains` reports `fluoroketone-hot ... (output port blocked)` for every plant
+ * but the row's first. Every Aquilo and space chain that builds quantum processors carries such a
+ * row. Delete these entries once the plants are mirrored so neighbouring side ports face free tiles
+ * (see `todo.md`).
+ */
+private val aquiloKnownFailures =
+    listOf(
+            failures("fusion-generator"),
+            failures("fusion-reactor"),
+            failures("quantum-processor"),
+            failures("railgun"),
+        )
+        .flatten()
+        .toSet()
+
+/**
+ * The space-platform counterparts of [aquiloKnownFailures]; promethium builds the row only at 2.
+ */
+private val spaceKnownFailures =
+    listOf(
+            failures("promethium-science-pack", 2.0),
+            failures("quantum-processor"),
+            failures("railgun"),
+        )
+        .flatten()
+        .toSet()
+
+/**
  * Runs every case of one surface, minus its [knownFailures]. The blacklist must stay a subset of
  * the swept cases: an entry for a material the list no longer holds is stale, and a silently
  * ignored blacklist would hide a case that is not covered anywhere. The excluded cases are re-run
@@ -457,6 +506,7 @@ private fun assertCase(spaceAge: Boolean, surface: Surface, case: SweepCase) {
         { assertEquals(emptyList(), layout.failures) },
         { assertEquals(emptyList(), validateLayout(layout.entities)) },
         { assertEquals(emptyList(), fluidNetworkProblems(layout.entities)) },
+        { assertEveryFluidPortIsPlumbed(layout) },
         { assertNotEquals(emptyList(), layout.machineEntities, "no machine placed") },
         { assertTrue(recipes.size > 1, "a single-recipe plan on $surface benchmarks nothing") },
         { assertEquals(json, decode(blueprintString(json))) },

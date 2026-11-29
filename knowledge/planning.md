@@ -114,6 +114,15 @@ the KDoc of `DirectFeedModel` (`maxBandMachines`, `FeedNode.ingredients`) and
 `game/prototype/RecipePolicy.kt`; the shared-product rule is in `decisions.md`
 (2026-11-11).
 
+## Machine choice
+
+`MachineCatalog.findFactory` only considers selected machines that accept one of the recipe's
+categories **and** have a fluid pipe for every fluid the recipe takes and every one it gives
+(`fluidPortsFit`, read from `prototypeFluidPorts`). The lanes and the target drain are the only
+fluid feed, so a machine with too few ports would ship an unfed port; its product is imported
+instead, the same way a recipe no selected machine has the category for is imported. The port tile
+assignment and its guardrail are in `decisions.md` (2026-10-27).
+
 ## Machine fuel
 
 `MachineCatalog.fuelled` adds the fuel in `FactorySpec.fuel` to a recipe: the surface's

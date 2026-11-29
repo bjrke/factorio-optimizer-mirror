@@ -16,7 +16,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtensio
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedSource
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineOutputPort
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FIRST_MACHINE_X
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.LayoutStage
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.NORTH_MARGIN
@@ -52,6 +51,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
+import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
@@ -293,18 +293,120 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
     }
 
     /**
-     * A non-target fluid output on a side port has no lane, and that is not a failure: only a port
-     * a lane was meant to serve is reported, and a byproduct is not the feed's to route.
+     * A non-target fluid output on a side port has no lane, but the machine still has to get rid of
+     * it: the drain pass routes it from its own port to a marker that deletes it, so the output
+     * tank never fills.
      */
     @Test
-    fun aSideOutputOfANonTargetFluidIsNotReported() {
+    fun aSideOutputOfANonTargetFluidIsDrained() {
         val stage =
             FluidStage(
                 twoFluidOutputPlan(Factory.ELECTROMAGNETIC_PLANT, Category.ELECTROMAGNETICS),
             )
         stage.feeder.placeImports()
+        val row = stage.rowPlacer.placedRows.single()
+        val machine = row.machines.single()
+        val port =
+            assertNotNull(
+                RowFluidLane().assignedPort(row, machine, petroleum, Io.OUTPUT),
+                "the table assigns the byproduct no port",
+            )
+        stage.feeder.placeDrains()
+        val pipes =
+            stage.board.placed.filterIsInstance<Plumbing>().filter { it.material == petroleum }
 
-        assertEquals(emptyList(), stage.failures)
+        assertAll(
+            { assertEquals(emptyList(), stage.failures) },
+            {
+                assertNotNull(
+                    pipes.firstOrNull { it.area.topLeft == port },
+                    "the byproduct's port has no drain pipe",
+                )
+            },
+        )
+    }
+
+    /**
+     * A side output port the layout already covers cannot be drained: the drain pass reports it so
+     * the machine is not left silently stalled by a full output tank.
+     */
+    @Test
+    fun aBlockedSideOutputOfANonTargetFluidIsReported() {
+        val stage =
+            FluidStage(
+                twoFluidOutputPlan(Factory.ELECTROMAGNETIC_PLANT, Category.ELECTROMAGNETICS),
+            )
+        val row = stage.rowPlacer.placedRows.single()
+        val machine = row.machines.single()
+        val port =
+            assertNotNull(
+                RowFluidLane().assignedPort(row, machine, petroleum, Io.OUTPUT),
+                "the table assigns the byproduct no port",
+            )
+        assertTrue(stage.board.isFree(port), "$port is already taken")
+        stage.board.placeBelt(port, ironPlate, EAST)
+        stage.feeder.placeImports()
+        stage.feeder.placeDrains()
+
+        assertEquals(
+            listOf(
+                LayoutIssue(
+                    "petroleum-gas from electromagnetic-plant (output port blocked)",
+                    machine.machineArea(row),
+                ),
+            ),
+            stage.failures,
+        )
+    }
+
+    /**
+     * A machine with fewer fluid ports than the recipe takes can only reach the ports it has. The
+     * catalog no longer pairs such a machine with a recipe, but a plan built without it must not
+     * lose the second fluid silently: it is reported like a lane that found no room.
+     */
+    @Test
+    fun aFluidInputWithNoAssignedPortIsReported() {
+        val recipe =
+            Recipe(
+                name = "two-fluid-inputs",
+                ingredients = mapOf(heavyOil to 1.0, water to 1.0),
+                result = mapOf(electrolyte to 1.0),
+                time = 1.0,
+                categories = setOf(Category.CHEMISTRY),
+            )
+        val stage =
+            FluidStage(
+                BlueprintPlan(
+                    target = electrolyte,
+                    rows =
+                        listOf(
+                            PlannedRow(
+                                listOf(
+                                    production(recipe, Factory.ASSEMBLING_MACHINE_2, electrolyte),
+                                ),
+                            ),
+                        ),
+                    sources =
+                        listOf(
+                            PlannedSource(heavyOil, fluid = true),
+                            PlannedSource(water, fluid = true),
+                        ),
+                    label = "two-fluid-inputs",
+                ),
+            )
+        stage.feeder.placeImports()
+        val row = stage.rowPlacer.placedRows.single()
+        val machine = row.machines.single()
+
+        assertEquals(
+            listOf(
+                LayoutIssue(
+                    "water to assembling-machine-2 (no fluid lane)",
+                    machine.machineArea(row),
+                ),
+            ),
+            stage.failures,
+        )
     }
 
     /**
@@ -335,7 +437,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                 Coordinate(machine.left + it.tile.x, row.factoryTop + it.tile.y)
             }
         stage.feeder.placeImports()
-        stage.feeder.placeTargetOutput()
+        stage.feeder.placeDrains()
         val pipes =
             stage.board.placed.filterIsInstance<Plumbing>().filter { it.material == petroleum }
 
@@ -526,7 +628,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
             )
         stage.imports.markerRows += portTile.y
         stage.feeder.placeImports()
-        stage.feeder.placeTargetOutput()
+        stage.feeder.placeDrains()
         val pipes =
             stage.board.placed.filterIsInstance<Plumbing>().filter { it.material == electrolyte }
 

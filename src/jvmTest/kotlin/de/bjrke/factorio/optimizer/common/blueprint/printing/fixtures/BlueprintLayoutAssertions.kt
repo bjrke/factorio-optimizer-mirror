@@ -8,6 +8,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBel
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Io
+import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.test.assertAll
 import kotlin.test.ExperimentalKotlinTestApi
 import kotlin.test.assertContains
@@ -141,4 +142,45 @@ fun assertNoMergingBelts(entities: List<LayoutEntity>) {
             }
             .keys
     assertEquals(emptySet(), merges, "belts fed by several materials")
+}
+
+/**
+ * Every fluid port a machine's recipe uses must hold a pipe. A lane the layout could not place and
+ * a drain it could not route are reported as failures, but a port no pass reaches would leave the
+ * machine silently stalled (a fluid output whose tank fills stops the machine), so the tests check
+ * the plumbing itself instead of trusting the failure list.
+ *
+ * The used ports are the recipe's fluids assigned in order, the way `RowFluidLane` assigns them:
+ * the i-th fluid input takes the i-th table input port, the i-th fluid result the i-th output port.
+ * A machine without a port table (the offshore pump, a pumpjack) has no usable port and is skipped.
+ */
+fun assertEveryFluidPortIsPlumbed(layout: Layout) {
+    val plumbing = layout.plumbing.keys
+    val recipes =
+        layout.plan.rows.flatMap { it.machines }.associateBy { it.factory to it.recipe.name }
+    val problems =
+        layout.machineEntities.flatMap { machine ->
+            val production =
+                recipes[machine.factory to machine.recipe] ?: return@flatMap emptyList()
+            val ports = prototypeFluidPorts(machine.factory)
+            val flows =
+                production.recipe.ingredients.keys
+                    .filter { it.isFluid }
+                    .withIndex()
+                    .map { (index, material) -> Triple(material, Io.INPUT, index) } +
+                    production.recipe.result.keys
+                        .filter { it.isFluid }
+                        .withIndex()
+                        .map { (index, material) -> Triple(material, Io.OUTPUT, index) }
+            flows.mapNotNull { (material, io, index) ->
+                val tile =
+                    ports
+                        .filter { io in it.flow.io }
+                        .getOrNull(index)
+                        ?.let { machine.area.topLeft + it.tile } ?: return@mapNotNull null
+                if (tile in plumbing) null else "${material.name} at $tile has no pipe"
+            }
+        }
+
+    assertEquals(emptyList(), problems, "machine fluid ports without a pipe")
 }

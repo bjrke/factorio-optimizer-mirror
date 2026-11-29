@@ -7,6 +7,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.ParsedRecipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.factorio.optimizer.common.game.prototype.biochamberFuel
 import de.bjrke.factorio.optimizer.common.game.prototype.burnerFuel
+import de.bjrke.factorio.optimizer.common.game.prototype.fluidPortsFit
 import de.bjrke.factorio.optimizer.common.game.prototype.nutrients
 
 /**
@@ -61,11 +62,20 @@ internal class MachineCatalog(
     /**
      * The machine that runs [recipe]: of all selected machines that accept any of the recipe's
      * categories, prefer the Space Age speciality machines, then the one with the highest
-     * productivity, then speed. The identifier keeps the choice deterministic.
+     * productivity, then speed. A machine whose fluid pipes cannot reach every fluid the recipe
+     * takes or gives is not a candidate at all: the lanes and the target drain are the only fluid
+     * feed, so such a machine would ship an unfed port. Its product is imported instead, like a
+     * recipe no selected machine has the category for. The identifier keeps the choice
+     * deterministic.
      */
-    fun findFactory(recipe: Recipe) =
-        factories
-            .filter { factory -> categoriesOf(factory).any { it in recipe.categories } }
+    fun findFactory(recipe: Recipe): Factory? {
+        val inputs = recipe.ingredients.keys.count { it.isFluid }
+        val outputs = recipe.result.keys.count { it.isFluid }
+        return factories
+            .filter { factory ->
+                categoriesOf(factory).any { it in recipe.categories } &&
+                    fluidPortsFit(factory, inputs, outputs)
+            }
             .maxWithOrNull(
                 compareBy(
                     { it.preferred },
@@ -74,6 +84,7 @@ internal class MachineCatalog(
                     { it },
                 ),
             )
+    }
 
     fun speedOf(recipe: Recipe) = findFactory(recipe)?.let(::speedOfFactory) ?: 1.0
 

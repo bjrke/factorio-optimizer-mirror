@@ -13,8 +13,8 @@ optimizer's `OptimizationResult`; `blueprint/RowLayout.kt` turns a
 (`blueprint/printing/model/Blueprint.kt`). `RowLayout(plan, logistics, beltEnd).blueprint()`
 runs the ordered passes — recipe rows, the product-row reservation, import preparation,
 fluid lanes and source markers, solid import deliveries, produced solid deliveries,
-the drain/feed lane link, the fluid target
-output, trim import prefixes, stretch underground runs, compaction, the solid
+the drain/feed lane link, the fluid drains, trim import prefixes, stretch underground runs,
+compaction, the solid
 target output connector, poles (which place their wires) — and returns a
 `Blueprint` whose `entities` are the placed `LayoutEntity`s in insertion order (the list position
 plus one is the `entity_number`) and whose `wires` are the chest-connector wires from
@@ -62,8 +62,8 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   placer and the routed target-output feed share; `touchesForeign` is its neighbor test and
   `Plumbing.joinsAt` reads a pipe-to-ground end's single mouth
   (`PipeToGroundEntity.mouth`), so a pipe beside a foreign end's closed side does
-  not count as a merge. A tile merely *reserved* for another fluid stays the
-  caller's check (`FluidFeeder.pipeAllowed` via `edgeFluidAt`). `reserve(…, approach =
+  not count as a merge. A tile merely *reserved* is not a pipe yet; the routed feed
+  rejects any reserved tile itself (`FluidFeeder.pipeAllowed`). `reserve(…, approach =
   true)` marks the tile a solid feed's belt takes from (`feed - heading.step`) for that
   feed's material without blocking its own route; `reservedMaterialAt` reads it, and
   `BeltRouteRules` lets only that material use it.
@@ -214,7 +214,7 @@ baselines, so every finding fails.
 - **One failure skips the import trim and compaction.** `RowLayout` keeps a failing layout in the
   coordinates its issues were found in (`canOptimize = failures.isEmpty()`), because the trim and
   the compaction move the tiles the issue areas name. A report-only fluid failure (a missing lane, a
-  blocked target output) therefore ships an untrimmed, uncompacted blueprint even though the rest of
+  blocked fluid output) therefore ships an untrimmed, uncompacted blueprint even though the rest of
   the layout is fine; the 24/min electrolyte row is the current case.
 - **A belt tile faces the tile it turns into, so a route must not judge its arrival
   direction.** `BeltRouteRules` used to reject a tile that would side-load a foreign

@@ -159,24 +159,4 @@ internal class FluidLaneFeed(
         material: Material,
         io: Io,
     ) = model.assignedPort(row, machine, material, io)?.takeIf { laneFeeds[it] == material }
-
-    /**
-     * Whether a lane can serve [material] for [machine] at all: the assigned port of that flow sits
-     * on the row's north or south edge. A port on a side edge has no lane row to reach it.
-     */
-    fun hasLanePort(row: Row, machine: PlacedMachine, material: Material, io: Io) =
-        LineSide.entries.any { model.portFor(row, machine, material, it, io) != null }
-
-    /**
-     * The port tile the table assigns [material] to for [machine], whichever edge it is on, or null
-     * when the machine has no such port.
-     */
-    fun assignedPort(row: Row, machine: PlacedMachine, material: Material, io: Io) =
-        model.assignedPort(row, machine, material, io)
-
-    /** The fluids [machine] takes, in recipe order: the order the lane hands its ports out in. */
-    fun liquidsOf(machine: PlacedMachine) = model.inputMaterials(machine)
-
-    /** The fluids [machine] gives, in recipe order: the order the lane hands its ports out in. */
-    fun liquidsOut(machine: PlacedMachine) = model.outputMaterials(machine)
 }

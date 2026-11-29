@@ -2,6 +2,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.printing
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
+import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertEveryFluidPortIsPlumbed
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidNetworkProblems
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.lubricant
@@ -42,6 +43,7 @@ class BlueprintFluidIntegrationTest : BaseGameCtxTest() {
                 { assertEquals(emptyList(), layout.failures) },
                 { assertEquals(emptyList(), plumbing) },
                 { assertEquals(emptyList(), fluidNetworkProblems(layout.entities)) },
+                { assertEveryFluidPortIsPlumbed(layout) },
             )
         }
 

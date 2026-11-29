@@ -97,7 +97,7 @@ internal class RowLayout(
             deliveryRouter.routeImports(deliveries.imports)
             deliveryRouter.routeProduced(deliveries.produced)
             fluidFeeder.connectLanes()
-            fluidFeeder.placeTargetOutput()
+            fluidFeeder.placeDrains()
             // a failure recorded before these passes names a tile on the current board; the import
             // trim and compaction move those tiles, so keep the failing layout in the coordinates
             // its issues were found in

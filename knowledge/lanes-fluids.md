@@ -74,19 +74,25 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   `blueprint/placing/plumbing/FluidLaneFeed.kt` place a lane for every fluid of every row that gets
   one (north and south side) and records the port tiles those lanes reach. The lane is the only
   feed: a machine input or output a lane was meant to serve and did not reach is reported, with
-  `(no fluid lane)` / `(no fluid port)` for an input and `(no fluid lane)` for an output. The plan
-  target's output is skipped there, because `placeTargetOutput` drains it through its lane or its
-  own marker; a side port has no lane at all. There is no routed input fallback. A lane carries one
+  `(no fluid lane)` / `(no fluid port)` for an input and `(no fluid lane)` for an output; a port
+  the table gives no side has no lane to miss either, so an input without one is reported as a
+  missing lane too. The plan target's output is skipped there, because `placeDrains()` drains it
+  through its lane or its own marker; a side port has no lane at all. There is no routed input
+  fallback. A lane carries one
   `(fluid, flow)` pair, so a fluid that is both an input and an output
   gets a feed lane and a drain lane; `connectLanes()` joins the drain back into the feed after the
   other routes. It starts on a free tile beside the drain tail, east first and then the far side,
   so the first step may already dive; the start heads away from the tail, so a diving entrance
   keeps its mouth on the tail's side. Only when no side is free, or no route exists, is the link
   reported.
-  A target fluid whose output port is on a side edge is routed to a marker by `connectTargetOutput`
-  with the same A* path from the port the table assigns the target (not the machine's first output
-  port, which may give the byproduct); a blocked output port is reported instead of left as a stub,
-  while a source such as the offshore pump has no port table and is skipped. A fluid route always
+  `placeDrains()` closes every fluid output no lane reached with a marker that deletes the fluid, so
+  the machine's output tank never fills: the plan target's output, and a **byproduct** whose port
+  is on a side edge, where no lane row can reach it. It routes from the port the table assigns that
+  flow (not the machine's first output port, which may give the other result) with the same A* path;
+  a blocked output port is reported instead of left as a stub, while a source such as the offshore
+  pump has no port table and is skipped. On a tight electromagnetic-plant row the neighbouring
+  machine covers the side port, so every plant but the row's first reports
+  `fluoroketone-hot ... (output port blocked)` until the row mirrors its machines. A fluid route always
   starts on a free tile — a marker source, or one tile east of a lane tail — so it may begin with an
   underground run. The marker sits one tile west of the port and searches its row **outward from
   the port's edge** (`portEdge`: north for a north port, south for a south or side port), so it
@@ -122,6 +128,13 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
 
 ## Traps
 
+- **A fluid output on a side edge needs its own drain, and a tight row blocks it.** The
+  electromagnetic plant gives its fluid results through ports on its west/east edge, where no lane
+  row runs, so `FluidFeeder.placeDrains` routes each one to a sink marker. A row whose machines
+  touch puts that port tile inside the neighbouring machine; the port is then blocked and reported,
+  and the plant stalls once its output tank fills. The electrolyte row
+  (`http://localhost:8080/#/24/electrolyte/FSXmor/1/1`) and every quantum-processor row on Aquilo and
+  space platforms are the current cases; mirroring every second plant is the fix (`todo.md`).
 - **A feed side is a whole-material network decision, not a per-row half split.** The old
   `laneDirection` halved a row's produced inputs by their producer outlet, so the reported
   logistic-science layout fed its `transport-belt` + `electronic-circuit` lane from the west while

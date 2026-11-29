@@ -66,9 +66,6 @@ internal class LayoutBoard(
 
         /** The material the feed that reserved this tile carries. */
         var reservedFor: Material? = null
-
-        /** The fluid a machine-edge pipe is reserved for here, so two fluids never touch edges. */
-        var edgeFluid: Material? = null
     }
 
     private val grid = mutableMapOf<Coordinate, Cell>()
@@ -124,13 +121,6 @@ internal class LayoutBoard(
     /** The material of the feed that reserved [coordinate], if any. */
     fun reservedMaterialAt(coordinate: Coordinate) =
         grid[coordinate]?.reservedFor ?: rowReservations.materialAt(coordinate)
-
-    /** The fluid a machine-edge pipe reserved for [coordinate], if any. */
-    fun edgeFluidAt(coordinate: Coordinate) = grid[coordinate]?.edgeFluid
-
-    fun setEdgeFluid(coordinate: Coordinate, material: Material) {
-        grid.getOrPut(coordinate) { Cell() }.edgeFluid = material
-    }
 
     /** Records [entity] and marks every tile it covers as occupied. */
     fun place(entity: LayoutEntity) {
