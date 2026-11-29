@@ -3,6 +3,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeInserter
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineEdge
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.usesFluid
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Direction.NORTH
@@ -12,7 +13,6 @@ import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.PortFlow
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
-import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.factorio.optimizer.common.util.snapToWhole
 import kotlin.math.abs
 
@@ -44,7 +44,7 @@ internal class MachineInserterPlacer(
      */
     private fun portColumns(machine: PlacedMachine): PortColumns {
         val production = machine.production
-        if (!usesFluid(production)) return PortColumns(emptySet(), emptySet())
+        if (!production.usesFluid()) return PortColumns(emptySet(), emptySet())
         val recipe = production.recipe
         return inserterPortColumns(
             production.factory,
@@ -122,10 +122,6 @@ internal class MachineInserterPlacer(
             )
         }
     }
-
-    private fun usesFluid(production: FactoryProduction) =
-        production.recipe.ingredients.keys.any { it.isFluid } ||
-            production.recipe.result.keys.any { it.isFluid }
 }
 
 /**

@@ -20,6 +20,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuit
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.engineUnit
 import de.bjrke.factorio.optimizer.common.fixtures.engineUnitRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.fluoroketoneHot
 import de.bjrke.factorio.optimizer.common.fixtures.flyingRobotFrame
 import de.bjrke.factorio.optimizer.common.fixtures.flyingRobotFrameRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.gear
@@ -29,12 +30,14 @@ import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlateRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.pipe
 import de.bjrke.factorio.optimizer.common.fixtures.production
+import de.bjrke.factorio.optimizer.common.fixtures.quantumProcessorRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.splitter
 import de.bjrke.factorio.optimizer.common.fixtures.splitterRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.steelPlate
 import de.bjrke.factorio.optimizer.common.fixtures.transportBelt
 import de.bjrke.factorio.optimizer.common.fixtures.transportBeltRecipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.test.assertAll
@@ -68,6 +71,31 @@ class RowPlacerTest : BaseGameCtxTest() {
                     row.machines.map { it.left },
                 )
             },
+        )
+    }
+
+    @Test
+    fun aLonePlantReservesBothSideColumns() {
+        val quantum =
+            production(
+                quantumProcessorRecipe,
+                Factory.ELECTROMAGNETIC_PLANT,
+                material = fluoroketoneHot,
+            )
+        val gear = production(ironGearWheelRecipe)
+        val cable = production(copperCableRecipe, Factory.ELECTROMAGNETIC_PLANT)
+
+        assertAll(
+            // first: only the east neighbour needs a gap
+            { assertEquals(setOf(0), sidePortGaps(listOf(quantum, gear))) },
+            // last: only the west neighbour needs a gap
+            { assertEquals(setOf(0), sidePortGaps(listOf(gear, quantum))) },
+            // middle: both neighbours need a gap (after index 0 and after index 1)
+            { assertEquals(setOf(0, 1), sidePortGaps(listOf(gear, quantum, gear))) },
+            // the plant's side boxes exist even when its recipe uses no fluid
+            { assertEquals(setOf(0), sidePortGaps(listOf(cable, gear))) },
+            // two plants are the band search's concern, not a lone-plant gap
+            { assertEquals(emptySet(), sidePortGaps(listOf(quantum, quantum))) },
         )
     }
 

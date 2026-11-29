@@ -207,17 +207,20 @@ class LogisticsSelectorTest : ComponentTest() {
     }
 
     @Test
-    fun chestBeltEndsAreDisabledInSpace() {
+    fun groundChestBeltEndsAreDisabledInSpace() {
         renderSelector(surface = Surface.SPACE)
 
         val buffer =
             screen.getByRole("radio", named(BeltEnd.BUFFER_CHEST.identifier)) as HTMLInputElement
+        val infinity =
+            screen.getByRole("radio", named(BeltEnd.INFINITY_CHEST.identifier)) as HTMLInputElement
         val label =
             screen.getByRole("radio", named(BeltEnd.CONSTANT_COMBINATOR.identifier))
                 as HTMLInputElement
 
         assertAll(
-            { assertTrue(buffer.disabled, "a chest marker is disabled on a space platform") },
+            { assertTrue(buffer.disabled, "a real chest marker is disabled on a space platform") },
+            { assertFalse(infinity.disabled, "the infinity chest stays selectable") },
             { assertFalse(label.disabled, "the constant-combinator label stays selectable") },
         )
     }

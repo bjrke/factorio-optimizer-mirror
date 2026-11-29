@@ -123,7 +123,7 @@ class FactorioOptimizerProps {
                     fullBelt = beltLanes == BeltTier.MAX_LANES,
                     belt,
                     inserter,
-                    // a chest marker cannot be built on a space platform; keep the URL honest
+                    // a real chest marker needs ground; keep the space-platform URL honest
                     beltEnd =
                         beltEnd.takeIf { it.allowedOn(surface) } ?: BeltEnd.CONSTANT_COMBINATOR,
                 ),

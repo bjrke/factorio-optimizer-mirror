@@ -29,6 +29,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.production
 import de.bjrke.factorio.optimizer.common.fixtures.solidFuel
 import de.bjrke.factorio.optimizer.common.fixtures.solidFuelFromPetroleumGasRecipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
+import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertContainsNot
 import de.bjrke.test.assertTable
@@ -73,6 +74,27 @@ class BlueprintBeltEndTest : BaseGameCtxTest() {
                     "no loader",
                 )
             },
+        )
+    }
+
+    @Test
+    fun theInfinityChestCanBeBuiltOnASpacePlatform() {
+        val layout =
+            Layout(
+                "space-science-pack",
+                surface = Surface.SPACE,
+                beltEnd = BeltEnd.INFINITY_CHEST,
+            )
+
+        assertAll(
+            { assertEquals(emptyList(), layout.failures) },
+            {
+                assertNotNull(
+                    layout.blueprint.entities.firstOrNull { it is InfinityChestEntity },
+                    "the space platform has no infinity chest",
+                )
+            },
+            { assertEquals(emptyList(), validateLayout(layout.entities)) },
         )
     }
 

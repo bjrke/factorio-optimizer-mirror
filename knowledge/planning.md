@@ -248,13 +248,18 @@ nutrients per second at its dump energy usage.
   `vulcanusStoneIsImported`, `rocketFuelUsesTheLightOilSolidFuelRecipe`,
   `solidFuelUsesTheSurfaceRecipe` and `aquiloSolidFuelUsesAmmonia`. See
   `DirectFeedContext.producers` and `RecipePolicy.kt`.
-- **A multi-output recipe drains only through its machine's horizontal fluid ports.**
-  `buildable` accepts one solid result plus any number of fluid results, so `quantum-processor`
-  (one item plus `fluoroketone-hot`) is built for targets such as `railgun`. The electromagnetic
-  plant's only fluid outputs are on side edges, and `RowFluidLane` creates lanes only on
-  north/south edges, so no drain is placed for the hot fluoroketone and the machines stall. This
-  is a known limitation; the intended fix is to flip every second electromagnetic plant so
-  adjacent output ports meet and act as a pipe, then drain the hot fluid.
+- **A fluid-using electromagnetic plant may not share a band with another factory or recipe.**
+  The plant's fluid boxes sit on its side edges, where no lane row runs; only the same recipe
+  chained through the alternate 180° turn and mirror can connect them. `mixesElectromagneticPlants`
+  (`BandSearch.kt`) rejects a group when any electromagnetic plant uses a fluid (input or output)
+  and the group also has another factory or more than one plant recipe; the machine count comes from
+  `groupNeeds`, so one recipe with several machines counts as several plants. A fluid-free plant
+  never uses the boxes and may mix freely. A lone plant may share a band with another factory;
+  `RowPlacer` then reserves a gap column on each side that has a neighbour (`sidePortGaps`). Evidence:
+  `theReportedQuantumProcessorLayoutsPlumbEveryPlant`,
+  `aBandDoesNotMixFluidUsingElectromagneticRecipes`,
+  `theFluidPlantPolicyCountsMachinesAndOtherFactories`, `aLonePlantReservesBothSideColumns`.
+  The old "multi-output recipe drains only through horizontal ports" limitation is gone.
 - **Phase one of `LinearProgram` is numerically sensitive.** The `d < -EPS` test on
   the most negative right-hand side is not interchangeable with `d >= 0.0`: the
   zero test pivots in tiny-negative rows, and the optimizer then reports

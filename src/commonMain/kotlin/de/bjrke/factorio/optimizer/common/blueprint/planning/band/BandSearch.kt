@@ -1,6 +1,8 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.band
 
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.usesFluid
 import de.bjrke.factorio.optimizer.common.core.model.Material
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.factorio.optimizer.common.model.ProductionIntMap
 import de.bjrke.factorio.optimizer.common.model.RecipeIndex
@@ -23,9 +25,39 @@ internal fun DirectFeedContext.arrange(
     return when {
         needs.isEmpty() -> null
         needs.size > MAX_BAND_RECIPES -> null
+        mixesElectromagneticPlants(needs) -> null
         footPrintsHaveDifferentSize(needs.keys) -> null
         else -> BandCycleSearch(this, links, needs).arrangeBest(requireComplete)
     }
+}
+
+/**
+ * Whether the group would put multiple electromagnetic plants in one row where their side boxes
+ * cannot chain. The plant gives a fluid through boxes on its west/east edges; only the same recipe
+ * repeatedly can chain them, because [RowPlacer] turns every second plant 180° and mirrors it so
+ * the neighbour's matching box meets it. A different fluid recipe buries the box, so several
+ * fluid-using plants must share one recipe. A group with another factory is rejected when its
+ * plants use a fluid, because that factory would sit on one plant's side box. A fluid-free plant
+ * never uses the boxes, so it may mix freely; a lone plant may also mix, but its row reserves the
+ * side columns.
+ *
+ * The machine counts come from [groupNeeds], so one recipe that needs several machines counts as
+ * several plants.
+ */
+internal fun DirectFeedContext.mixesElectromagneticPlants(
+    needs: Map<RecipeIndex, Double>,
+): Boolean {
+    val emPlants = needs.mapNotNull { (recipeIndex, need) ->
+        val production = factories.getValue(recipeIndex)
+        if (production.factory == Factory.ELECTROMAGNETIC_PLANT) production to need else null
+    }
+
+    // a single em-plant is allowed (and not mixed)
+    if (emPlants.sumOf { (_, need) -> ceil(max(1.0, need) - FEED_EPSILON).toInt() } < 2)
+        return false
+    // em-plants and non em-plants mixed or different em-plants: only a problem if any of the em
+    // plants has fluids
+    return needs.size > 1 && emPlants.any { (production, _) -> production.usesFluid() }
 }
 
 /**

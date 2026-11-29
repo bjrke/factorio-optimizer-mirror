@@ -4,6 +4,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeInserter
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.usesFluid
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
@@ -44,10 +45,7 @@ internal class BandInterfacePlacer(
     /** The machine rows [machine] keeps free for a fluid port on the side facing the gap. */
     private fun portRows(row: Row, machine: PlacedMachine, east: Boolean): Set<Int> {
         val production = machine.production
-        val recipe = production.recipe
-        val usesFluid =
-            recipe.ingredients.keys.any { it.isFluid } || recipe.result.keys.any { it.isFluid }
-        if (!usesFluid) return emptySet()
+        if (!production.usesFluid()) return emptySet()
         val edge = if (east) row.width else -1
         return prototypeFluidPorts(production.factory, machine.direction, machine.mirror)
             .filter { it.tile.x == edge }

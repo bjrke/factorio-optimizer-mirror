@@ -1,6 +1,5 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.band
 
-import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.calculator
@@ -11,20 +10,36 @@ import de.bjrke.factorio.optimizer.common.fixtures.findProductionByRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironGearWheelRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlateRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.optimizationResult
+import de.bjrke.factorio.optimizer.common.fixtures.processingUnitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.production
+import de.bjrke.factorio.optimizer.common.fixtures.quantumProcessor
+import de.bjrke.factorio.optimizer.common.fixtures.quantumProcessorRecipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.test.TOLERANCE
+import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The arrangement search's pruning, the machine budget before it, and the cached ratio penalty. */
 class BandSearchTest : BaseGameCtxTest() {
 
     private val logistics = calculator()
+
+    /** A quantum processor labels its plant with the hot fluoroketone it also gives. */
+    private fun quantumProduction() =
+        production(
+            quantumProcessorRecipe,
+            Factory.ELECTROMAGNETIC_PLANT,
+            material = quantumProcessor,
+        )
 
     @Test
     fun anArrangedPlanCarriesItsRatioPenalty() {
@@ -35,6 +50,86 @@ class BandSearchTest : BaseGameCtxTest() {
 
         // the 6:4 need is the exact 3:2 cycle, so the stored penalty is zero
         assertEquals(0.0, plan.ratioPenalty, TOLERANCE)
+    }
+
+    @Test
+    fun aBandDoesNotMixFluidUsingElectromagneticRecipes() {
+        val quantum = quantumProduction()
+        val processing = production(processingUnitRecipe, Factory.ELECTROMAGNETIC_PLANT)
+        val context =
+            DirectFeedContext(optimizationResult(quantum, processing), logistics = logistics)
+
+        assertNull(context.arrange(context.candidateLinks()))
+    }
+
+    @Test
+    fun theFluidPlantPolicyCountsMachinesAndOtherFactories() {
+        val optimizationResult =
+            optimizationResult(
+                quantumProduction(),
+                production(processingUnitRecipe, Factory.ELECTROMAGNETIC_PLANT),
+                production(advancedCircuitRecipe),
+                production(copperCableRecipe, Factory.ELECTROMAGNETIC_PLANT),
+                production(electronicCircuitRecipe, Factory.ELECTROMAGNETIC_PLANT),
+            )
+        val context = DirectFeedContext(optimizationResult, logistics = logistics)
+
+        val quantum = optimizationResult.findProductionByRecipe(quantumProcessorRecipe).index
+        val processing = optimizationResult.findProductionByRecipe(processingUnitRecipe).index
+        val advanced = optimizationResult.findProductionByRecipe(advancedCircuitRecipe).index
+        val cable = optimizationResult.findProductionByRecipe(copperCableRecipe).index
+        val circuit = optimizationResult.findProductionByRecipe(electronicCircuitRecipe).index
+        assertAll(
+            {
+                assertTrue(
+                    context.mixesElectromagneticPlants(mapOf(quantum to 1.0, processing to 1.0)),
+                    "two different fluid recipes cannot chain their side boxes",
+                )
+            },
+            {
+                assertTrue(
+                    context.mixesElectromagneticPlants(mapOf(quantum to 5.0, advanced to 1.0)),
+                    "one recipe needing several machines counts as several plants",
+                )
+            },
+            {
+                assertFalse(
+                    context.mixesElectromagneticPlants(mapOf(quantum to 1.0, advanced to 1.0)),
+                    "a lone plant may share the band with another factory",
+                )
+            },
+            {
+                assertFalse(
+                    context.mixesElectromagneticPlants(mapOf(cable to 1.0, advanced to 1.0)),
+                )
+            },
+            {
+                assertFalse(
+                    context.mixesElectromagneticPlants(
+                        mapOf(cable to 1.0, circuit to 1.0, advanced to 1.0),
+                    ),
+                    "fluid-free plants may share the band with another factory",
+                )
+            },
+            {
+                assertFalse(
+                    context.mixesElectromagneticPlants(mapOf(cable to 1.0, circuit to 1.0)),
+                    "fluid-free plants never use the side boxes",
+                )
+            },
+        )
+    }
+
+    @Test
+    fun severalMachinesOfOneRecipeStillChain() {
+        val result = optimizationResult(quantumProduction())
+        val context = DirectFeedContext(result, logistics = logistics)
+        val quantum = result.findProductionByRecipe(quantumProcessorRecipe).index
+
+        assertFalse(
+            context.mixesElectromagneticPlants(mapOf(quantum to 5.0)),
+            "several machines of one recipe still chain",
+        )
     }
 
     @Test

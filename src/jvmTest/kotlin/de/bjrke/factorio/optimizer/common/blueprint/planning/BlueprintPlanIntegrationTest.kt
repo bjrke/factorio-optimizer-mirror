@@ -290,9 +290,14 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
                     )
                 },
                 {
-                    assertTrue(
-                        plan.rows.any { row -> row.links.any { it.material == advancedCircuit } },
-                        "$url has no advanced-circuit-to-processing-unit band",
+                    // processing units use sulfuric acid, so the band search keeps them out of
+                    // any mixed electromagnetic-plant band; the advanced circuits arrive on a belt
+                    assertEquals(
+                        emptyList(),
+                        plan.rows.filter { row ->
+                            row.links.any { it.material == advancedCircuit }
+                        },
+                        "$url still bands advanced circuits into a fluid-using plant",
                     )
                 },
                 { assertContains(plan.beltMaterials, electronicCircuit) },

@@ -439,10 +439,11 @@ baselines, so every finding fails.
   bound must be skipped when `beltEnd.isChest` at **every** site
   (`DeliveryPreparation`, `ImportTrimmer`, `CompactionPass`) or
   `assertPolesCoverAndConnect` fails for the connector inserters.
-- **A chest needs ground; a space platform allows only the label.**
-  `BeltEnd.allowedOn(Surface.SPACE)` is false for every chest. The UI disables those
-  radio options and both entry points (`BeltEnd.fromSelection`, the CLI) clamp a
-  chest code to `constant-combinator`. See `BeltEnd.allowedOn`.
+- **A real chest needs ground; a space platform allows the label and the infinity chest.**
+  `BeltEnd.allowedOn(Surface.SPACE)` is false for the buffer, storage, wooden and steel chests,
+  because their inserters need ground. The infinity chest is a cheat entity and may be built
+  there, so the UI keeps it selectable and both entry points (`BeltEnd.fromSelection`, the CLI)
+  only clamp a real chest code to `constant-combinator`. See `BeltEnd.allowedOn`.
 - **A blueprint does not rebuild circuit wires — store them in `wires`.** The
   top-level `blueprint.wires` array lists `[entity, connector, entity, connector]`
   quadruples; the game draws nothing from proximity. A chest-connector inserter

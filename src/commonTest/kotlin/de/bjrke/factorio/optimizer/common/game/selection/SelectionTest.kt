@@ -168,14 +168,29 @@ class SelectionTest {
         }
 
     @Test
-    fun aChestMarkerFallsBackToTheLabelInSpace() =
-        assertTable(BeltEnd.entries) { beltEnd ->
+    fun aGroundChestMarkerFallsBackToTheLabelInSpace() =
+        assertTable(BeltEnd.entries.filter { it.isChest && it != BeltEnd.INFINITY_CHEST }) { beltEnd
+            ->
             val selection = beltEndSelection(spaceAge = true, Surface.SPACE, beltEnd)
-            val expected =
-                if (beltEnd.allowedOn(Surface.SPACE)) beltEnd else BeltEnd.CONSTANT_COMBINATOR
 
-            assertEquals(expected, beltEndFromSelection(selection, Surface.SPACE))
+            assertEquals(
+                BeltEnd.CONSTANT_COMBINATOR,
+                beltEndFromSelection(selection, Surface.SPACE),
+            )
         }
+
+    @Test
+    fun theInfinityChestIsAllowedOnASpacePlatform() =
+        assertAll(
+            { assertEquals(BeltEnd.INFINITY_CHEST, beltEndFromSelection("X", Surface.SPACE)) },
+            { assertEquals(BeltEnd.INFINITY_CHEST, beltEndFromSelection("X", Surface.NAUVIS)) },
+            {
+                assertEquals(
+                    BeltEnd.CONSTANT_COMBINATOR,
+                    beltEndFromSelection("G", Surface.SPACE),
+                )
+            },
+        )
 
     @Test
     fun theOldCheatCodeStillSelectsTheInfinityChest() =

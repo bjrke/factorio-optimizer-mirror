@@ -7,10 +7,12 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.usesFluid
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FIRST_MACHINE_X
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.NORTH_MARGIN
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertEveryFluidPortIsPlumbed
+import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidNetworkProblems
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.layoutFromUrl
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
@@ -300,6 +302,39 @@ class BlueprintFluidPortLayoutTest : BaseGameCtxTest() {
             { assertEveryFluidPortIsPlumbed(layout) },
         )
     }
+
+    /**
+     * The reported quantum-processor chains used to band processing units and quantum processors in
+     * one row. The quantum processor's hot fluoroketone leaves through a side box, and the
+     * processing unit covers it, so the band search now keeps the fluid-using plants in same-recipe
+     * rows. The benchmark configuration is the full intermediate limit and both belt lanes.
+     */
+    @Test
+    fun theReportedQuantumProcessorLayoutsPlumbEveryPlant() =
+        assertTableOf(
+            "http://localhost:8080/#/0.5/quantum-processor/CFSabmr/1/1/10/-",
+            "http://localhost:8080/#/0.5/quantum-processor/CFSabmrL/1/1/50/-",
+            "http://localhost:8080/#/0.5/quantum-processor/CFSbmpr/1/1/10/-",
+            "http://localhost:8080/#/0.5/quantum-processor/CFSbmprL/1/1/50/-",
+        ) { url ->
+            val layout = layoutFromUrl(url)
+            val mixedRows =
+                layout.plan.rows.filter { row ->
+                    val plants = row.machines.filter { it.factory == Factory.ELECTROMAGNETIC_PLANT }
+                    plants.size >= 2 &&
+                        (row.machines.any { it.factory != Factory.ELECTROMAGNETIC_PLANT } ||
+                            (plants.any { it.usesFluid() } &&
+                                plants.map { it.recipe.name }.distinct().size > 1))
+                }
+
+            assertAll(
+                { assertEquals(emptyList(), layout.failures, url) },
+                { assertEquals(emptyList(), validateLayout(layout.entities)) },
+                { assertEquals(emptyList(), fluidNetworkProblems(layout.entities)) },
+                { assertEveryFluidPortIsPlumbed(layout) },
+                { assertEquals(emptyList(), mixedRows, "$url mixes electromagnetic plants") },
+            )
+        }
 }
 
 /** Every plant's input pipes carry the recipe's ingredients in table order. */

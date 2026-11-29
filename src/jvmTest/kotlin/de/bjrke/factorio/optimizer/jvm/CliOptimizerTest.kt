@@ -187,11 +187,24 @@ class CliOptimizerTest : BaseGameCtxTest() {
             // --cheats still selects the infinity chest
             { assertEquals(BeltEnd.INFINITY_CHEST, parseArgs(arrayOf("--cheats")).beltEnd) },
             { assertEquals(BeltEnd.CONSTANT_COMBINATOR, parseArgs(emptyArray()).beltEnd) },
-            // a chest marker needs ground, so it falls back to the label on a space platform
+            // a real chest marker needs ground, so it falls back to the label on a space platform
             {
                 assertEquals(
                     BeltEnd.CONSTANT_COMBINATOR,
                     parseArgs(arrayOf("--planet=p", "--belt-end=buffer-chest")).beltEnd,
+                )
+            },
+            // the infinity chest is a cheat entity and may be built there
+            {
+                assertEquals(
+                    BeltEnd.INFINITY_CHEST,
+                    parseArgs(arrayOf("--planet=p", "--cheats")).beltEnd,
+                )
+            },
+            {
+                assertEquals(
+                    BeltEnd.INFINITY_CHEST,
+                    parseArgs(arrayOf("--planet=p", "--belt-end=infinity-chest")).beltEnd,
                 )
             },
         )

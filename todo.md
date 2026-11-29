@@ -7,10 +7,6 @@ file lists open work only.
   by products
 - http://localhost:8080/#/45/lubricant/CFSXbmor/1/1/10/- drain pipe not east
 - http://localhost:8080/#/45/electrolyte/CFSXbmor/1/1/10/- drain pipe not straight
-- http://localhost:8080/#/0.5/quantum-processor/CFSabmr/1/1/10/- leaves `fluoroketone-hot`
-  from the electromagnetic plant unplumbed (`aquiloBlueprints`, at `(45,139)`)
-- http://localhost:8080/#/0.5/quantum-processor/CFSbmpr/1/1/10/- does the same on the space
-  platform (`spaceBlueprints`, at `(45,91)`)
 - final product back to the bottom row
 
 ## Feature findings — prompt-ready

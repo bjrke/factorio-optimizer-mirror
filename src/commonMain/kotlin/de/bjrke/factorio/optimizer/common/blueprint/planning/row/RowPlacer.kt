@@ -22,6 +22,8 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
+import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 
 /**
  * The column the machine rows start on: ten columns east of [IMPORT_FEED], the width of the west
@@ -221,6 +223,7 @@ internal class RowPlacer(
         val size = plannedRow.machines.first().factory.size
 
         val linkedGaps = plannedRow.links.mapTo(mutableSetOf()) { it.gap }
+        linkedGaps += sidePortGaps(plannedRow.machines)
         val machines = buildList {
             var left = FIRST_MACHINE_X
             for ((index, production) in plannedRow.machines.withIndex()) {
@@ -320,5 +323,25 @@ internal class RowPlacer(
     fun producerRow(material: Material): Row? {
         val producer = plan.producerOf(material) ?: return null
         return placedRows.firstOrNull { row -> row.plannedRow == producer }
+    }
+}
+
+/**
+ * The gaps a row reserves for the side boxes of a lone electromagnetic plant. The plant's west/east
+ * boxes have no lane row, so a touching machine buries them; one plant may share a band, but only
+ * with an empty column on each side that has a neighbour. A plant at a row edge needs no gap there:
+ * the row's edge lies outside the machine row. A row with several plants is the band search's
+ * concern (`mixesElectromagneticPlants`), which keeps them in their own same-recipe band.
+ */
+internal fun sidePortGaps(machines: List<FactoryProduction>): Set<Int> {
+    val plants =
+        machines.withIndex().filter { (_, production) ->
+            production.factory == Factory.ELECTROMAGNETIC_PLANT
+        }
+    if (plants.size != 1) return emptySet()
+    val index = plants.single().index
+    return buildSet {
+        if (index > 0) add(index - 1)
+        if (index < machines.lastIndex) add(index)
     }
 }

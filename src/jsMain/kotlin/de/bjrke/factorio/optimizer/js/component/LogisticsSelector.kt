@@ -106,7 +106,8 @@ internal val logisticsSelector =
             )
         }
         // how a solid belt ends: a label, a cheat chest or a chest marker. A space platform has no
-        // ground for a chest, so only the constant-combinator label is available there.
+        // ground for the real chest markers, so only the label and the infinity chest are
+        // available.
         selectionGroup {
             for (beltEnd in BeltEnd.entries) {
                 selectableIcon(

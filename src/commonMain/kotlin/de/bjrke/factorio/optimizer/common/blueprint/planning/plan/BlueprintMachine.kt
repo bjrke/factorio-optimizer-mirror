@@ -1,10 +1,12 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.plan
 
 import de.bjrke.factorio.optimizer.common.core.model.Direction
+import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.FluidPort
 import de.bjrke.factorio.optimizer.common.game.prototype.PortFlow
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
+import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 
 /**
  * The direction the blueprint places [factory] in: [Factory.placedDirection], except that every
@@ -22,6 +24,10 @@ fun blueprintMachineDirection(factory: Factory, alternate: Boolean = false) =
 /** Whether a row places [factory] mirrored at an alternate slot. */
 fun blueprintMachineMirror(factory: Factory, alternate: Boolean) =
     alternate && factory == Factory.ELECTROMAGNETIC_PLANT
+
+/** Whether [this] production's recipe takes or gives a fluid. */
+internal fun FactoryProduction.usesFluid() =
+    recipe.ingredients.keys.any(Material::isFluid) || recipe.result.keys.any(Material::isFluid)
 
 /**
  * The side of a machine that [port] sits on, as a [Direction], read from [Factory.size] rather than

@@ -105,7 +105,7 @@ private fun resolveOutputs(args: Array<String>) = buildSet {
     if (args.any { it == "--blueprint" }) add(Output.BLUEPRINT)
 }
 
-/** A chest marker needs ground, so a chest choice on a space platform falls back to the label. */
+/** A real chest marker needs ground, so its choice on a space platform falls back to the label. */
 private fun resolveBeltEnd(args: Array<String>, url: FactorioUrl?, surface: Surface): BeltEnd {
     val requested =
         args.valueOption("belt-end")?.let { value ->

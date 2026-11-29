@@ -94,9 +94,9 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   flow (not the machine's first output port, which may give the other result) with the same A* path;
   a blocked output port is reported instead of left as a stub, while a source such as the offshore
   pump has no port table and is skipped. Every second electromagnetic plant is turned 180° and
-  mirrored, so a touching row chains its side result boxes: one plant's east box faces the next
-  plant's west box across the shared edge, a direct fluid-box connection with no pipe. Only the free
-  east port at the row's end gets an external marker. A fluid route always
+  mirrored, so a touching **same-recipe** row chains its side result boxes: one plant's east box
+  faces the next plant's west box across the shared edge, a direct fluid-box connection with no
+  pipe. Only the free east port at the row's end gets an external marker. A fluid route always
   starts on a free tile — a marker source, or one tile east of a lane tail — so it may begin with an
   underground run. The marker sits one tile west of the port and searches its row **outward from
   the port's edge** (`portEdge`: north for a north port, south for a south or side port), so it
@@ -138,7 +138,10 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   plant's east result box faces the next plant's west result box across the shared edge and the
   boxes connect directly, with no pipe between them. `FluidFeeder.placeDrains` must treat that as
   connected, not as `output port blocked`, and only the free east port at the row's end gets a sink
-  marker. The electrolyte rows
+  marker. It works only for a same-recipe neighbour: the band search keeps several fluid-using
+  plants out of a mixed band with another recipe or factory (`mixesElectromagneticPlants`), and a
+  lone plant in a mixed band gets a reserved gap on each side (`sidePortGaps`). The electrolyte
+  rows
   (`http://localhost:8080/#/24/electrolyte/FSXmor/1/1`,
   `http://localhost:8080/#/45/electrolyte/CFSXbmor/1/1/10/-`) and every quantum-processor row on
   Aquilo and space platforms are the cases. The rule only works when the machine has two result
