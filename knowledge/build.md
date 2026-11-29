@@ -4,6 +4,34 @@ The Gradle build, generated game data, profiling and the JDK. Load this file whe
 a build or test task misbehaves, when regenerating prototypes or icons, or when
 profiling.
 
+## Web UI dev loop
+
+Two ways to look at the UI locally, with different costs:
+
+- `./gradlew jsBrowserDevelopmentRun --continuous` runs webpack-dev-server with live
+  reload. It is a Gradle build that stays alive, so it holds the project lock for as
+  long as it runs: every other build (`jvmTest`, `spotlessApply`, `clean`, the
+  sandbox agent's builds) waits for it. Stop it before anything else builds.
+- `./gradlew devServer` builds `build/dist/js/developmentExecutable` through
+  `jsBrowserDevelopmentExecutableDistribution` — one directory holding `index.html`,
+  the webpack bundle, `icons/` and `prototypes/` — and serves it on
+  http://localhost:8080 with the JDK's own `jwebserver` (part of the JDK 25
+  prerequisite, no extra tooling). The server process is started detached, so the
+  build ends immediately and holds no lock while it serves; `-Pport=` moves it off
+  8080, `./gradlew stopDevServer` stops every instance it started. Pid and request
+  log per port live in `.gradle/dev-server/`, outside `build/`. Every run opens the
+  site in the browser, also when the server is already up, and waits for the port to
+  answer first so the first load is not a connection error; without `xdg-open` the
+  task only logs the URL. A port that already answers is only reported and opened —
+  the task does not start a second server and does not fail. There is no live reload:
+  rerun `devServer` (or just the distribution task) and refresh.
+
+The static server only reads the site, one request at a time, so `build/` stays
+disposable: `./gradlew clean` deletes the directory while the server keeps running and
+answers 404 until the next `devServer` writes it again. That is what makes it safe to
+leave up while the sandbox agent runs its own builds — the reverse of the dev server,
+which must not be running then.
+
 ## Generated data — do not hand-edit
 
 - `src/commonMain/resources/prototypes/{base,space-age}.json` are `data.raw`
@@ -81,7 +109,8 @@ frames, so pass `--stack-depth 40`.
 ## Related tooling
 
 - `buildSrc/` — Gradle build logic (`dumpPrototypes`, `sanitizePrototypes`,
-  `updateImages` are the `factorio` group tasks).
+  `updateImages` are the `factorio` group tasks, `devServer`/`stopDevServer` the
+  `application` ones; the task actions only call the helper).
 - `.opencode/skills/` — the Factorio blueprint and optimizer skills.
 
 ## CI pipeline
@@ -285,7 +314,8 @@ on every pipeline and caches `.gradle` as `GRADLE_USER_HOME`.
   `cannot serialize Gradle script object references`. `generateBuildInfo` therefore
   filters with a named `ReplaceValues` transformer that reads a `MapProperty`
   (`inputs.property("values", buildInfo)`), which is Configuration Cache-safe and
-  keeps the substitution at execution time. Verified on Gradle 9.8.1.
+  keeps the substitution at execution time. Any task action has the same constraint,
+  so `devServer` captures the paths it needs as locals. Verified on Gradle 9.8.1.
 - **A cold or stale Gradle daemon can fail build-script compilation with
   `Unresolved reference 'de'`.** After the daemon was stopped, `./gradlew` reported
   the `de.bjrke.factorio.optimizer.buildlogic.*` imports in `build.gradle.kts` as

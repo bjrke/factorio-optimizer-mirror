@@ -20,6 +20,7 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
 | `./gradlew detekt` | Detekt static analysis (light, whole `src` tree); `check` runs the type-resolved `detektMainJvm`/`detektTestJvm` and the light JS-source-set tasks instead, and fails on any finding |
 | `./gradlew spotlessApply` | Fix formatting (Spotless/ktfmt `kotlinlangStyle`) for `src/**` and the build scripts; run it as `./gradlew spotlessApply check` |
 | `./gradlew run` | Run the CLI (`CliOptimizerKt`); takes a material plus settings (`--planet`, `--factory`, `--belt`, `--inserter`, `--full-belt`, `--intermediates`, …) or a pasted web-UI URL, and outputs via `--settings`/`--listing`/`--layout`/`--json`/`--blueprint`; `./gradlew buildFatJar` makes a runnable fat jar |
+| `./gradlew devServer` / `stopDevServer` | Build the web UI, serve it on http://localhost:8080 with the JDK's `jwebserver` and open it in the browser; detached from Gradle so it holds no build lock |
 
 ## Knowledge (`knowledge/`)
 
@@ -98,6 +99,10 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
 - The user may leave Gradle running on the host: `./gradlew clean` fails, or
   `build/` is locked. Do not retry — **stop the loop** and ask the user to stop
   the host Gradle build/daemon.
+- Never start `jsBrowserDevelopmentRun` or any `--continuous` build: it stays alive
+  and holds the project lock for its whole lifetime, so it blocks every other build.
+  For a UI check, build and serve with `./gradlew devServer`, then
+  `./gradlew stopDevServer` (details in `knowledge/build.md`).
 
 ## Asking the user for help
 

@@ -1,6 +1,8 @@
 import com.diffplug.spotless.LineEnding
+import de.bjrke.factorio.optimizer.buildlogic.devServer
 import de.bjrke.factorio.optimizer.buildlogic.dumpPrototypes
 import de.bjrke.factorio.optimizer.buildlogic.sanitizePrototypes
+import de.bjrke.factorio.optimizer.buildlogic.stopDevServer
 import de.bjrke.factorio.optimizer.buildlogic.updateImages
 import org.gradle.api.internal.tasks.testing.filter.DefaultTestFilter
 
@@ -236,6 +238,30 @@ tasks.register<JavaExec>("run") {
         dependsOn(main.compileAllTaskName)
         classpath({ main.output.allOutputs.files }, { configurations["jvmRuntimeClasspath"] })
     }
+}
+
+tasks.register("devServer") {
+    group = "application"
+    description =
+        "builds the development site and serves it on http://localhost:8080, detached from gradle"
+    dependsOn("jsBrowserDevelopmentExecutableDistribution")
+
+    // The task action runs from the configuration cache and must not close over the build script,
+    // so it captures these locals instead of the script properties (see `devServer` and
+    // `knowledge/build.md`).
+    val port = providers.gradleProperty("port").getOrElse("8080")
+    val devSiteDir = layout.buildDirectory.dir("dist/js/developmentExecutable").get().asFile
+    val devServerDir = layout.projectDirectory.dir(".gradle/dev-server").asFile
+
+    doLast { devServer(devSiteDir, devServerDir, port) }
+}
+
+tasks.register("stopDevServer") {
+    group = "application"
+    description = "stops the dev servers started by devServer"
+
+    val devServerDir = layout.projectDirectory.dir(".gradle/dev-server").asFile
+    doLast { stopDevServer(devServerDir) }
 }
 
 spotless {

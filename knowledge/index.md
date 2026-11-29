@@ -10,7 +10,7 @@ state — notes go stale.
 | `knowledge/layout.md` | you change the blueprint pipeline, a route, compaction, poles, belt ends or the blueprint output |
 | `knowledge/lanes-fluids.md` | you change belt lanes, mixed rows, import trimming, fluid ports or fluid lanes |
 | `knowledge/planning.md` | you change the optimizer, selection, imports, direct feed or the band search |
-| `knowledge/build.md` | a build or test task misbehaves, or you regenerate game data or profile |
+| `knowledge/build.md` | a build or test task misbehaves, you run the web UI locally, or you regenerate game data or profile |
 | `knowledge/testing.md` | before writing or changing tests: suites, fixtures, source sets, jsTest |
 | `knowledge/conventions.md` | you write or restructure code, or need the Git and knowledge-promotion rules |
 | `knowledge/decisions.md` | a constraint spans files, or you need why something is the way it is |
