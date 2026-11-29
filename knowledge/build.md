@@ -58,10 +58,10 @@ workflow (filtering to `de.bjrke`, allocation/exception views), see
 
 `./gradlew jvmTest -Pbenchmark -Pprofile` profiles the opt-in
 `BlueprintBenchmarkTest` sweep. It costs minutes and is a stress run, not a
-verification step. The 2026-11-26 baseline spans 214 s (253 s with JFR and
-213 s without), 18,172 samples and ~287 GB of allocation:
-routing 50%, compaction 30%, band search 9%, validation 8%, and 62% of samples
-in hash/equals/boxing frames. The per-block numbers live in `todo.md`
+verification step. The 2026-11-29 baseline spans 151 s (153 s with JFR and
+122 s without), 11,580 main-thread samples and ~237 GB of allocation:
+routing 59%, compaction 14%, band search 13%, validation 9%, and 36% of samples
+in hash/equals/comparator frames. The per-block numbers live in `todo.md`
 §Performance findings; re-profile before comparing them, because the code moves
 and the numbers are only a snapshot. Classify each sample by the first frame in a
 stage package (`blueprint/planning/band`, `blueprint/placing/route` plus

@@ -7,6 +7,10 @@ file lists open work only.
   by products
 - http://localhost:8080/#/45/lubricant/CFSXbmor/1/1/10/- drain pipe not east
 - http://localhost:8080/#/45/electrolyte/CFSXbmor/1/1/10/- drain pipe not straight
+- http://localhost:8080/#/0.5/quantum-processor/CFSabmr/1/1/10/- leaves `fluoroketone-hot`
+  from the electromagnetic plant unplumbed (`aquiloBlueprints`, at `(45,139)`)
+- http://localhost:8080/#/0.5/quantum-processor/CFSbmpr/1/1/10/- does the same on the space
+  platform (`spaceBlueprints`, at `(45,91)`)
 - final product back to the bottom row
 
 ## Feature findings — prompt-ready
@@ -43,29 +47,33 @@ inserter reaches the near belt, with the lane load still correct.
 ## Performance findings — prompt-ready
 
 Each block below is self-contained: copy one as the task prompt. Each is one
-branch with its own re-profile. The board block lands first because the route
-block uses its int-based queries.
+branch with its own re-profile.
 
-Baseline: the 2026-11-26 `./gradlew jvmTest -Pbenchmark -Pprofile` run. The
-`jvmTest` task took 253 s with JFR attached and 213 s without; the recording
-spans 214 s and holds 18,172 main-thread CPU samples. It allocates ~287 GB
-(2,420 young GCs, 2,706 pauses, 4.59 s total pause, P99 8.66 ms), so the cost
-is still boxing and cache misses, not pauses.
-By the first project frame: delivered-feed routing 9,086 samples (50%),
-compaction 5,399 (30%), band search 1,688 (9%), validation 1,394 (8%),
-everything else 605 (3%). **11,286 samples (62%) sit inside
-`HashMap`/`equals`/`hashCode`/boxing internals** — `getNode` 4,642 (26%),
-`Intrinsics.areEqual` 1,756 (10%), `Coordinate.equals` 1,424 (8%), `putVal`
-1,302 (7%), `resize` 1,220 (7%), `MinHeap`'s comparator 830 (5%) — and only 38%
-in the search logic. The hash share is 6,200 of 9,086 routing samples (68%) and
-4,033 of 5,399 compaction samples (75%), while band search is down to 132 of
-1,688 (8%): the recipe-index keying and the interned materials did their job.
+Baseline: the 2026-11-29 `./gradlew jvmTest -Pbenchmark -Pprofile` run. The
+`jvmTest` task took 153 s with JFR attached and 122 s without; the recording
+spans 151 s and holds 11,580 main-thread CPU samples. It allocates ~237 GB
+(4,910 young GCs, 8,444 pauses, 8.71 s total pause, P99 3.95 ms): hashing and
+allocation still dominate, while every pause stays under 10 ms.
+By the first stage frame: delivered-feed routing 6,833 samples (59%),
+compaction 1,568 (14%), band search 1,512 (13%), validation 991 (9%),
+everything else 676 (6%). **4,168 samples (36%) sit in the same
+`HashMap`/`equals`/comparator frames** — `getNode` 2,627 (23%), `MinHeap`'s
+comparator 662 (6%), `Intrinsics.areEqual` 596 (5%), `Coordinate.equals` 106
+(1%), `resize` 95, `putVal` 82 — and 64% in the search logic, up from 38%; the
+count fell from 11,286 samples (62%). The hash share is 3,478 of 6,833 routing
+samples (51%, was 68%)
+and 285 of 1,568 compaction samples (18%, was 75%), while band search is 110 of
+1,512 (7%): the dense route and seam grids plus the band keying did their job.
+The largest allocation sites are now `RouteGrid.<init>` (46,004 MB) and the
+band `FeedWindow` (30,280 MB), then `LayoutBoard.isReserved` (17,950 MB). The
+two runs exit 1 on the `quantum-processor` cases at the top; the sweep still runs
+every case, so the timings and the profile are comparable.
 
 Re-measure every block the same way:
 
 ```sh
-./gradlew jvmTest -Pbenchmark                          # wall clock, compare against 213 s
-./gradlew jvmTest -Pbenchmark -Pprofile                # fresh recording, 1 fork, deletes the dir; 253 s with JFR
+./gradlew jvmTest -Pbenchmark                          # wall clock, compare against 122 s
+./gradlew jvmTest -Pbenchmark -Pprofile                # fresh recording, 1 fork, deletes the dir; 153 s with JFR
 F=$(ls -t build/profiles/jvmTest/*.jfr | head -1)
 env -u JAVA_TOOL_OPTIONS jfr view --width 160 hot-methods "$F"
 env -u JAVA_TOOL_OPTIONS jfr print --events jdk.ExecutionSample --stack-depth 40 --json "$F" > /tmp/opencode/samples.json
@@ -74,30 +82,33 @@ S=.opencode/skills/jfr-profiles/scripts/jfr-top.sh ; $S self -n 25 ; $S alloc -n
 
 `jfr print` defaults to five stack frames; at that depth every sample looks like
 it sits in the test method and the stage split is invisible. Track the
-`HashMap`/`equals` sample count (11,286) next to the stage totals.
+hash/equals sample count (4,168) next to the stage totals.
 
 ### Make the layout board a dense grid
 
-`LayoutBoard.grid` (`blueprint/layout/LayoutBoard.kt:74`) is
+`LayoutBoard.grid` (`blueprint/layout/LayoutBoard.kt:71`) is
 `mutableMapOf<Coordinate, Cell>()` and every query hashes a `Coordinate`
-(`entityAt` `:101`, `isFree` `:103`, `isReserved` `:105`, `reservedMaterialAt`
-`:121`). `Tunnels` (`blueprint/layout/LayoutBoard.kt:77`) still keys its marks
-by `Coordinate`: `Tunnels$Key.equals` is 59 self samples and `Tunnels.has`
-allocates 1,396 MB.
+(`entityAt` `:98`, `isFree` `:100`, `isReserved` `:102`, `reservedMaterialAt`
+`:122`). Those queries are now 2,249 self samples (19% of the run): `entityAt`
+562, `isReserved` 380, `reservedMaterialAt` 203, `isFree` 182, plus
+`RowReservations.isReserved` 922. `LayoutBoard.isReserved` allocates 17,950 MB
+because the int overload still builds `Coordinate(x, y)` for the grid lookup
+(`:107`); `Tunnels.has` adds 638 MB and `Tunnels$Key.equals` is 23 self samples.
 
 Replace it with flat storage over the bounds the board already tracks
-(`minX`/`endX`/`minY`/`endY`, updated in `place()` at `:132-139` and reset in
-`replaceAll` at `:150-158`): index `(x - originX) + (y - originY) * width`, and
+(`minX`/`endX`/`minY`/`endY`, updated in `place()` at `:126-133` and reset in
+`replaceAll` at `:144-153`): index `(x - originX) + (y - originY) * width`, and
 grow the origin to the west and north so `IMPORT_FEED` and negative tiles
 survive. Prefer parallel arrays over one `Cell` object per tile (entity index
 `IntArray` with `-1`, `BooleanArray reserved`, a reserved-material array and an
-edge-fluid array). Keep the public queries and add int overloads so the hot
-paths stop passing `Coordinate` at all, and fold `Tunnels` into the same dense
-storage.
+edge-fluid array). Keep the public queries and index the dense grid directly
+from the int overload so the hot paths stop building `Coordinate`s, and fold
+`Tunnels` into the same dense storage.
 
-`RowReservations.sections` (`LayoutBoard.kt:169`) is a `Map<Int, Section>` read
-as `sections[coordinate.y]` at `:175-179`, for at most a few dozen rows. Store
-an offset `Array<Section?>` over the reserved row range, cleared on `clear()`.
+`RowReservations.sections` (`LayoutBoard.kt:163`) is a `Map<Int, Section>` read
+as `sections[y]` at `:169` and `sections[coordinate.y]` at `:171-172`, for at
+most a few dozen rows. Store an offset `Array<Section?>` over the reserved row
+range, cleared on `clear()`.
 
 Add tests: a board unit case that places entities across negative coordinates
 and asserts `entityAt`/`isReserved`/`removeAt` after `replaceAll`; a
@@ -106,14 +117,14 @@ and asserts `entityAt`/`isReserved`/`removeAt` after `replaceAll`; a
 
 ### Reuse the band-search feed windows
 
-Band search is down to 9% of the run (1,688 samples, only 132 hash samples)
+Band search is 1,512 samples (13% of the run) with only 110 hash samples
 because the recipe-index keying and interned materials landed, but its
-allocation is still the largest single site: `FeedWindow.<init>`
-(`blueprint/planning/band/BandSearch.kt:308`) is 31,945 MB (11% of the sweep)
+allocation is now the second-largest project site: `FeedWindow.<init>`
+(`blueprint/planning/band/BandSearch.kt:307`) is 30,280 MB (13% of the sweep)
 for `demand`, `supply`,
-`remaining`, `used` and `feeds` (`:310-329`), `InnerBandSearch.window` adds
-2,987 MB and `FeedWindow.consume` 1,889 MB. `RecipeIndex.box-impl` adds 5,058 MB
-from the generic `Map<RecipeIndex, _>` reads (`:55`, `:111`, `:321`).
+`remaining`, `used` and `feeds` (`:309-328`), `InnerBandSearch.window` adds
+3,986 MB and `FeedWindow.consume` 1,706 MB. `RecipeIndex.box-impl` adds 4,379 MB
+from the generic `Map<RecipeIndex, _>` reads (`:123`, `:181-183`, `:320`).
 
 Reuse one scratch `FeedWindow` per `BandCycleSearch`, resetting the arrays and
 allocating only the `BandFeed` list a plan keeps, or memoize windows by the
@@ -133,7 +144,7 @@ suites unchanged.
 
 `InserterEntity.material` (`LayoutTransportEntities.kt:71`) is singular;
 `MachineInserterPlacer`
-(`src/commonMain/kotlin/de/bjrke/factorio/optimizer/common/blueprint/planning/row/MachineInserterPlacer.kt:100`)
+(`src/commonMain/kotlin/de/bjrke/factorio/optimizer/common/blueprint/planning/row/MachineInserterPlacer.kt:102`)
 labels the inserter with the biggest share of a mixed belt or a multi-solid-result
 recipe, and `LayoutValidationInserter`
 (`src/commonMain/kotlin/de/bjrke/factorio/optimizer/common/blueprint/layout/validation/LayoutValidationInserter.kt:45`
