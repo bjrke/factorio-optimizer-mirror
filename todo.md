@@ -40,25 +40,6 @@ with a link, no belt carries the gear wheel, `failures` is empty and `validateLa
 same URL without the foundry as an unchanged regression case; an inserter case where only a long
 inserter reaches the near belt, with the lane load still correct.
 
-### Lay out a target row whose inputs need more belts than fit
-
-Fix the base-game `exoskeleton-equipment` layout
-`http://localhost:8080/#/1.0/exoskeleton-equipment/-/1/1/10`, which plans 13 recipes and reports
-`row needs 5 solid belt rows, only 4 fit: exoskeleton-equipment` followed by `exoskeleton-equipment
-has no output belt on its row`, so the blueprint has no product belt for its target.
-
-The target recipe takes processing unit, electric engine unit and steel plate, while `MAX_ROW_BELTS`
-in `BlueprintPlan.kt` caps a row at four belts. Whatever the fifth belt is — a side input, a mixed
-belt split back apart, or the product itself — the target's own output must never be the one that
-gets dropped. Either pair inputs that share a lane, direct-feed one of them, or give the product
-belt priority and report the missing input instead.
-
-Add tests: the URL with `failures` empty, `validateLayout` clean and the target's product belt
-present with `exoskeleton-equipment` on it; a row-planner unit case where a target with more inputs
-than `MAX_ROW_BELTS` still reserves its product belt and pairs two inputs on one mixed belt; a case
-where the inputs genuinely cannot fit, which must report the missing input instead of a target
-without an output belt.
-
 ## Performance findings — prompt-ready
 
 Each block below is self-contained: copy one as the task prompt. Each is one
