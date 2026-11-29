@@ -4,6 +4,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.FLUID_SOURCE_WIDTH
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.canPlacePipes
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidSource
 import de.bjrke.factorio.optimizer.common.blueprint.placing.route.RouteRequest
@@ -26,6 +27,7 @@ import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.core.model.area
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
+import kotlin.math.abs
 
 /**
  * Supplies every fluid in the plan. A row whose machines take (or give) a fluid through a port the
@@ -188,6 +190,11 @@ internal class FluidFeeder(
         // The port the table assigns this flow, not the first output port: a machine with two fluid
         // results gives each through its own pipe.
         val port = model.assignedPort(row, machine, material, Io.OUTPUT) ?: return
+        // A turned neighbour puts its matching result box on the shared edge, so a touching pair
+        // connects directly and needs no pipe between them.
+        if (connectsToNeighbour(row, machine, material, port)) return
+        val existing = board.entityAt(port)
+        if (existing is Plumbing && existing.material == material) return
         val coordinate = port.takeIf { board.isFree(it) && !board.isReserved(it) }
         if (coordinate == null) {
             failures +=
@@ -215,6 +222,40 @@ internal class FluidFeeder(
             return
         }
         placePath(board, material, listOf(source) + segment)
+    }
+
+    /**
+     * Whether [port] sits in a touching neighbour and the neighbour gives [material] through a
+     * result port on the shared edge. The two fluid boxes connect directly, so no pipe is needed
+     * between them.
+     */
+    private fun connectsToNeighbour(
+        row: Row,
+        machine: PlacedMachine,
+        material: Material,
+        port: Coordinate,
+    ): Boolean {
+        val neighbour =
+            row.machines.firstOrNull { it !== machine && port in it.machineArea(row) }
+                ?: return false
+        val ownArea = machine.machineArea(row)
+        val factory = neighbour.production.factory
+        val ports =
+            prototypeFluidPorts(factory, neighbour.direction, neighbour.mirror).filter {
+                Io.OUTPUT in it.flow.io
+            }
+        val outputs = model.outputMaterials(neighbour)
+        val matching =
+            if (outputs == listOf(material)) ports
+            else {
+                val index = outputs.indexOf(material)
+                if (index < 0) emptyList() else listOfNotNull(ports.getOrNull(index))
+            }
+        return matching.any { candidate ->
+            val tile =
+                Coordinate(neighbour.left + candidate.tile.x, row.factoryTop + candidate.tile.y)
+            tile in ownArea && tile.y == port.y && abs(tile.x - port.x) == 1
+        }
     }
 
     /**

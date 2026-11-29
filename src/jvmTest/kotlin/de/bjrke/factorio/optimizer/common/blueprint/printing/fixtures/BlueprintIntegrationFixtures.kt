@@ -233,8 +233,10 @@ data class Layout(
      */
     val portPipes by lazy {
         machineEntities
-            .flatMap { (factory, machine) ->
-                prototypeFluidPorts(factory).map { machine.topLeft + it.tile }
+            .flatMap { machine ->
+                prototypeFluidPorts(machine.factory, machine.direction, machine.mirror).map {
+                    machine.area.topLeft + it.tile
+                }
             }
             .distinct()
             .mapNotNull { tile -> plumbing[tile]?.let { tile to it } }
@@ -261,7 +263,7 @@ data class Layout(
     private fun portEntryAt(tile: Coordinate): Pair<Factory, FluidPort>? =
         machineEntities.firstNotNullOfOrNull { machine ->
             val factory = machine.factory
-            prototypeFluidPorts(factory)
+            prototypeFluidPorts(factory, machine.direction, machine.mirror)
                 .firstOrNull { machine.area.topLeft + it.tile == tile }
                 ?.let { factory to it }
         }

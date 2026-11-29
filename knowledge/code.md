@@ -102,7 +102,7 @@ CLI (JVM) from one shared core.
       at the stage root
       and clusters the planner by
       concern: `plan` — the shared vocabulary (`BlueprintPlan` and its result,
-      the `Planned*` types, the machine footprint and fluid ports, the budget
+      the `Planned*` types, the machine facing and port edges, the budget
       (`MAX_COPIES`), `ImportExtension` (the import
       state the marker, trim, compaction and power stages share) and
       `LogisticsCalculator` (the layout's belt/inserter rates)); `row` — the row

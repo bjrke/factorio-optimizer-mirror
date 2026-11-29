@@ -9,9 +9,13 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FIRST_MACHINE_X
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.NORTH_MARGIN
+import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
+import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertEveryFluidPortIsPlumbed
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.layoutFromUrl
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
+import de.bjrke.factorio.optimizer.common.core.model.Io
+import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.electrolyte
 import de.bjrke.factorio.optimizer.common.fixtures.heavyOil
@@ -21,6 +25,8 @@ import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.petroleum
 import de.bjrke.factorio.optimizer.common.fixtures.sulfur
 import de.bjrke.factorio.optimizer.common.fixtures.water
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
+import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
@@ -183,53 +189,138 @@ class BlueprintFluidPortLayoutTest : BaseGameCtxTest() {
             { assertEquals(Direction.EAST, layout.direction(machine)) },
             { assertEquals(heavyOil, layout.plumbing[topLeft + Coordinate(1, -1)]) },
             { assertEquals(holmiumSolution, layout.plumbing[topLeft + Coordinate(2, 4)]) },
-            { assertEquals(electrolyte, layout.plumbing[topLeft + Coordinate(-1, 2)]) },
-            { assertNull(layout.plumbing[topLeft + Coordinate(4, 1)]) },
+            { assertEquals(electrolyte, layout.plumbing[topLeft + Coordinate(4, 1)]) },
+            { assertNull(layout.plumbing[topLeft + Coordinate(-1, 2)]) },
         )
     }
 
     @Test
-    fun theElectrolyteOutputKeepsItsWestSource() {
+    fun theElectrolyteOutputDrainsThroughItsEastPort() {
         val layout = layoutFromUrl("http://localhost:8080/#/6/electrolyte/FSXmor/1/1")
         val machine = layout.machine("electromagnetic-plant")
-        val outputRow = machine.area.y + 2
-        val sources =
-            layout.entities.filterIsInstance<InfinityPipeEntity>().filter {
-                it.material == electrolyte && it.area.y == outputRow && it.area.x < machine.area.x
-            }
+        val port = machine.area.topLeft + Coordinate(4, 1)
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
-            { assertEquals(1, sources.size, "the electrolyte output lost its west infinity pipe") },
-        )
-    }
-
-    /**
-     * The four touching plants share their side output ports with their neighbors: only the
-     * westmost plant can place an electrolyte marker. The other three now report the blocked port
-     * instead of shipping a silent drain; the mirroring todo removes these failures.
-     */
-    @Test
-    fun theReportedElectrolyteRowReportsItsBlockedInteriorOutputs() {
-        val layout = layoutFromUrl("http://localhost:8080/#/24/electrolyte/FSXmor/1/1")
-
-        assertAll(
-            { assertEquals(4, layout.entities.filterIsInstance<MachineEntity>().size) },
-            {
-                assertEquals(
-                    List(3) { "electrolyte from electromagnetic-plant (output port blocked)" },
-                    layout.failures.map { it.message },
-                )
-            },
+            { assertEquals(electrolyte, layout.plumbing[port]) },
             {
                 assertEquals(
                     1,
                     layout.entities.filterIsInstance<InfinityPipeEntity>().count {
                         it.material == electrolyte
                     },
-                    "only the westmost plant drains its electrolyte",
+                    "the electrolyte output lost its infinity pipe",
                 )
             },
         )
     }
+
+    /**
+     * Every second plant is turned 180°, so a plant's east result box faces the next plant's west
+     * result box across the shared edge. Only the last plant's east port is free and gets the
+     * external drain; no pipe stands between the machines.
+     */
+    @Test
+    fun theElectrolyteRowChainsItsOutputsEastWithoutSeamPipes() =
+        assertTableOf(
+            "http://localhost:8080/#/24/electrolyte/FSXmor/1/1",
+            "http://localhost:8080/#/45/electrolyte/CFSXbmor/1/1/10/-",
+        ) { url ->
+            val layout = layoutFromUrl(url)
+            val plants = layout.entities.filterIsInstance<MachineEntity>()
+            val machineRows = plants.first().area.y..plants.last().area.let { it.y + it.height - 1 }
+            val span = plants.first().area.x..plants.last().area.let { it.x + it.width - 1 }
+            val seamPipes =
+                layout.entities.filterIsInstance<Plumbing>().filter {
+                    it.material == electrolyte && it.area.y in machineRows && it.area.x in span
+                }
+            assertAll(
+                { assertTrue(plants.size >= 4) },
+                {
+                    assertEquals(
+                        listOf(Direction.EAST, Direction.WEST),
+                        plants.map { it.direction }.distinct(),
+                    )
+                },
+                {
+                    assertTrue(
+                        plants.zipWithNext().all { (left, right) ->
+                            left.direction != right.direction
+                        },
+                        "the plants do not alternate their facing",
+                    )
+                },
+                {
+                    assertTrue(
+                        plants.all {
+                            it.mirror == (it.direction == Direction.WEST)
+                        },
+                        "the west-turned plants are not mirrored",
+                    )
+                },
+                { assertElectrolyteIngredients(layout, plants, listOf(heavyOil, holmiumSolution)) },
+                { assertEquals(emptyList(), layout.failures) },
+                { assertEquals(emptyList(), validateLayout(layout.entities)) },
+                { assertEveryFluidPortIsPlumbed(layout) },
+                { assertEquals(emptyList(), seamPipes, "a pipe stands between the plants") },
+                {
+                    assertEquals(
+                        1,
+                        layout.entities.filterIsInstance<InfinityPipeEntity>().count {
+                            it.material == electrolyte
+                        },
+                        "the row must have exactly one external electrolyte drain",
+                    )
+                },
+            )
+        }
+
+    /**
+     * The alternation is not electrolyte-specific: processing units take sulfuric acid as a fluid
+     * input next to the solid ones, and every turned plant still gets its own acid port fed.
+     */
+    @Test
+    fun aProcessingUnitRowFeedsAcidThroughItsAlternatingInputPorts() {
+        val layout = layoutFromUrl("http://localhost:8080/#/4.5/processing-unit/Som/1/1/10")
+        val plants =
+            layout.entities.filterIsInstance<MachineEntity>().filter {
+                it.factory == Factory.ELECTROMAGNETIC_PLANT
+            }
+
+        assertAll(
+            { assertTrue(plants.size > 1, "the URL no longer builds processing units in plants") },
+            {
+                assertTrue(
+                    plants.any { it.direction == Direction.EAST && !it.mirror } &&
+                        plants.any { it.direction == Direction.WEST && it.mirror },
+                )
+            },
+            { assertEquals(emptyList(), layout.failures) },
+            { assertEquals(emptyList(), validateLayout(layout.entities)) },
+            { assertEveryFluidPortIsPlumbed(layout) },
+        )
+    }
+}
+
+/** Every plant's input pipes carry the recipe's ingredients in table order. */
+private fun assertElectrolyteIngredients(
+    layout: Layout,
+    plants: List<MachineEntity>,
+    ingredients: List<Material>,
+) {
+    val inputTiles = plants.map { machine ->
+        prototypeFluidPorts(machine.factory, machine.direction, machine.mirror)
+            .filter { Io.INPUT in it.flow.io }
+            .map { machine.area.topLeft + it.tile }
+    }
+    assertEquals(
+        plants.map { ingredients },
+        inputTiles.map { tiles -> tiles.map { layout.plumbing[it] } },
+        "an input lane feeds the wrong ingredient port",
+    )
+    assertEquals(
+        inputTiles.flatten().toSet(),
+        layout.inputPipes.keys,
+        "an input port of a turned plant is not read as an input pipe",
+    )
 }

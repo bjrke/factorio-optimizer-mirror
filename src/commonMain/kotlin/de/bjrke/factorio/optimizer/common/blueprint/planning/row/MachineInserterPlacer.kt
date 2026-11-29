@@ -50,6 +50,8 @@ internal class MachineInserterPlacer(
             production.factory,
             recipe.ingredients.keys.count { it.isFluid },
             recipe.result.keys.count { it.isFluid },
+            machine.direction,
+            machine.mirror,
         )
     }
 
@@ -137,9 +139,11 @@ internal fun inserterPortColumns(
     factory: Factory,
     inputFluids: Int,
     outputFluids: Int,
+    direction: Direction? = null,
+    mirror: Boolean = false,
 ): PortColumns {
     val horizontal =
-        prototypeFluidPorts(factory).filter {
+        prototypeFluidPorts(factory, direction, mirror).filter {
             blueprintMachineEdge(factory, it) in listOf(NORTH, SOUTH)
         }
     // the recipe assigns its fluids to the horizontal ports in table order, one port per fluid

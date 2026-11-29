@@ -5,42 +5,13 @@ file lists open work only.
 
 - https://bjrke.gitlab.io/factorio-optimizer/#/2.4/bioflux/CFSbgmr/1/1/10/- doesn't contain yumako-mash because it has
   by products
+- http://localhost:8080/#/45/lubricant/CFSXbmor/1/1/10/- drain pipe not east
+- http://localhost:8080/#/45/electrolyte/CFSXbmor/1/1/10/- drain pipe not straight
+- final product back to the bottom row
 
 ## Feature findings — prompt-ready
 
 Each block below is self-contained: copy one as the task prompt.
-
-### Connect an electromagnetic-plant row by mirroring alternate machines
-
-Fix the electrolyte layout `http://localhost:8080/#/24/electrolyte/FSXmor/1/1`, where a row of
-four touching electromagnetic plants is only partly connected.
-
-`RowPlacer.placeRow` advances every machine by `blueprintMachineFootprint` width, so the plants
-touch. `prototypeFluidPorts` (`BlueprintMachine.kt`) is written for the single
-`blueprintMachineDirection` orientation: with `Direction.EAST` the heavy oil and holmium solution
-sit on the north/south edges, and both electrolyte outputs on the west/east side edges. A side port
-of an interior machine is covered by the neighbor's footprint, so `FluidFeeder.placeDrains` finds
-the tile neither free nor reserved and reports
-`electrolyte from electromagnetic-plant (output port blocked)`; only the westmost plant gets an
-electrolyte infinity pipe. The other three machines drain nowhere. The 24/min URL's three failures
-are pinned by `theReportedElectrolyteRowReportsItsBlockedInteriorOutputs`. The same side-port drain
-covers a fluid **byproduct**: a quantum-processor row reports `fluoroketone-hot ... (output port
-blocked)` for every plant but the row's first, which is why `aquiloKnownFailures` and
-`spaceKnownFailures` list the Aquilo/space chains that build one — delete those entries with this
-fix. The failures also turn off the import trim and compaction (`RowLayout.canOptimize`), so the
-blueprint stays uncompacted until this fix lands.
-
-Mirror every second plant in the row so the fluid ports of neighboring machines meet and connect,
-with the fluid inputs moving to the other edge as needed. The port lookup must become per-machine
-orientation-aware instead of assuming one direction for the whole row. The fix must not be
-electrolyte-specific: the same machines build processing units, where sulfuric acid is one of the
-fluid inputs next to the solid ones, so a processing-unit row must connect the same way.
-
-Add tests: the 24/min electrolyte URL with every electromagnetic plant's electrolyte output
-reaching a pipe (count per machine), `failures` empty and `validateLayout` clean, replacing the
-failure pin; a processing-unit URL whose electromagnetic plants take sulfuric acid, proving the fix
-is not recipe-specific; a unit test on the port/direction assignment where alternating machines
-expose their side ports in the same seam.
 
 ### Let direct-feed bands pair differently sized machines
 

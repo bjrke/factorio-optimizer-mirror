@@ -3,6 +3,8 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineDirection
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineMirror
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
@@ -15,8 +17,31 @@ import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 
-/** One machine of a row: the production it builds and the column it starts on. */
-internal class PlacedMachine(val production: FactoryProduction, val left: Int)
+/** One machine of a row: the production it builds, the column it starts on and its facing. */
+internal class PlacedMachine(
+    val production: FactoryProduction,
+    val left: Int,
+    /** The blueprint direction; every second electromagnetic plant is turned 180°. */
+    val direction: Direction = blueprintMachineDirection(production.factory),
+    /** Whether the blueprint mirrors the machine before applying [direction]. */
+    val mirror: Boolean = false,
+) {
+
+    /**
+     * A machine at an alternating slot: the turn and the mirror are set together, so a facing
+     * cannot be placed without the reflection its port table needs.
+     */
+    constructor(
+        production: FactoryProduction,
+        left: Int,
+        alternate: Boolean,
+    ) : this(
+        production,
+        left,
+        blueprintMachineDirection(production.factory, alternate),
+        blueprintMachineMirror(production.factory, alternate),
+    )
+}
 
 /** The footprint [this] machine covers inside [row]; a row's box is one machine's footprint. */
 internal fun PlacedMachine.machineArea(row: Row) =

@@ -54,6 +54,33 @@ class MachineInserterPortTest : BaseGameCtxTest() {
         }
 
     @Test
+    fun theAlternatePlantMovesItsInputToTheOtherEdge() =
+        assertAll(
+            {
+                assertEquals(
+                    PortColumns(top = setOf(1), bottom = emptySet()),
+                    inserterPortColumns(
+                        Factory.ELECTROMAGNETIC_PLANT,
+                        inputFluids = 1,
+                        outputFluids = 0,
+                    ),
+                )
+            },
+            {
+                assertEquals(
+                    PortColumns(top = setOf(2), bottom = emptySet()),
+                    inserterPortColumns(
+                        Factory.ELECTROMAGNETIC_PLANT,
+                        inputFluids = 1,
+                        outputFluids = 0,
+                        direction = Direction.WEST,
+                        mirror = true,
+                    ),
+                )
+            },
+        )
+
+    @Test
     fun theLayoutKeepsEveryUsedFeedPortFreeOfInserters() =
         assertTable(machines) { factory ->
             val plan = fluidRowPlan(factory)

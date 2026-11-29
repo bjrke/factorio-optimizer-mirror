@@ -55,7 +55,10 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   ends in the two-tile gap between touching machines) and one vertical shaft per
   port, whose ends sit one row inside the lane and on the port tile.
   `blueprint/planning/row/RowFluidLane.kt` assigns the recipe's fluids to the machine ports in
-  `prototypeFluidPorts` order — inputs before outputs, each in recipe order — and
+  `prototypeFluidPorts` order — inputs before outputs, each in recipe order. A flow
+  with one material but several ports uses the **west** port for an ingredient and
+  the **east** port for a result, so ingredients enter from the west and results
+  chain east; the EMP's alternate 180° turn plus mirror reverses its port x. It
   decides which side that puts a lane on, the lane row (two rows beyond the row's
   outermost belt; a mixed belt's merge and turn are not part of the outline, the
   merge offset keeps them west of the lane head) and its depth: a side places one
@@ -90,9 +93,10 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   is on a side edge, where no lane row can reach it. It routes from the port the table assigns that
   flow (not the machine's first output port, which may give the other result) with the same A* path;
   a blocked output port is reported instead of left as a stub, while a source such as the offshore
-  pump has no port table and is skipped. On a tight electromagnetic-plant row the neighbouring
-  machine covers the side port, so every plant but the row's first reports
-  `fluoroketone-hot ... (output port blocked)` until the row mirrors its machines. A fluid route always
+  pump has no port table and is skipped. Every second electromagnetic plant is turned 180° and
+  mirrored, so a touching row chains its side result boxes: one plant's east box faces the next
+  plant's west box across the shared edge, a direct fluid-box connection with no pipe. Only the free
+  east port at the row's end gets an external marker. A fluid route always
   starts on a free tile — a marker source, or one tile east of a lane tail — so it may begin with an
   underground run. The marker sits one tile west of the port and searches its row **outward from
   the port's edge** (`portEdge`: north for a north port, south for a south or side port), so it
@@ -128,13 +132,17 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
 
 ## Traps
 
-- **A fluid output on a side edge needs its own drain, and a tight row blocks it.** The
-  electromagnetic plant gives its fluid results through ports on its west/east edge, where no lane
-  row runs, so `FluidFeeder.placeDrains` routes each one to a sink marker. A row whose machines
-  touch puts that port tile inside the neighbouring machine; the port is then blocked and reported,
-  and the plant stalls once its output tank fills. The electrolyte row
-  (`http://localhost:8080/#/24/electrolyte/FSXmor/1/1`) and every quantum-processor row on Aquilo and
-  space platforms are the current cases; mirroring every second plant is the fix (`todo.md`).
+- **A side result port connects to the turned neighbour, not to a pipe.** The electromagnetic
+  plant gives its fluid results through boxes on its west/east edge, where no lane row runs. Every
+  second plant is turned 180° (`Direction.WEST`) **and mirrored**, which reverses its port x; a
+  plant's east result box faces the next plant's west result box across the shared edge and the
+  boxes connect directly, with no pipe between them. `FluidFeeder.placeDrains` must treat that as
+  connected, not as `output port blocked`, and only the free east port at the row's end gets a sink
+  marker. The electrolyte rows
+  (`http://localhost:8080/#/24/electrolyte/FSXmor/1/1`,
+  `http://localhost:8080/#/45/electrolyte/CFSXbmor/1/1/10/-`) and every quantum-processor row on
+  Aquilo and space platforms are the cases. The rule only works when the machine has two result
+  ports for the same fluid.
 - **A feed side is a whole-material network decision, not a per-row half split.** The old
   `laneDirection` halved a row's produced inputs by their producer outlet, so the reported
   logistic-science layout fed its `transport-belt` + `electronic-circuit` lane from the west while
@@ -234,16 +242,22 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   `anOverCapacityInputPairsBeforeTheRowLosesABelt`, `aBandWithOppositeProducedFeedsIsRejected`,
   `aRowThatCannotFitReportsTheMissingMaterials`, `wideLayoutIsStable`. See `packRowBelts`
   (`BeltRows.kt`) and `failingBandGroups` (`BandFitValidation.kt`).
-- **A machine's port table is written in the placed orientation, in recipe-assignment order.**
+- **A machine's port table is authored north-facing, in recipe-assignment order.**
   The sanitized dump has no `pipe_connections`/`fluid_boxes`; `prototypeFluidPorts` is curated
-  from the Wube prototypes and already lists the tiles after `blueprintMachineDirection`'s turn,
-  so callers use them as-is. Its order is load-bearing: inputs first in the recipe's fluid order,
-  then outputs. Do not re-rotate or re-sort the table, and do not infer an input from
-  "north/west": the cryogenic plant, foundry and oil refinery take on the north edge and give on
-  the south edge (180° placement), and the electromagnetic plant's input boxes face north/south
-  (90° clockwise). A pipe on the wrong box shows up as a fluid that never arrives while the
-  machine's other fluid works. Evidence: the four reported URLs in
-  `BlueprintFluidPortLayoutTest`. See `decisions.md` (2026-10-27).
+  from the Wube prototypes as literal tiles in the prototype's north-facing orientation, then
+  turned to `blueprintMachineDirection` and reflected when the blueprint mirrors the machine.
+  `Factory.size` is only the pivot for that turn and reflection. The resolved order is
+  load-bearing: inputs first in the recipe's fluid order, then outputs, and a turn keeps it.
+  Do not re-sort the table, and do not infer an input from "north/west": the cryogenic plant,
+  foundry and oil refinery take on the north edge and give on the south edge (180° placement), and
+  the electromagnetic plant's input boxes face north/south (90° clockwise). A pipe on the wrong box
+  shows up as a fluid that never arrives while the machine's other fluid works. With one material on
+  several ports the west port is the ingredient and the east port the result, so an ingredient and a
+  result never share an edge; a machine whose only input port is the west one has no lane and is
+  **reported** instead of fed — that restriction is deliberate. A turn or a mirror moves a port by
+  tile index around `Factory.size`, so it assumes a square footprint: every machine with a port
+  table is square, pinned by `everyMachineWithAPortTableIsSquare`. Evidence: the four
+  reported URLs in `BlueprintFluidPortLayoutTest`. See `decisions.md` (2026-10-27).
 - **Never merge a row's fluid lanes by material alone.** A fluid can be both an
   input and an output of the same machine (vanilla `coal-liquefaction` takes and
   gives heavy oil), and the input and output ports usually sit on opposite edges.

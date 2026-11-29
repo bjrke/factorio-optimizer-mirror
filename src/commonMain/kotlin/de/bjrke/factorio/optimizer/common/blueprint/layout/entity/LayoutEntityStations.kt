@@ -12,6 +12,8 @@ data class MachineEntity(
     val recipe: String,
     /** The blueprint direction the machine is placed in; north is the prototype's own facing. */
     val direction: Direction = Direction.NORTH,
+    /** Whether the blueprint mirrors the machine before applying [direction]. */
+    val mirror: Boolean = false,
 ) : LayoutEntity {
     override val isPowered = factory.needsPower
     override val name = factory.identifier

@@ -3,7 +3,6 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlanResult
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineFootprint
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.testBlueprintPlan
 import de.bjrke.factorio.optimizer.common.core.model.Dimension
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
@@ -266,9 +265,13 @@ class BlueprintPlanTest : BaseGameCtxTest() {
             Factory.RECYCLER to Dimension(4, 2),
             Factory.ELECTROMAGNETIC_PLANT to Dimension(4, 4),
             Factory.FOUNDRY to Dimension(5, 5),
+            Factory.OIL_REFINERY to Dimension(5, 5),
+            Factory.CRYOGENIC_PLANT to Dimension(5, 5),
+            Factory.ROCKET_SILO to Dimension(9, 9),
             Factory.ASSEMBLING_MACHINE_3 to Dimension(3, 3),
+            Factory.CHEMICAL_PLANT to Dimension(3, 3),
             Factory.STONE_FURNACE to Dimension(2, 2),
         ) { (factory, expected) ->
-            assertEquals(expected, blueprintMachineFootprint(factory))
+            assertEquals(expected, factory.size)
         }
 }

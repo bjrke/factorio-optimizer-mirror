@@ -38,7 +38,7 @@ internal fun LayoutEntity.putSettings(json: JsonObjectBuilder) {
             bar?.let { json.put("bar", it) }
         }
         is InserterEntity -> if (mirror) json.put("mirror", true)
-        is MachineEntity,
+        is MachineEntity -> if (mirror) json.put("mirror", true)
         is MarkerEntity,
         is PoleEntity,
         is BeltEntity,

@@ -2,7 +2,6 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineFootprint
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowInputs
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowOutputs
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
@@ -46,7 +45,7 @@ internal class RowTopology(plan: BlueprintPlan) {
     private val infos: List<RowInfo> =
         plan.rows.map { row ->
             val linked = row.links.mapTo(mutableSetOf()) { it.material }
-            val size = blueprintMachineFootprint(row.machines.first().factory)
+            val size = row.machines.first().factory.size
             RowInfo(
                 row = row,
                 // The topology keeps the whole-machine rates: they only rank producers and pick a

@@ -49,7 +49,7 @@ internal class BandInterfacePlacer(
             recipe.ingredients.keys.any { it.isFluid } || recipe.result.keys.any { it.isFluid }
         if (!usesFluid) return emptySet()
         val edge = if (east) row.width else -1
-        return prototypeFluidPorts(production.factory)
+        return prototypeFluidPorts(production.factory, machine.direction, machine.mirror)
             .filter { it.tile.x == edge }
             .mapTo(mutableSetOf()) { row.factoryTop + it.tile.y }
     }

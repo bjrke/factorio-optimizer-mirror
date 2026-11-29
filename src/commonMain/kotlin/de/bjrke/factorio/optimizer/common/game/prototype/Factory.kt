@@ -1,5 +1,8 @@
 package de.bjrke.factorio.optimizer.common.game.prototype
 
+import de.bjrke.factorio.optimizer.common.core.model.Dimension
+import de.bjrke.factorio.optimizer.common.core.model.Direction
+
 // AM1's only real limitation is fluids, expressed by omitting `crafting-with-fluid`. Since Factorio
 // 0.17 every assembling machine accepts an unlimited number of ingredients (the old 2/4/6 slots
 // were removed), so no ingredient cap is modelled.
@@ -28,7 +31,8 @@ enum class FactoryFuel {
  * belt stacks (the big mining drill and the recycler); the other drills place single items.
  *
  * The flags live in a value object so the enum constant names what the machine *is* (its code,
- * identifier and categories) and the stats read as one coherent block.
+ * identifier and categories) and the stats read as one coherent block. [size] and [placedDirection]
+ * are the machine's prototype geometry the layout and its fluid ports read.
  */
 data class FactorySpec(
     val speed: Double = 1.0,
@@ -54,6 +58,17 @@ data class FactorySpec(
     val needsPower: Boolean = true,
     /** Curated fallback for [MachineStats.energyUsage] when no dump was parsed. */
     val energyUsage: Double = 0.0,
+    /**
+     * The machine's footprint in tiles, from its prototype. It bounds the inserters that fit on one
+     * edge and is the pivot for turning and mirroring the fluid port tiles outside it.
+     */
+    val size: Dimension = Dimension(3, 3),
+    /**
+     * The facing a row gives the machine: its fluid inputs then face one lane side and its fluid
+     * results the other. The blueprint turns the entity to it, and [prototypeFluidPorts] rotates
+     * the prototype's north-facing ports to it.
+     */
+    val placedDirection: Direction = Direction.NORTH,
 )
 
 /**
@@ -84,11 +99,21 @@ enum class Factory(
         assembler2Categories,
         FactorySpec(speed = 1.25),
     ),
-    OIL_REFINERY(null, "oil-refinery", setOf(Category.OIL_PROCESSING)),
+    OIL_REFINERY(
+        null,
+        "oil-refinery",
+        setOf(Category.OIL_PROCESSING),
+        FactorySpec(size = Dimension(5, 5), placedDirection = Direction.SOUTH),
+    ),
     CHEMICAL_PLANT(null, "chemical-plant", setOf(Category.CHEMISTRY)),
     CENTRIFUGE(null, "centrifuge", setOf(Category.CENTRIFUGING)),
     // the silo builds rocket parts in both games; only the base game gets a space-science launch
-    ROCKET_SILO(null, "rocket-silo", setOf(Category.ROCKET_BUILDING)),
+    ROCKET_SILO(
+        null,
+        "rocket-silo",
+        setOf(Category.ROCKET_BUILDING),
+        FactorySpec(size = Dimension(9, 9)),
+    ),
     STONE_FURNACE(
         'f',
         "stone-furnace",
@@ -97,6 +122,7 @@ enum class Factory(
             fuel = FactoryFuel.BURNING,
             needsPower = false,
             energyUsage = 90_000.0,
+            size = Dimension(2, 2),
         ),
     ),
     STEEL_FURNACE(
@@ -108,6 +134,7 @@ enum class Factory(
             fuel = FactoryFuel.BURNING,
             needsPower = false,
             energyUsage = 90_000.0,
+            size = Dimension(2, 2),
         ),
     ),
     ELECTRIC_FURNACE(null, "electric-furnace", smelterCategories, FactorySpec(speed = 2.0)),
@@ -129,19 +156,39 @@ enum class Factory(
         'F',
         "foundry",
         setOf(Category.METALLURGY),
-        FactorySpec(speed = 4.0, productivity = 0.5, preferred = true, spaceAgeOnly = true),
+        FactorySpec(
+            speed = 4.0,
+            productivity = 0.5,
+            preferred = true,
+            spaceAgeOnly = true,
+            size = Dimension(5, 5),
+            placedDirection = Direction.SOUTH,
+        ),
     ),
     CRYOGENIC_PLANT(
         'C',
         "cryogenic-plant",
         setOf(Category.CRYOGENICS),
-        FactorySpec(speed = 2.0, preferred = true, spaceAgeOnly = true),
+        FactorySpec(
+            speed = 2.0,
+            preferred = true,
+            spaceAgeOnly = true,
+            size = Dimension(5, 5),
+            placedDirection = Direction.SOUTH,
+        ),
     ),
     ELECTROMAGNETIC_PLANT(
         'm',
         "electromagnetic-plant",
         setOf(Category.ELECTROMAGNETICS),
-        FactorySpec(speed = 2.0, productivity = 0.5, preferred = true, spaceAgeOnly = true),
+        FactorySpec(
+            speed = 2.0,
+            productivity = 0.5,
+            preferred = true,
+            spaceAgeOnly = true,
+            size = Dimension(4, 4),
+            placedDirection = Direction.EAST,
+        ),
     ),
     CRUSHER(null, "crusher", setOf(Category.CRUSHING), FactorySpec(spaceAgeOnly = true)),
     ASTEROID_COLLECTOR(
@@ -154,7 +201,12 @@ enum class Factory(
         'r',
         "recycler",
         setOf(Category.RECYCLING),
-        FactorySpec(spaceAgeOnly = true, outputsDirectly = true, stacksOnBelt = true),
+        FactorySpec(
+            spaceAgeOnly = true,
+            outputsDirectly = true,
+            stacksOnBelt = true,
+            size = Dimension(4, 2),
+        ),
     ),
     CAPTIVE_BITER_SPAWNER(
         null,
@@ -225,6 +277,12 @@ enum class Factory(
 
     val energyUsage: Double
         get() = spec.energyUsage
+
+    val size: Dimension
+        get() = spec.size
+
+    val placedDirection: Direction
+        get() = spec.placedDirection
 
     companion object {
         internal val factoriesByCode =

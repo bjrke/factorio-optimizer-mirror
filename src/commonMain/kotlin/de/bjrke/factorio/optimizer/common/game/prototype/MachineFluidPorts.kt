@@ -1,6 +1,8 @@
 package de.bjrke.factorio.optimizer.common.game.prototype
 
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
+import de.bjrke.factorio.optimizer.common.core.model.Dimension
+import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Io
 
 /** Which way a machine's fluid port flows: it only takes fluid, only gives it, or does both. */
@@ -22,20 +24,45 @@ data class FluidPort(val tile: Coordinate, val flow: PortFlow) {
 }
 
 /**
- * The machine's pipe connections, already in the orientation `blueprintMachineDirection` places it
- * in, so callers use the tiles as they are (the blueprint still turns the machine entity itself).
+ * The machine's pipe connections, turned to [direction] and mirrored when the blueprint mirrors it.
+ * The entries are curated in the prototype's north-facing orientation; [Factory.size] is only the
+ * pivot that turns and reflects their coordinates. [direction] defaults to the facing a row gives
+ * the machine ([Factory.placedDirection]). A turn or a mirror moves a port by tile index around
+ * that pivot, so it assumes a square footprint; every machine with a port table is square, and
+ * `BlueprintMachinePortTest` pins that.
+ *
+ * [mirror] flips east and west (a mirror across the machine's north-south axis). A blueprint stores
+ * a mirrored entity at the facing its unmirrored twin was reflected into too — the electromagnetic
+ * plant's alternate slot is `Direction.WEST`, the reflection of its base `Direction.EAST` — so the
+ * ports are turned to that reflected facing and then reflected. This applies the mirror to every
+ * machine instead of only reversing the placed table's x.
  *
  * The list order is load-bearing: the inputs come first, in the order the recipe's fluid
- * ingredients take them, then the outputs in the order of its fluid results. Machines whose
- * prototype facing differs from the blueprint facing therefore list a hand-checked order instead of
- * a rotated, coordinate-sorted one.
+ * ingredients take them, then the outputs in the order of its fluid results. A turn keeps that
+ * order.
  *
  * The `data.raw` dump in `resources/prototypes` drops `pipe_connections` and `fluid_boxes` (see
  * `sanitizePrototypeDump`), so the curated table is the source of truth; it is verified against the
  * Wube prototype definitions, not the dump. The optimizer reads only [fluidPortsFit], so the
  * machine choice follows an edit here without a second table.
  */
-fun prototypeFluidPorts(factory: Factory): List<FluidPort> =
+fun prototypeFluidPorts(
+    factory: Factory,
+    direction: Direction? = null,
+    mirror: Boolean = false,
+): List<FluidPort> {
+    val size = factory.size
+    val target = direction ?: factory.placedDirection
+    // a mirrored entity is the reflection of a machine at the reflected facing
+    val facing = if (mirror) target.reflectedEastWest() else target
+    return prototypePortTable(factory).map {
+        val tile = it.tile.turned(size, facing.ordinal)
+        FluidPort(if (mirror) tile.reflected(size) else tile, it.flow)
+    }
+}
+
+/** The curated table, in the prototype's north-facing orientation. */
+private fun prototypePortTable(factory: Factory): List<FluidPort> =
     when (factory) {
         Factory.ASSEMBLING_MACHINE_2,
         Factory.ASSEMBLING_MACHINE_3 ->
@@ -50,49 +77,72 @@ fun prototypeFluidPorts(factory: Factory): List<FluidPort> =
                 FluidPort(0, 3, PortFlow.OUTPUT),
                 FluidPort(2, 3, PortFlow.OUTPUT),
             )
-        // the oil refinery's prototype takes on the bottom edge and gives on the top edge; after
-        // the 180° turn it takes on the north edge and gives on the south edge
+        // the oil refinery takes on the south edge and gives on the north edge in its prototype;
+        // the row turns it 180°, so it takes on the north edge and gives on the south edge
         Factory.OIL_REFINERY ->
             listOf(
-                FluidPort(3, -1, PortFlow.INPUT),
-                FluidPort(1, -1, PortFlow.INPUT),
-                FluidPort(4, 5, PortFlow.OUTPUT),
-                FluidPort(2, 5, PortFlow.OUTPUT),
-                FluidPort(0, 5, PortFlow.OUTPUT),
+                FluidPort(1, 5, PortFlow.INPUT),
+                FluidPort(3, 5, PortFlow.INPUT),
+                FluidPort(0, -1, PortFlow.OUTPUT),
+                FluidPort(2, -1, PortFlow.OUTPUT),
+                FluidPort(4, -1, PortFlow.OUTPUT),
             )
-        // the foundry's prototype takes on the bottom edge and gives on the top edge; after the
-        // 180° turn it takes on the north edge and gives on the south edge
+        // the foundry takes on the south edge and gives on the north edge in its prototype; the row
+        // turns it 180°, so it takes on the north edge and gives on the south edge
         Factory.FOUNDRY ->
             listOf(
-                FluidPort(3, -1, PortFlow.INPUT),
-                FluidPort(1, -1, PortFlow.INPUT),
-                FluidPort(1, 5, PortFlow.OUTPUT),
-                FluidPort(3, 5, PortFlow.OUTPUT),
+                FluidPort(1, 5, PortFlow.INPUT),
+                FluidPort(3, 5, PortFlow.INPUT),
+                FluidPort(3, -1, PortFlow.OUTPUT),
+                FluidPort(1, -1, PortFlow.OUTPUT),
             )
-        // the cryogenic plant's prototype takes on the bottom edge and gives on the top edge;
-        // after the 180° turn it takes on the north edge and gives on the south edge
+        // the cryogenic plant takes on the south edge and gives on the north edge in its prototype;
+        // the row turns it 180°, so it takes on the north edge and gives on the south edge
         Factory.CRYOGENIC_PLANT ->
             listOf(
-                FluidPort(2, -1, PortFlow.INPUT),
-                FluidPort(0, -1, PortFlow.INPUT),
-                FluidPort(4, -1, PortFlow.INPUT),
-                FluidPort(0, 5, PortFlow.OUTPUT),
-                FluidPort(2, 5, PortFlow.OUTPUT),
-                FluidPort(4, 5, PortFlow.OUTPUT),
+                FluidPort(2, 5, PortFlow.INPUT),
+                FluidPort(4, 5, PortFlow.INPUT),
+                FluidPort(0, 5, PortFlow.INPUT),
+                FluidPort(4, -1, PortFlow.OUTPUT),
+                FluidPort(2, -1, PortFlow.OUTPUT),
+                FluidPort(0, -1, PortFlow.OUTPUT),
             )
         // the electromagnetic plant's input boxes sit west/east and its output boxes north/south;
-        // after the 90° clockwise turn one input faces north and the other south, and both
-        // outputs sit on the side edges
+        // the row turns it 90° clockwise, which moves one input north and the other south and
+        // leaves both outputs on the side edges
         Factory.ELECTROMAGNETIC_PLANT ->
             listOf(
-                FluidPort(1, -1, PortFlow.INPUT),
-                FluidPort(2, 4, PortFlow.INPUT),
-                FluidPort(-1, 2, PortFlow.OUTPUT),
-                FluidPort(4, 1, PortFlow.OUTPUT),
+                FluidPort(-1, 2, PortFlow.INPUT),
+                FluidPort(4, 1, PortFlow.INPUT),
+                FluidPort(2, 4, PortFlow.OUTPUT),
+                FluidPort(1, -1, PortFlow.OUTPUT),
             )
-
         else -> emptyList()
     }
+
+/** The facing whose horizontal mirror is this one: east and west swap, north and south stay. */
+private fun Direction.reflectedEastWest() =
+    when (this) {
+        Direction.EAST -> Direction.WEST
+        Direction.WEST -> Direction.EAST
+        Direction.NORTH,
+        Direction.SOUTH -> this
+    }
+
+/**
+ * The tile after turning it clockwise by [turns] quarter turns. A port sits just outside the
+ * footprint, so the same turn moves it around the machine (a north port becomes an east one).
+ */
+private fun Coordinate.turned(size: Dimension, turns: Int) =
+    when (turns) {
+        0 -> this
+        1 -> Coordinate(size.height - 1 - y, x)
+        2 -> Coordinate(size.width - 1 - x, size.height - 1 - y)
+        else -> Coordinate(y, size.width - 1 - x)
+    }
+
+/** The tile after reflecting it across the machine's east-west axis. */
+private fun Coordinate.reflected(size: Dimension) = Coordinate(size.width - 1 - x, y)
 
 /**
  * Whether [factory]'s lane table can reach [inputs] fluid ingredients and [outputs] fluid results,

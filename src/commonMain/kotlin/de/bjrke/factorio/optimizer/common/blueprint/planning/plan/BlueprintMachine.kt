@@ -1,6 +1,5 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.plan
 
-import de.bjrke.factorio.optimizer.common.core.model.Dimension
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.FluidPort
@@ -8,51 +7,29 @@ import de.bjrke.factorio.optimizer.common.game.prototype.PortFlow
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 
 /**
- * Footprint of [factory]. The width bounds how many inserters (and therefore direct-insertion
- * children) fit on one edge. Every machine the table does not name falls back to the assembling
- * machine's 3×3 size.
+ * The direction the blueprint places [factory] in: [Factory.placedDirection], except that every
+ * second electromagnetic plant is turned 180° so its side result boxes meet its neighbour's. The
+ * row feeds machines from the north (or south) lanes and drains them onto the belt below, so a
+ * machine is turned until its fluid inputs face a lane side and its results the other — the
+ * cryogenic plant, foundry and oil refinery take fluid on the south edge and give it on the north
+ * edge, the electromagnetic plant takes it north/south and gives it on the side edges, and the
+ * other machines already fit.
  */
-fun blueprintMachineFootprint(factory: Factory): Dimension =
-    when (factory) {
-        Factory.STONE_FURNACE,
-        Factory.STEEL_FURNACE -> Dimension(2, 2)
-        Factory.RECYCLER -> Dimension(4, 2)
-        Factory.ELECTROMAGNETIC_PLANT -> Dimension(4, 4)
-        Factory.FOUNDRY,
-        Factory.OIL_REFINERY,
-        Factory.CRYOGENIC_PLANT -> Dimension(5, 5)
-        Factory.ROCKET_SILO -> Dimension(9, 9)
-        else -> Dimension(3, 3)
-    }
+fun blueprintMachineDirection(factory: Factory, alternate: Boolean = false) =
+    if (alternate && factory == Factory.ELECTROMAGNETIC_PLANT) factory.placedDirection.opposite()
+    else factory.placedDirection
+
+/** Whether a row places [factory] mirrored at an alternate slot. */
+fun blueprintMachineMirror(factory: Factory, alternate: Boolean) =
+    alternate && factory == Factory.ELECTROMAGNETIC_PLANT
 
 /**
- * The direction the blueprint places [factory] in. The row feeds machines from the north (or south)
- * lanes and drains them onto the belt below, so a machine is turned until its prototype's inputs
- * face a lane side and its outputs face the other:
- *
- * - the cryogenic plant, foundry and oil refinery take fluid on the south edge and give it on the
- *   north edge, so they are turned 180°;
- * - the electromagnetic plant's input boxes sit west/east and its output boxes north/south; 90°
- *   clockwise moves one input north and the other south, leaving both outputs on the side edges;
- * - the other machines already take on the north edge and give on the south edge.
- */
-fun blueprintMachineDirection(factory: Factory): Direction =
-    when (factory) {
-        Factory.CRYOGENIC_PLANT,
-        Factory.FOUNDRY,
-        Factory.OIL_REFINERY -> Direction.SOUTH
-        Factory.ELECTROMAGNETIC_PLANT -> Direction.EAST
-        else -> Direction.NORTH
-    }
-
-/**
- * The side of a machine that [port] sits on, as a [Direction], read from the footprints in
- * [blueprintMachineFootprint] rather than hand-listed: a port is a tile just outside the machine,
- * so its coordinate names the edge it is next to (`x == -1` west, `x == width` east, `y == -1`
- * north, `y == height` south).
+ * The side of a machine that [port] sits on, as a [Direction], read from [Factory.size] rather than
+ * hand-listed: a port is a tile just outside the machine, so its coordinate names the edge it is
+ * next to (`x == -1` west, `x == width` east, `y == -1` north, `y == height` south).
  */
 fun blueprintMachineEdge(factory: Factory, port: FluidPort): Direction {
-    val (width, height) = blueprintMachineFootprint(factory)
+    val (width, height) = factory.size
     val (x, y) = port.tile
     return when (x) {
         -1 -> Direction.WEST
@@ -73,7 +50,7 @@ fun blueprintMachineEdge(factory: Factory, port: FluidPort): Direction {
  */
 fun blueprintMachineEdgeFlow(factory: Factory, port: FluidPort, edge: Direction): PortFlow {
     val (x, y) = port.tile
-    val (width, height) = blueprintMachineFootprint(factory)
+    val (width, height) = factory.size
     val onEdge =
         when (edge) {
             Direction.NORTH -> y == -1
@@ -90,15 +67,21 @@ fun blueprintMachineEdgeFlow(factory: Factory, port: FluidPort, edge: Direction)
  * two top pipes), but a row feeds it through one — the table order is the recipe's fluid order. A
  * further fluid moves on to the next port.
  */
-fun blueprintMachineInputPort(factory: Factory): FluidPort? =
-    prototypeFluidPorts(factory).firstOrNull { isInputPort(factory, it) }
+fun blueprintMachineInputPort(
+    factory: Factory,
+    direction: Direction = blueprintMachineDirection(factory),
+    mirror: Boolean = false,
+) = prototypeFluidPorts(factory, direction, mirror).firstOrNull { isInputPort(factory, it) }
 
 /**
  * The port a fluid leaves [factory] through, if any: the first output port in
  * [prototypeFluidPorts], which is the recipe's first fluid result.
  */
-fun blueprintMachineOutputPort(factory: Factory): FluidPort? =
-    prototypeFluidPorts(factory).firstOrNull { isOutputPort(factory, it) }
+fun blueprintMachineOutputPort(
+    factory: Factory,
+    direction: Direction = blueprintMachineDirection(factory),
+    mirror: Boolean = false,
+) = prototypeFluidPorts(factory, direction, mirror).firstOrNull { isOutputPort(factory, it) }
 
 /** Whether [port] is an input in [prototypeFluidPorts], by [blueprintMachineEdgeFlow]. */
 internal fun isInputPort(factory: Factory, port: FluidPort) =

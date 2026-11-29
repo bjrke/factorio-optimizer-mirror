@@ -3,7 +3,6 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineFootprint
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
@@ -43,8 +42,6 @@ internal class RowPlanner(
 
     /** The side [material]'s product belt exits on, opposite to its consumers' feed side. */
     fun productDirection(material: Material) = topology.feedSides.productDirection(material)
-
-    fun footprint(production: FactoryProduction) = blueprintMachineFootprint(production.factory)
 
     /** How many inserters one machine needs to pull [items] out of its lane. */
     fun insertersFor(production: FactoryProduction, io: Io, items: Double) =

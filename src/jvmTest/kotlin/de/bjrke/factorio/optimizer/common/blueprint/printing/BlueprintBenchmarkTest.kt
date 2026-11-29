@@ -96,7 +96,6 @@ class BlueprintBenchmarkTest {
             spaceAge = true,
             surface = Surface.AQUILO,
             materials = aquiloMaterials,
-            knownFailures = aquiloKnownFailures,
         )
 
     @Test
@@ -105,7 +104,6 @@ class BlueprintBenchmarkTest {
             spaceAge = true,
             surface = Surface.SPACE,
             materials = spaceMaterials,
-            knownFailures = spaceKnownFailures,
         )
 
     @Test
@@ -114,22 +112,6 @@ class BlueprintBenchmarkTest {
             spaceAge = true,
             surface = Surface.FULGORA,
             knownFailures = fulgoraKnownFailures,
-        )
-
-    @Test
-    fun aquiloBlueprintFailures() =
-        assertKnownFailures(
-            spaceAge = true,
-            surface = Surface.AQUILO,
-            knownFailures = aquiloKnownFailures,
-        )
-
-    @Test
-    fun spaceBlueprintFailures() =
-        assertKnownFailures(
-            spaceAge = true,
-            surface = Surface.SPACE,
-            knownFailures = spaceKnownFailures,
         )
 }
 
@@ -421,36 +403,6 @@ private val fulgoraKnownFailures =
             failures("processing-unit"),
             failures("roboport"),
             failures("stone"),
-        )
-        .flatten()
-        .toSet()
-
-/**
- * The electromagnetic plant can only drain a fluid result through a port on its west or east edge,
- * and a tightly packed row buries that tile in the neighbouring machine, so
- * `FluidFeeder.placeDrains` reports `fluoroketone-hot ... (output port blocked)` for every plant
- * but the row's first. Every Aquilo and space chain that builds quantum processors carries such a
- * row. Delete these entries once the plants are mirrored so neighbouring side ports face free tiles
- * (see `todo.md`).
- */
-private val aquiloKnownFailures =
-    listOf(
-            failures("fusion-generator"),
-            failures("fusion-reactor"),
-            failures("quantum-processor"),
-            failures("railgun"),
-        )
-        .flatten()
-        .toSet()
-
-/**
- * The space-platform counterparts of [aquiloKnownFailures]; promethium builds the row only at 2.
- */
-private val spaceKnownFailures =
-    listOf(
-            failures("promethium-science-pack", 2.0),
-            failures("quantum-processor"),
-            failures("railgun"),
         )
         .flatten()
         .toSet()

@@ -11,7 +11,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BeltGroup
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.MAX_ROW_BELTS
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineDirection
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.fits
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.oneLaneCapacity
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowBeltPacking
@@ -62,7 +61,9 @@ private const val WEST_MERGE_OFFSET = 8
 
 /**
  * Places the machine rows once: a plain production as a row of copies, a direct-feed band as one
- * row of interleaved machines. Owns the placement order the later delivery and fluid stages read.
+ * row of interleaved machines. Every second electromagnetic plant is turned 180° and mirrored, so a
+ * touching neighbour's side result boxes meet and no pipe is needed between them. Owns the
+ * placement order the later delivery and fluid stages read.
  *
  * Capacity-safe inputs pair greedily, one material per lane, fed by a T merge west or east of the
  * row. Pairing a row that already fits still saves a belt row, the far-lane long inserter and often
@@ -217,13 +218,13 @@ internal class RowPlacer(
      */
     private fun placeRow(unit: RowUnit, bandTop: Int): Row {
         val plannedRow = unit.row
-        val size = planner.footprint(plannedRow.machines.first())
+        val size = plannedRow.machines.first().factory.size
 
         val linkedGaps = plannedRow.links.mapTo(mutableSetOf()) { it.gap }
         val machines = buildList {
             var left = FIRST_MACHINE_X
             for ((index, production) in plannedRow.machines.withIndex()) {
-                add(PlacedMachine(production, left))
+                add(PlacedMachine(production, left, alternate = index % 2 == 1))
                 left += size.width
                 if (index in linkedGaps) left += 1
             }
@@ -243,7 +244,8 @@ internal class RowPlacer(
                     machine.production.factory,
                     Area(Coordinate(machine.left, row.factoryTop), size),
                     machine.production.recipe.name,
-                    blueprintMachineDirection(machine.production.factory),
+                    machine.direction,
+                    machine.mirror,
                 ),
             )
         }

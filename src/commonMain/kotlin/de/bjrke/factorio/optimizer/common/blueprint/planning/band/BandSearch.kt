@@ -1,6 +1,5 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.band
 
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineFootprint
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.factorio.optimizer.common.model.ProductionIntMap
@@ -402,7 +401,7 @@ private class BandCycleSearch(
 private fun DirectFeedContext.footPrintsHaveDifferentSize(recipeIndices: Iterable<RecipeIndex>) =
     recipeIndices
         .asSequence()
-        .map { blueprintMachineFootprint(factories.getValue(it).factory) }
+        .map { factories.getValue(it).factory.size }
         .zipWithNext()
         .any { (a, b) -> a != b }
 

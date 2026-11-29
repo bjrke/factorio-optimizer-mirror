@@ -28,11 +28,15 @@ internal class RowFluid(
  * and lands on the port tile just outside the machine.
  *
  * A port is assigned to the recipe's fluids in recipe order: the first fluid input takes the first
- * input port, the second the next one, and the same for the outputs. The side a lane runs on is
- * read from that assignment, not from a fixed "north feeds, south drains", so a machine whose
- * prototype feeds from another edge is still served. A row gets no lane when a machine has no port
- * for that material on the side. A machine that takes several fluids on the same edge gets one lane
- * per fluid, stacked outward so every lane can dive to its own port.
+ * input port, the second the next one, and the same for the outputs. A flow with one material but
+ * several ports uses the west port for an ingredient and the east port for a result, so an
+ * ingredient and a result never share an edge (a machine cannot feed on its own result box) and a
+ * turned neighbour's result box meets the east port across the seam. The side a lane runs on is
+ * read from that assignment, not from a fixed "north feeds, south drains", so a machine whose ports
+ * sit on the south edge is still served. A **side** port has no lane row: when the west port is the
+ * only input port, the ingredient is reported as missing instead of fed — an accepted restriction,
+ * not a second guess. A machine that takes several fluids on the same edge gets one lane per fluid,
+ * stacked outward so every lane can dive to its own port.
  */
 internal class RowFluidLane {
 
@@ -115,11 +119,26 @@ internal class RowFluidLane {
         machine: PlacedMachine,
         index: Int,
         io: Io,
-    ): Coordinate? =
-        prototypeFluidPorts(machine.production.factory)
-            .filter { io in it.flow.io }
-            .getOrNull(index)
-            ?.let { Coordinate(machine.left + it.tile.x, row.factoryTop + it.tile.y) }
+    ): Coordinate? {
+        val factory = machine.production.factory
+        val ports =
+            prototypeFluidPorts(factory, machine.direction, machine.mirror).filter {
+                io in it.flow.io
+            }
+        // a recipe with one fluid of this flow lists every port of that flow; take the west port
+        // for an ingredient and the east port for a result, so the two side ports stay on opposite
+        // edges and the east result is the seam with the turned neighbour
+        val materials = if (io == Io.INPUT) inputMaterials(machine) else outputMaterials(machine)
+        val preferred = if (io == Io.INPUT) Direction.WEST else Direction.EAST
+        val port =
+            if (materials.size == 1 && ports.size > 1) {
+                ports.firstOrNull { blueprintMachineEdge(factory, it) == preferred }
+                    ?: ports.getOrNull(index)
+            } else {
+                ports.getOrNull(index)
+            }
+        return port?.let { Coordinate(machine.left + it.tile.x, row.factoryTop + it.tile.y) }
+    }
 
     /** The fluid flows of [machine], as (material, sink) pairs in recipe order. */
     private fun flowsOf(machine: PlacedMachine): List<Pair<Material, Io>> =
@@ -137,9 +156,9 @@ internal class RowFluidLane {
     /** The horizontal edge [tile] sits on for [machine], or null when it is a side edge. */
     private fun sideOf(row: Row, machine: PlacedMachine, tile: Coordinate): LineSide? {
         val factory = machine.production.factory
-        val size = prototypeFluidPorts(factory)
+        val ports = prototypeFluidPorts(factory, machine.direction, machine.mirror)
         val relative = Coordinate(tile.x - machine.left, tile.y - row.factoryTop)
-        val port = size.firstOrNull { it.tile == relative } ?: return null
+        val port = ports.firstOrNull { it.tile == relative } ?: return null
         return when (blueprintMachineEdge(factory, port)) {
             Direction.NORTH -> LineSide.NORTH
             Direction.SOUTH -> LineSide.SOUTH

@@ -391,6 +391,32 @@ class BlueprintJsonTest : BaseGameCtxTest() {
         )
 
     @Test
+    fun aMachineMirrorIsWrittenOnlyWhenSet() =
+        assertAll(
+            {
+                val entity =
+                    MachineEntity(
+                        Factory.ELECTROMAGNETIC_PLANT,
+                        areaTile(0, 0),
+                        "electrolyte",
+                        Direction.WEST,
+                        mirror = true,
+                    )
+                assertEquals(JsonPrimitive(true), entityJson(entity)["mirror"])
+            },
+            {
+                val entity =
+                    MachineEntity(
+                        Factory.ELECTROMAGNETIC_PLANT,
+                        areaTile(0, 0),
+                        "electrolyte",
+                        Direction.WEST,
+                    )
+                assertNull(entityJson(entity)["mirror"])
+            },
+        )
+
+    @Test
     fun aPipeToGroundWritesTheSideItsSurfacePipeAttachesOn() =
         assertTableOf(
             PipeToGroundEntity(
