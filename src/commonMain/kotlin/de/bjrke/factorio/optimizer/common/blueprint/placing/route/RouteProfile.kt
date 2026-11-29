@@ -53,7 +53,9 @@ internal data class RouteProfile(val costs: RouteCosts, val tunnels: TunnelRules
 
 /**
  * One routing request: the start and heading, the goal, the tile predicate and the profile.
- * Grouping them keeps the A* search from threading the same values through every helper.
+ * Grouping them keeps the A* search from threading the same values through every helper. [from] is
+ * a tile the caller owns and keeps free; a tunnel picked there is placed as the route's first
+ * entity.
  */
 internal data class RouteRequest(
     val from: Coordinate,
@@ -61,10 +63,4 @@ internal data class RouteRequest(
     val to: Coordinate,
     val allowed: (Coordinate, Direction) -> Boolean,
     val profile: RouteProfile,
-    /**
-     * Whether the route may begin with an underground run. False when [from] is an entity the
-     * caller already owns — an existing pipe, a marker's source tile, a splitter's output — because
-     * that tile cannot become a tunnel end.
-     */
-    val startTunnel: Boolean,
 )

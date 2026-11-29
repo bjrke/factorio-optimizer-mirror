@@ -115,6 +115,18 @@ class AreaTest {
     }
 
     @Test
+    fun areaBetweenTwoCoordinatesCoversBothInEitherOrder() =
+        assertTableOf(
+            (Coordinate(2, 3) to Coordinate(4, 5)) to Area(2, 3, 3, 3),
+            (Coordinate(4, 5) to Coordinate(2, 3)) to Area(2, 3, 3, 3),
+            (Coordinate(2, 5) to Coordinate(4, 3)) to Area(2, 3, 3, 3),
+            (Coordinate(3, 4) to Coordinate(3, 4)) to Area(3, 4, 1, 1),
+            (Coordinate(-2, 4) to Coordinate(0, -1)) to Area(-2, -1, 3, 6),
+        ) { (between, expected) ->
+            assertEquals(expected, Area(between.first, between.second))
+        }
+
+    @Test
     fun boundingBoxWithoutATileIsNull() =
         assertTableOf(
             emptyList(),

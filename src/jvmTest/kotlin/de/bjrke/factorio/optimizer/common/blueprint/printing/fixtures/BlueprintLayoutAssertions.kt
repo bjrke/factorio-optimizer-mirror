@@ -88,24 +88,37 @@ fun assertOneBeltSourcePerMaterial(plan: BlueprintPlan) {
 }
 
 /**
- * A splitter output may not enter an underground belt directly: that feeds one side of the tunnel,
- * and a route can be left with an orphaned tunnel end when the two disagree.
+ * A splitter may feed an underground belt straight on: the input's back is the splitter, its
+ * direction matches, and it carries the splitter's lanes. A turned input would be entered from the
+ * side and a different load would merge or lose a material, so both are rejected.
  */
 fun assertSplittersOnlyFeedSurface(entities: List<LayoutEntity>) {
     val inputs =
         entities
             .filterIsInstance<UndergroundBeltEntity>()
             .filter { it.io == Io.INPUT }
-            .map { it.area.topLeft }
-            .toSet()
+            .associateBy { it.area.topLeft }
     val problems =
         entities.filterIsInstance<SplitterEntity>().flatMap { splitter ->
             splitter.area.mapNotNull { tile ->
                 val downstream = tile + splitter.direction.step
-                if (downstream in inputs) "$tile -> $downstream" else null
+                val input = inputs[downstream] ?: return@mapNotNull null
+                if (
+                    input.direction == splitter.direction &&
+                        input.load.takesStraightFrom(splitter.load)
+                ) {
+                    null
+                } else {
+                    "$tile -> $downstream (${input.direction}/${input.load} != " +
+                        "${splitter.direction}/${splitter.load})"
+                }
             }
         }
-    assertEquals(emptyList(), problems, "splitter output feeds underground belt")
+    assertEquals(
+        emptyList(),
+        problems,
+        "splitter output feeds a turned or foreign underground belt",
+    )
 }
 
 /**

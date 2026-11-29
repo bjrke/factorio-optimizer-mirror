@@ -29,8 +29,8 @@ private const val ROUTE_ATTEMPTS = 4
  * producer trunk a material runs on and the splitters that branch off it, and the import
  * connectors. A produced material's trunk reaches its farthest consumer and the nearer consumers
  * split off it; an import gets one belt connector per sink, so unrelated consumers are not tied to
- * one long belt. The fluid lanes and markers belong to [FluidFeeder], whose routed fallback runs
- * between the import and the produced deliveries.
+ * one long belt. The fluid lanes and markers belong to [FluidFeeder], whose lanes go in before the
+ * import deliveries.
  */
 internal class DeliveryRouter(
     stage: LayoutStage,
@@ -122,7 +122,6 @@ internal class DeliveryRouter(
                     direction,
                     sink.feed,
                     rules.allowed(material, sink, blocked),
-                    startTunnel = true,
                 ) ?: return fail(material, sink)
             val nodes = buildList {
                 add(start)

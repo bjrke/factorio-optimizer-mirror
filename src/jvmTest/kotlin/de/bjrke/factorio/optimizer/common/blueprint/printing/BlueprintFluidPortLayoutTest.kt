@@ -203,4 +203,33 @@ class BlueprintFluidPortLayoutTest : BaseGameCtxTest() {
             { assertEquals(1, sources.size, "the electrolyte output lost its west infinity pipe") },
         )
     }
+
+    /**
+     * The four touching plants share their side output ports with their neighbors: only the
+     * westmost plant can place an electrolyte marker. The other three now report the blocked port
+     * instead of shipping a silent drain; the mirroring todo removes these failures.
+     */
+    @Test
+    fun theReportedElectrolyteRowReportsItsBlockedInteriorOutputs() {
+        val layout = layoutFromUrl("http://localhost:8080/#/24/electrolyte/FSXmor/1/1")
+
+        assertAll(
+            { assertEquals(4, layout.entities.filterIsInstance<MachineEntity>().size) },
+            {
+                assertEquals(
+                    List(3) { "electrolyte from electromagnetic-plant (output port blocked)" },
+                    layout.failures.map { it.message },
+                )
+            },
+            {
+                assertEquals(
+                    1,
+                    layout.entities.filterIsInstance<InfinityPipeEntity>().count {
+                        it.material == electrolyte
+                    },
+                    "only the westmost plant drains its electrolyte",
+                )
+            },
+        )
+    }
 }

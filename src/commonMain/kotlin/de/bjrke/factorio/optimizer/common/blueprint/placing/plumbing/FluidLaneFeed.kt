@@ -3,8 +3,6 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
-import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FIRST_MACHINE_X
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FluidLane
@@ -13,9 +11,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.row.PlacedMachine
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.PlannedLane
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowFluidLane
-import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
-import de.bjrke.factorio.optimizer.common.core.model.Dimension
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
@@ -43,9 +39,10 @@ internal class LaneConnection(
 /**
  * The lane side of fluid feeding: which machines a row's lane serves and which port tile each of
  * them gets. A lane carries one fluid of a row over its whole width; every port it lands on is fed
- * by the lane, every other port of the row is left to the routed feed. A fluid that is both an
- * input and an output gets two lanes, one feeding and one draining; [connections] reports the pairs
- * the layout joins east of the row.
+ * (or drained) by the lane, and every other port of a flow the lane serves is reported as missing
+ * its lane by [FluidFeeder]. A port on a side edge has no lane, and the plan target's output is
+ * handled by the target marker. A fluid that is both an input and an output gets two lanes, one
+ * feeding and one draining; [connections] reports the pairs the layout joins east of the row.
  *
  * Every lane's source block joins the shared import column of the solid belt markers: a fluid
  * marker is a label, so it shares the solid marker's east edge. The block is placed before routing
@@ -57,7 +54,6 @@ internal class FluidLaneFeed(
     board: LayoutBoard,
     private val imports: ImportExtension,
     beltEnd: BeltEnd,
-    private val failures: MutableList<LayoutIssue>,
 ) {
     private val placer = FluidLanePlacer(board, imports, beltEnd)
     private val model = RowFluidLane()
@@ -105,26 +101,9 @@ internal class FluidLaneFeed(
         imports.fluidMarkerEast = markerEast
         for (spec in specs) {
             val end = Coordinate(markerEast, spec.planned.lane.laneRow)
-            // a shared column keeps every import marker east aligned; a lane that still cannot
-            // place reports a drain instead of silently losing its only outlet
-            val placed =
-                placer.place(spec.planned, spec.side, spec.io, end)
-                    ?: run {
-                        if (spec.io == Io.OUTPUT) {
-                            val laneRow = spec.planned.lane.laneRow
-                            val area =
-                                Area(
-                                    Coordinate(spec.row.left, laneRow),
-                                    Dimension(spec.row.width, 1),
-                                )
-                            failures +=
-                                area.issue(
-                                    "${spec.planned.material.name} drain lane on row $laneRow " +
-                                        "(no room for a source block)",
-                                )
-                        }
-                        continue
-                    }
+            // a shared column keeps every import marker east aligned; a port of a lane that cannot
+            // place is reported by the feeder, like a shaft the lane had to leave out
+            val placed = placer.place(spec.planned, spec.side, spec.io, end) ?: continue
             for (port in placed) laneFeeds[port] = spec.planned.material
             placedLanes +=
                 PlacedLaneRecord(
@@ -181,7 +160,23 @@ internal class FluidLaneFeed(
         io: Io,
     ) = model.assignedPort(row, machine, material, io)?.takeIf { laneFeeds[it] == material }
 
+    /**
+     * Whether a lane can serve [material] for [machine] at all: the assigned port of that flow sits
+     * on the row's north or south edge. A port on a side edge has no lane row to reach it.
+     */
+    fun hasLanePort(row: Row, machine: PlacedMachine, material: Material, io: Io) =
+        LineSide.entries.any { model.portFor(row, machine, material, it, io) != null }
+
+    /**
+     * The port tile the table assigns [material] to for [machine], whichever edge it is on, or null
+     * when the machine has no such port.
+     */
+    fun assignedPort(row: Row, machine: PlacedMachine, material: Material, io: Io) =
+        model.assignedPort(row, machine, material, io)
+
     /** The fluids [machine] takes, in recipe order: the order the lane hands its ports out in. */
-    fun liquidsOf(machine: PlacedMachine): List<Material> =
-        machine.production.recipe.ingredients.keys.filter { it.isFluid }
+    fun liquidsOf(machine: PlacedMachine) = model.inputMaterials(machine)
+
+    /** The fluids [machine] gives, in recipe order: the order the lane hands its ports out in. */
+    fun liquidsOut(machine: PlacedMachine) = model.outputMaterials(machine)
 }

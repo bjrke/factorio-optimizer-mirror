@@ -4,10 +4,9 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PIPE_UNDERGROUND_RANGE
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
+import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
-import de.bjrke.factorio.optimizer.common.core.model.area
-import de.bjrke.factorio.optimizer.common.core.model.boundingBox
 
 /**
  * The weighted A* router shared by belts and pipes. It only asks the [board] what a tile holds and
@@ -72,7 +71,6 @@ internal class LayoutRouter(
         fromDirection: Direction,
         to: Coordinate,
         allowed: (Coordinate, Direction) -> Boolean,
-        startTunnel: Boolean,
     ) =
         route(
             RouteRequest(
@@ -81,7 +79,6 @@ internal class LayoutRouter(
                 to,
                 allowed,
                 beltProfile,
-                startTunnel,
             ),
         )
 
@@ -95,10 +92,16 @@ internal class LayoutRouter(
      *
      * The search starts in the compact [ROUTE_MARGIN] box. A route that only exists past it is
      * still found with [WIDE_ROUTE_MARGIN], but it is reported: the compact box has to grow instead
-     * of a layout quietly depending on the wide one.
+     * of a layout quietly depending on the wide one. Every caller owns a free start tile; an
+     * occupied one is reported and rejected, because `placePath` places only free tiles and would
+     * otherwise drop the tunnel entrance the search picks there.
      */
     fun route(request: RouteRequest): List<Coordinate>? {
         if (request.from == request.to) return emptyList()
+        if (!board.isFree(request.from)) {
+            failures += request.from.issue("route from ${request.from} (start not free)")
+            return null
+        }
         return RouteSearch(board, request).find() ?: routeWide(request)
     }
 
@@ -108,7 +111,7 @@ internal class LayoutRouter(
      */
     private fun routeWide(request: RouteRequest): List<Coordinate>? {
         val wide = RouteSearch(board, request, WIDE_ROUTE_MARGIN).find() ?: return null
-        val area = listOf(request.from.area(), request.to.area()).boundingBox() ?: request.to.area()
+        val area = Area(request.from, request.to)
         failures += area.issue("route ${request.from} -> ${request.to} needed the wide search box")
         return wide
     }

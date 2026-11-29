@@ -56,7 +56,7 @@ internal class PlannedLane(
  * outside the machine and gives it there. A shaft passes under whatever already stands in its
  * column — a belt, an inserter, plain ground — so the row between the belts and the machines needs
  * no free tile. A port whose column is taken is **left out**: the rest of the lane is still built,
- * and only that port falls back to the routed feed.
+ * and only that port is reported as missing its lane.
  */
 internal class FluidLanePlacer(
     private val board: LayoutBoard,

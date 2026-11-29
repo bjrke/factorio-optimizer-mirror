@@ -4,22 +4,17 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.FLUID_SOURCE_WIDTH
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.canPlacePipes
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidSource
 import de.bjrke.factorio.optimizer.common.blueprint.placing.route.RouteRequest
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.placePath
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PortFlow
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineEdge
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineEdgeFlow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineInputPort
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineOutputPort
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.LayoutStage
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.PlacedMachine
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.machineArea
+import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
@@ -29,21 +24,17 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.core.model.area
-import de.bjrke.factorio.optimizer.common.core.model.boundingBox
-import de.bjrke.factorio.optimizer.common.core.model.manhattanDist
 import de.bjrke.factorio.optimizer.common.core.model.neighbors
-
-/** How many existing network points are tried before a fluid sink is reported unreachable. */
-private const val MAX_ROUTE_STARTS = 8
 
 /**
  * Supplies every fluid in the plan. A row whose machines take (or give) a fluid through a port the
  * table puts on the row's north (or south) edge gets one pipe **lane** on a row of its own beyond
  * the belts, sourced inline at its west end and reaching every port through an underground shaft;
- * that lane is never routed. A machine whose port is on a side edge, or that has no port table,
- * still takes the point-to-point route from a marker. The lanes and their markers go in before the
- * solid imports; the routed fallback follows them, so a solid import keeps the direct path and the
- * pipe route goes around it.
+ * that lane is never routed. A machine input or output a lane was meant to serve and did not reach
+ * is reported instead: the lane is its only feed. The lanes and their markers go in before the
+ * solid imports, so a solid import keeps the direct path and a lane can read the belts it passes
+ * under. A target fluid whose output port is on a side edge is routed to a marker by
+ * [connectTargetOutput].
  */
 internal class FluidFeeder(
     stage: LayoutStage,
@@ -55,70 +46,61 @@ internal class FluidFeeder(
     private val plan = stage.plan
     private val rowPlacer = stage.rowPlacer
     private val router = stage.router
-    private val lanes = FluidLaneFeed(board, imports, beltEnd, failures)
-
-    /** The routed fallback prepared by [placeImports], routed by [routeFluids]. */
-    private var groups: List<PipeGroup> = emptyList()
+    private val lanes = FluidLaneFeed(board, imports, beltEnd)
 
     /**
-     * Places every fluid lane and source marker and reserves the machine edges a lane cannot reach.
-     * Routing those groups is left to [routeFluids], after the solid imports are laid.
+     * Places every fluid lane and source marker. A machine input or output a lane did not reach is
+     * reported: the lane is the only feed for a port on a row edge, so there is nothing left to
+     * route. The plan target's output is skipped here, because [placeTargetOutput] drains it
+     * through its lane or through its own marker.
      */
     fun placeImports() {
-        // the row lanes go in first: they are placed before any routed pipe, so a route cannot take
-        // a tile of one, and every port a lane reaches is left to the lane
-        // a lane that could not reach a port leaves it free, so the loop below routes it
+        // the row lanes go in first: they are placed before any solid import, so a route cannot
+        // take a tile of one, and every port a lane reaches is left to the lane
         lanes.place(rowPlacer.placedRows)
-        // reserve every fluid's machine edge first, so two fluids never pick touching edges
-        val targets = mutableMapOf<Material, MutableList<FluidSink>>()
         for (row in rowPlacer.placedRows) {
             for (machine in row.machines) {
-                val fluids = lanes.liquidsOf(machine)
-                // one port per fluid: a machine that already reserved a port for a fluid is fed
-                val fed = mutableMapOf<Material, Coordinate>()
-                for (material in fluids) {
-                    val lanePort = lanes.portFor(row, machine, material, Io.INPUT)
-                    if (lanePort != null) {
-                        fed[material] = lanePort
-                        continue
-                    }
-                    val port = fluidEdge(row, machine, material, fed.keys)
-                    if (port == null) {
-                        failures +=
-                            machine
-                                .machineArea(row)
-                                .issue(
-                                    "${material.name} to " +
-                                        "${machine.production.factory.identifier} (no fluid port)",
-                                )
-                        continue
-                    }
-                    fed[material] = port
-                    board.reserve(port, material)
-                    board.setEdgeFluid(port, material)
-                    // every port reaching this point is not lane-fed, so it is routed
-                    targets
-                        .getOrPut(material) { mutableListOf() }
-                        .add(FluidSink(port, portEdge(row, machine, port)))
-                }
+                reportMissingInputs(row, machine)
+                reportMissingOutputs(row, machine)
             }
         }
-        // prepare a source per fluid up front, then route the groups nearest-first
-        groups =
-            targets.entries
-                .sortedBy { it.key.name }
-                .map { (material, sinks) ->
-                    val first = sinks.first()
-                    val source = fluidMarker(material, first.port, edge = first.edge, io = Io.INPUT)
-                    board.reserve(source, material)
-                    PipeGroup(material, source, sinks.map { it.port })
-                }
-                .sortedBy { it.nearestDistance }
     }
 
-    /** Routes the fallback groups [placeImports] prepared, nearest-first. */
-    fun routeFluids() {
-        groups.forEach(::routePipeGroup)
+    /**
+     * Reports every fluid input of [machine] a lane was meant to serve and did not reach. A machine
+     * without an input port table is reported as missing its port; a flow the table puts on a side
+     * edge, or gives no port, has no lane to miss.
+     */
+    private fun reportMissingInputs(row: Row, machine: PlacedMachine) {
+        val factory = machine.production.factory
+        for (material in lanes.liquidsOf(machine)) {
+            if (lanes.portFor(row, machine, material, Io.INPUT) != null) continue
+            val reason =
+                when {
+                    lanes.hasLanePort(row, machine, material, Io.INPUT) -> "(no fluid lane)"
+                    blueprintMachineInputPort(factory) == null -> "(no fluid port)"
+                    else -> continue
+                }
+            failures +=
+                machine.machineArea(row).issue("${material.name} to ${factory.identifier} $reason")
+        }
+    }
+
+    /**
+     * Reports every fluid output of [machine] a lane was meant to serve and did not reach. The plan
+     * target's output gets its marker from [placeTargetOutput], and a side port has no lane.
+     */
+    private fun reportMissingOutputs(row: Row, machine: PlacedMachine) {
+        val factory = machine.production.factory
+        for (material in lanes.liquidsOut(machine)) {
+            if (material == plan.target) continue
+            if (lanes.portFor(row, machine, material, Io.OUTPUT) != null) continue
+            if (!lanes.hasLanePort(row, machine, material, Io.OUTPUT)) continue
+            failures +=
+                machine
+                    .machineArea(row)
+                    .issue("${material.name} from ${factory.identifier} (no fluid lane)")
+        }
     }
 
     /**
@@ -129,20 +111,44 @@ internal class FluidFeeder(
     fun connectLanes() {
         for (connection in lanes.connections()) {
             if (connection.drainTail == connection.feedTail) continue
-            val segment =
-                fluidRoute(connection.drainTail, EAST, connection.feedTail, connection.material)
-            if (segment == null) {
-                val area =
-                    listOf(connection.drainTail.area(), connection.feedTail.area()).boundingBox()
-                        ?: connection.drainTail.area()
+            val tail = connection.drainTail
+            // The tail is an existing pipe and cannot become a tunnel end. Start on a free tile
+            // beside it and prepend both, so the first step may already dive; the start heads away
+            // from the tail, so a tunnel entrance keeps its mouth on the tail's side. East is the
+            // direct side; when it is taken the link leaves from the north or south side.
+            val starts =
+                listOf(EAST, NORTH, SOUTH).filter {
+                    pipeAllowed(tail + it.step, connection.material)
+                }
+            if (starts.isEmpty()) {
                 failures +=
-                    area.issue(
-                        "${connection.material.name} from its drain lane " +
-                            "(no pipe route to its feed lane)",
-                    )
+                    tail
+                        .area()
+                        .grow(1)
+                        .issue(
+                            "${connection.material.name} from its drain lane " +
+                                "(output is blocked)",
+                        )
                 continue
             }
-            placePath(board, connection.material, listOf(connection.drainTail) + segment)
+
+            val path = starts.firstNotNullOfOrNull { startDirection ->
+                val start = tail + startDirection.step
+                fluidRoute(start, startDirection, connection.feedTail, connection.material)?.let {
+                    listOf(tail, start) + it
+                }
+            }
+            if (path == null) {
+                failures +=
+                    Area(tail, connection.feedTail)
+                        .issue(
+                            "${connection.material.name} from its drain lane " +
+                                "(no pipe route to its feed lane)",
+                        )
+                continue
+            }
+
+            placePath(board, connection.material, path)
         }
     }
 
@@ -162,11 +168,19 @@ internal class FluidFeeder(
     private fun connectTargetOutput(row: Row, machine: PlacedMachine) {
         // a lane on the machine's output edge already drains the product
         if (lanes.portFor(row, machine, plan.target, Io.OUTPUT) != null) return
-        val port = blueprintMachineOutputPort(machine.production.factory) ?: return
-        val coordinate =
-            Coordinate(machine.left + port.tile.x, row.factoryTop + port.tile.y).takeIf {
-                board.isFree(it) && !board.isReserved(it)
-            } ?: return
+        val factory = machine.production.factory
+        // The port the table assigns this flow, not the first output port: a machine with two fluid
+        // results gives the target through its own pipe. A source such as the offshore pump has no
+        // port table and needs no drain.
+        val port = lanes.assignedPort(row, machine, plan.target, Io.OUTPUT) ?: return
+        val coordinate = port.takeIf { board.isFree(it) && !board.isReserved(it) }
+        if (coordinate == null) {
+            failures +=
+                machine
+                    .machineArea(row)
+                    .issue("${plan.target.name} from ${factory.identifier} (output port blocked)")
+            return
+        }
         board.reserve(coordinate, plan.target)
         board.setEdgeFluid(coordinate, plan.target)
         val source =
@@ -187,99 +201,6 @@ internal class FluidFeeder(
             return
         }
         placePath(board, plan.target, listOf(source) + segment)
-    }
-
-    /** One routed fluid sink: its machine port tile and the side of the machine that port is on. */
-    private class FluidSink(val port: Coordinate, val edge: Direction)
-
-    /** One fluid to lay: its marker tile, the pipe network grown from it and the taps to reach. */
-    private class PipeGroup(
-        val material: Material,
-        val source: Coordinate,
-        val sinks: List<Coordinate>,
-    ) {
-        val nearestDistance
-            get() = sinks.minOf { it.manhattanDist(source) }
-    }
-
-    /**
-     * Grows this fluid's network to every sink, each time tapping the nearest point that already
-     * carries the fluid. A pipe connects on any side, so no splitter is needed.
-     */
-    private fun routePipeGroup(group: PipeGroup) {
-        val network = mutableListOf(group.source)
-        val pending = group.sinks.toMutableList()
-        while (pending.isNotEmpty()) {
-            val sink = pending.minBy { candidate -> network.minOf { it.manhattanDist(candidate) } }
-            val candidates =
-                network
-                    .filter { it == group.source || board.entityAt(it) is PipeEntity }
-                    .sortedBy { it.manhattanDist(sink) }
-            var routed = false
-            for (start in candidates.take(MAX_ROUTE_STARTS)) {
-                if (start == sink) {
-                    pending.remove(sink)
-                    routed = true
-                    break
-                }
-                val segment = fluidRoute(start, EAST, sink, group.material) ?: continue
-                val nodes = listOf(start) + segment
-                placePath(board, group.material, nodes)
-                network += nodes
-                pending.remove(sink)
-                routed = true
-                break
-            }
-            if (!routed) {
-                failures += sink.issue("${group.material.name} to $sink (no pipe route)")
-                pending.remove(sink)
-            }
-        }
-    }
-
-    /**
-     * The tiles of [machine] a fluid can enter through, in row coordinates: the ports its edge flow
-     * leaves open to an inflow, so a top or both-way port. A machine the table does not name has
-     * none, so the caller reports its fluid as unrouted instead of guessing a side.
-     */
-    private fun inletTiles(row: Row, machine: PlacedMachine): List<Coordinate> {
-        val factory = machine.production.factory
-        return prototypeFluidPorts(factory)
-            .filter {
-                blueprintMachineEdgeFlow(
-                    factory,
-                    it,
-                    blueprintMachineEdge(factory, it),
-                ) != PortFlow.OUTPUT
-            }
-            .map { Coordinate(machine.left + it.tile.x, row.factoryTop + it.tile.y) }
-            .distinct()
-    }
-
-    /**
-     * The tile a fluid pipe must occupy to feed the [material] a machine of [row] takes, or null
-     * when this machine needs no further port. One port per fluid is the rule: [fed] are the fluids
-     * this machine already reserved a port for, so a fluid among them is fed and a machine that
-     * takes several fluids gets one port each (the chemical plant's two top corners). The first
-     * fluid takes the machine's own input port, which the inserter placer keeps clear; a further
-     * fluid moves on to the next free inlet.
-     */
-    private fun fluidEdge(
-        row: Row,
-        machine: PlacedMachine,
-        material: Material,
-        fed: Set<Material>,
-    ): Coordinate? {
-        if (material in fed) return null
-        val inlets =
-            inletTiles(row, machine).filter { board.edgeFluidAt(it) in listOf(null, material) }
-        val preferred =
-            blueprintMachineInputPort(machine.production.factory)?.let {
-                Coordinate(machine.left + it.tile.x, row.factoryTop + it.tile.y)
-            }
-        return inlets.firstOrNull {
-            it == preferred && board.isFree(it) && !board.isReserved(it)
-        } ?: inlets.firstOrNull { board.isFree(it) && !board.isReserved(it) }
     }
 
     /**
@@ -335,9 +256,6 @@ internal class FluidFeeder(
                 // a segment may not come back onto its own start: that would leave a dead end
                 { tile, _ -> tile == target || (tile != from && pipeAllowed(tile, fluid)) },
                 router.pipeProfile,
-                // a segment grows out of an existing plain pipe, which cannot become a tunnel end:
-                // it has to leave the network on the surface for one tile before it may dive
-                startTunnel = false,
             ),
         )
 

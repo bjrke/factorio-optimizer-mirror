@@ -62,7 +62,7 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   lane per fluid, each two rows further out than the last.
   `blueprint/planning/row/FluidLanePlacer.kt` puts it on the board: the shared source block and its
   connection run, the horizontal runs, the shaft ends and the tunnel index, skipping a shaft that
-  finds no room so only that port falls back to the route. It plans each run once
+  finds no room so only that port is reported as missing its lane. It plans each run once
   (`tunnelPlan`) and checks exactly the tiles that plan claims, so a run longer
   than the pipe reach (a band whose fluid port is far from its lane head) is
   checked and placed from the same list.
@@ -72,23 +72,26 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   import owns; no separate tile index is kept.
 - `blueprint/placing/plumbing/FluidFeeder.kt` — supplies every fluid. `placeImports()` lets
   `blueprint/placing/plumbing/FluidLaneFeed.kt` place a lane for every fluid of every row that gets
-  one (north and south side), records the port tiles those lanes reach and leaves
-  them alone, then reserves the remaining machine edges (`fluidEdge`) and places
-  every routed source marker, keeping the prepared pipe groups. A lane carries one
-  `(fluid, flow)` pair, so a fluid that is both an input and an output gets a feed
-  lane and a drain lane; `connectLanes()` routes the drain back into the feed after
-  the other routes. A routed marker
-  sits next to its first sink and searches its row **outward from the port's edge**
-  (`portEdge`:
-  north for a north port, south for a south port, south for a side port), so a
-  second fluid on the top edge is marked above the row instead of below it.
-  `routeFluids()` grows those networks afterwards (`pipeAllowed`, `pipeRoute`),
-  after the solid imports. The lane is primary; the A* path is only the fallback
-  for a side port, a machine without a port table or a shaft that found no room.
-  A fluid target whose output port is on a side edge is routed to a marker by the
-  same path (`connectTargetOutput`), not left as a stub. The lane/marker pass runs
-  after `RowPlacer.placeAll()`, so the belts and inserters a shaft buries itself
-  under already stand.
+  one (north and south side) and records the port tiles those lanes reach. The lane is the only
+  feed: a machine input or output a lane was meant to serve and did not reach is reported, with
+  `(no fluid lane)` / `(no fluid port)` for an input and `(no fluid lane)` for an output. The plan
+  target's output is skipped there, because `placeTargetOutput` drains it through its lane or its
+  own marker; a side port has no lane at all. There is no routed input fallback. A lane carries one
+  `(fluid, flow)` pair, so a fluid that is both an input and an output
+  gets a feed lane and a drain lane; `connectLanes()` joins the drain back into the feed after the
+  other routes. It starts on a free tile beside the drain tail, east first and then the far side,
+  so the first step may already dive; the start heads away from the tail, so a diving entrance
+  keeps its mouth on the tail's side. Only when no side is free, or no route exists, is the link
+  reported.
+  A target fluid whose output port is on a side edge is routed to a marker by `connectTargetOutput`
+  with the same A* path from the port the table assigns the target (not the machine's first output
+  port, which may give the byproduct); a blocked output port is reported instead of left as a stub,
+  while a source such as the offshore pump has no port table and is skipped. A fluid route always
+  starts on a free tile — a marker source, or one tile east of a lane tail — so it may begin with an
+  underground run. The marker sits one tile west of the port and searches its row **outward from
+  the port's edge** (`portEdge`: north for a north port, south for a south or side port), so it
+  moves away from the row instead of across it. The lane/marker pass runs after
+  `RowPlacer.placeAll()`, so the belts and inserters a shaft buries itself under already stand.
 - `blueprint/placing/routing/ImportTrimmer.kt` — moves every import marker to one common column and
   removes the straight belt prefix in front of it (`lastStraightEast`). Only a
   straight run decides the column; a mixed feed that turns before its merge stays
@@ -266,8 +269,9 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   those runs with surface pipes: the surface line walls the row off, while the run
   is what the player walks across. A lane derived from the near belt instead of the
   outermost belt lands **on the far belt row**, `board.isFree` fails on the belt
-  tiles and the lane silently falls back to the route (evidence: `lubricant` lane
-  planned at `y=95` over belts on `y=95/97`, then `no pipe route`).
+  tiles, so the lane finds no room and its port is reported as a missing lane
+  (evidence: `lubricant` lane planned at `y=95` over belts on `y=95/97`, then
+  `no fluid lane`).
 - **A fluid lane may use a mixed belt's turn row because the U-turn feeder enters head-on.**
   A mixed lane's merge sits one row outside the belt and its turn tile two rows outside, at the
   row's west/east edge; the lane row is read from the belts alone (`RowFluidLane.laneRow`), so the

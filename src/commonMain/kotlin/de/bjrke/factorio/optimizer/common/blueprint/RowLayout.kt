@@ -92,16 +92,17 @@ internal class RowLayout(
             val deliveries = deliveryRouter.prepareDeliveries()
             // the fluid lanes and markers go first: their geometry is fixed and a lane can read
             // the belts it passes under. The solid imports then take their direct path before the
-            // routed fluid fallback and the produced trunks.
+            // produced trunks.
             fluidFeeder.placeImports()
             deliveryRouter.routeImports(deliveries.imports)
-            fluidFeeder.routeFluids()
             deliveryRouter.routeProduced(deliveries.produced)
             fluidFeeder.connectLanes()
             fluidFeeder.placeTargetOutput()
             // a failure recorded before these passes names a tile on the current board; the import
             // trim and compaction move those tiles, so keep the failing layout in the coordinates
             // its issues were found in
+            // shortcut: one failure, even a report-only fluid one, skips the trim and compaction
+            // below; revisit if report-only failures become common
             val canOptimize = failures.isEmpty()
             if (canOptimize) importTrimmer.trim()
             stretchUndergroundRuns()
@@ -141,7 +142,7 @@ internal class RowLayout(
      * and a material built inside the plan runs on one trunk from its producer's output belt, with
      * a splitter on that belt for every further recipe that takes it. A fluid row gets one pipe
      * lane on a row beyond its belts, with an underground shaft down to every machine port; a
-     * machine whose port the lane cannot reach keeps the routed pipe instead.
+     * machine input the lane cannot reach is reported as a missing fluid lane.
      *
      * The [beltEnd] chooses how a solid belt ends: the constant-combinator label (the default), an
      * infinity chest, or a chest the belt's inserters feed from or to. A fluid belt always keeps

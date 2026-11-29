@@ -23,9 +23,11 @@ class BlueprintFluidIntegrationTest : BaseGameCtxTest() {
     fun realBlueprintsHaveValidPlumbingAndConnectedNetworks() =
         assertTableOf(
             "advanced-circuit",
+            "battery",
             "electronic-circuit",
             "logistic-science-pack",
             "processing-unit",
+            "sulfuric-acid",
             "utility-science-pack",
             "lubricant",
             "plastic-bar",

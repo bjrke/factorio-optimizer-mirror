@@ -12,8 +12,8 @@ optimizer's `OptimizationResult`; `blueprint/RowLayout.kt` turns a
 `BlueprintPlan` plus a `LogisticsCalculator` into a `Blueprint`
 (`blueprint/printing/model/Blueprint.kt`). `RowLayout(plan, logistics, beltEnd).blueprint()`
 runs the ordered passes — recipe rows, the product-row reservation, import preparation,
-fluid lanes and source markers, solid import deliveries, the routed fluid
-fallback, produced solid deliveries, the drain/feed lane link, the fluid target
+fluid lanes and source markers, solid import deliveries, produced solid deliveries,
+the drain/feed lane link, the fluid target
 output, trim import prefixes, stretch underground runs, compaction, the solid
 target output connector, poles (which place their wires) — and returns a
 `Blueprint` whose `entities` are the placed `LayoutEntity`s in insertion order (the list position
@@ -59,7 +59,7 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   `LayoutUnderground.kt`, all as board extensions. `LayoutPipes.kt` holds the
   one pipe-tile rule, `canPlacePipes` (the tile is free and no placed pipe beside
   it carries another fluid — touching pipes merge in Factorio), which the lane
-  placer and the routed fluid feed share; `touchesForeign` is its neighbor test and
+  placer and the routed target-output feed share; `touchesForeign` is its neighbor test and
   `Plumbing.joinsAt` reads a pipe-to-ground end's single mouth
   (`PipeToGroundEntity.mouth`), so a pipe beside a foreign end's closed side does
   not count as a merge. A tile merely *reserved* for another fluid stays the
@@ -79,8 +79,12 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   west — the import feed column (`IMPORT_FEED` in `blueprint/layout/LayoutBoard.kt`), which bounds
   belts and pipes alike; the north bound is floored at row 0, so even the wide retry never places a
   route above the top row. A start outside that region is rejected rather than allowed to widen the
-  box: it means the caller handed over a tile the layout never placed. `LayoutRouter` retries with
-  `WIDE_ROUTE_MARGIN` only when that box has no route, and records the retry in the layout's failures.
+  box: it means the caller handed over a tile the layout never placed. Every route starts on a
+  free tile it owns — the fluid path at a marker source, a free tile beside a lane tail, the
+  splitter branch at the exit — so it may begin with an underground run; an occupied start is
+  rejected and recorded as a layout issue, not routed. `LayoutRouter` retries
+  with `WIDE_ROUTE_MARGIN` only when that box has no route, and records the retry in the layout's
+  failures.
 - `blueprint/placing/special/PathPlacer.kt` — `placePath` and the tile roles for plain and
   underground runs; shared by belt and pipe routes. `placePath` rejects a belt path that uses one
   tile twice (`pathConflicts`, the tiles are returned and nothing is placed) and lets the caller
@@ -207,6 +211,11 @@ baselines, so every finding fails.
 
 ## Traps
 
+- **One failure skips the import trim and compaction.** `RowLayout` keeps a failing layout in the
+  coordinates its issues were found in (`canOptimize = failures.isEmpty()`), because the trim and
+  the compaction move the tiles the issue areas name. A report-only fluid failure (a missing lane, a
+  blocked target output) therefore ships an untrimmed, uncompacted blueprint even though the rest of
+  the layout is fine; the 24/min electrolyte row is the current case.
 - **A belt tile faces the tile it turns into, so a route must not judge its arrival
   direction.** `BeltRouteRules` used to reject a tile that would side-load a foreign
   belt in the direction it arrived from; at a corner that is not the belt's facing, so
@@ -333,7 +342,10 @@ baselines, so every finding fails.
   foreign belt already pouring into that tile was missed and the branch side-loaded it. The reported
   stacked logistic-science layout hit this at `(37,24)`: a splitter's output fed a belt the mixed
   lane also poured into. `sideLoadedByForeign` now checks the exit (and the splitter's own tiles are
-  ignored) before a candidate is accepted. Evidence: `realBlueprintsAreValid` (processing-unit).
+  ignored) before a candidate is accepted. A branch may start straight into a tunnel: the splitter
+  feeds the exit straight on, and the test invariant only rejects a turned input. Evidence:
+  `realBlueprintsAreValid` (processing-unit), `aBeltMayStartWithATunnelWhenTheTileAheadIsBlocked`,
+  `aSplitterMayFeedATunnelStraightOn`.
 - **A splitter takes items on both back tiles, so a foreign feeder on the second one merges.**
   `SplitDeliveryRouter.splitCandidates` only checked the trunk's back tile (`fedStraight`) and the
   candidate's side and exit tiles, never the splitter's other input tile. The reported

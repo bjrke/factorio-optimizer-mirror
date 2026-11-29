@@ -127,11 +127,11 @@ internal class RowFluidLane {
             outputMaterials(machine).map { it to Io.OUTPUT }
 
     /** The fluid inputs of [machine]'s recipe, in recipe order. */
-    private fun inputMaterials(machine: PlacedMachine): List<Material> =
+    internal fun inputMaterials(machine: PlacedMachine): List<Material> =
         machine.production.recipe.ingredients.keys.filter { it.isFluid }
 
     /** The fluid outputs of [machine]'s recipe, in recipe order. */
-    private fun outputMaterials(machine: PlacedMachine): List<Material> =
+    internal fun outputMaterials(machine: PlacedMachine): List<Material> =
         machine.production.recipe.result.keys.filter { it.isFluid }
 
     /** The horizontal edge [tile] sits on for [machine], or null when it is a side edge. */

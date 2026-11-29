@@ -4,6 +4,7 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Direction.NORTH
 import de.bjrke.factorio.optimizer.common.core.model.Direction.SOUTH
 import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
+import kotlin.math.abs
 
 /**
  * The largest prime below 2^16: `x * 65521` stays inside an `Int` for `|x| <= 32767` and the sum
@@ -191,6 +192,9 @@ data class Area(val topLeft: Coordinate, val dimension: Dimension) : Set<Coordin
     companion object {
         operator fun invoke(x: Int, y: Int, width: Int, height: Int) =
             Area(Coordinate(x, y), Dimension(width, height))
+
+        operator fun invoke(a: Coordinate, b: Coordinate) =
+            Area(minOf(a.x, b.x), minOf(a.y, b.y), abs(a.x - b.x) + 1, abs(a.y - b.y) + 1)
     }
 }
 

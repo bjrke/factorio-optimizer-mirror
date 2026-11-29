@@ -20,23 +20,24 @@ touch. `prototypeFluidPorts` (`BlueprintMachine.kt`) is written for the single
 `blueprintMachineDirection` orientation: with `Direction.EAST` the heavy oil and holmium solution
 sit on the north/south edges, and both electrolyte outputs on the west/east side edges. A side port
 of an interior machine is covered by the neighbor's footprint, so `FluidFeeder.connectTargetOutput`
-(`FluidFeeder.kt:154`) finds the tile neither free nor reserved, returns silently, and only the
-westmost plant gets an electrolyte infinity pipe. The other three machines drain nowhere and the
-layout reports no failure.
+finds the tile neither free nor reserved and reports
+`electrolyte from electromagnetic-plant (output port blocked)`; only the westmost plant gets an
+electrolyte infinity pipe. The other three machines drain nowhere. The 24/min URL's three failures
+are pinned by `theReportedElectrolyteRowReportsItsBlockedInteriorOutputs`. Those failures also turn
+off the import trim and compaction (`RowLayout.canOptimize`), so the blueprint stays uncompacted
+until this fix lands.
 
 Mirror every second plant in the row so the fluid ports of neighboring machines meet and connect,
 with the fluid inputs moving to the other edge as needed. The port lookup must become per-machine
-orientation-aware instead of assuming one direction for the whole row, and `connectTargetOutput`
-must record a failure instead of returning silently when a machine's output cannot be drained. The
-fix must not be electrolyte-specific: the same machines build processing units, where sulfuric acid
-is one of the fluid inputs next to the solid ones, so a processing-unit row must connect the same
-way.
+orientation-aware instead of assuming one direction for the whole row. The fix must not be
+electrolyte-specific: the same machines build processing units, where sulfuric acid is one of the
+fluid inputs next to the solid ones, so a processing-unit row must connect the same way.
 
 Add tests: the 24/min electrolyte URL with every electromagnetic plant's electrolyte output
-reaching a pipe (count per machine), `failures` empty and `validateLayout` clean; a processing-unit
-URL whose electromagnetic plants take sulfuric acid, proving the fix is not recipe-specific; a unit
-test on the port/direction assignment where alternating machines expose their side ports in the
-same seam and a machine whose drain cannot be placed reports a failure.
+reaching a pipe (count per machine), `failures` empty and `validateLayout` clean, replacing the
+failure pin; a processing-unit URL whose electromagnetic plants take sulfuric acid, proving the fix
+is not recipe-specific; a unit test on the port/direction assignment where alternating machines
+expose their side ports in the same seam.
 
 ### Let direct-feed bands pair differently sized machines
 

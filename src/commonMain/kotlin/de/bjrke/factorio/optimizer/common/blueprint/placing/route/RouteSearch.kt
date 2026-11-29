@@ -72,7 +72,6 @@ internal class RouteSearch(
     private val to = request.to
     private val allowed = request.allowed
     private val profile = request.profile
-    private val startTunnel = request.startTunnel
     private val cheapestTile = profile.costs.cheapestTile
     private val start = RouteNode(from, request.heading, straight = 0)
 
@@ -184,12 +183,9 @@ internal class RouteSearch(
         }
     }
 
-    /**
-     * A tunnel is only entered straight, never right after surfacing; a route whose start tile is
-     * an existing entity may not begin with one, because that entity cannot become a tunnel end.
-     */
+    /** A tunnel is only entered straight, never right after surfacing. */
     private fun canTunnel(current: RouteNode, direction: Direction) =
-        (startTunnel || current != start) && current.straight == 0 && current.heading == direction
+        current.straight == 0 && current.heading == direction
 
     /** A tunnel may surface on a free, allowed tile that is not the goal. */
     private fun tunnelTargetAllowed(target: Coordinate, direction: Direction) =
