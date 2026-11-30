@@ -159,12 +159,15 @@ whenever they apply.
   runs on both JVM and JS, so a suite there costs a Chrome execution in
   `jsBrowserTest` on every pipeline. The heavy layout and blueprint suites
   (`BlueprintLayout*`, `BlueprintFluid*`, `BlueprintImportTest`,
-  `BlueprintBeltEndTest`, `BlueprintLayoutSnapshotTest`, `blueprint/planning/band/`, the ascii, plan and
-  encoder suites, and the `planning` row/lane suites `FluidLaneTest`,
-  `RowPlacerTest`, `RowPlannerTest` and `blueprint/placing/routing/DeliveryPreparationTest`) therefore
-  live in `src/jvmTest`. The light kernel and unit suites still run in `commonTest`
+  `BlueprintBeltEndTest`, `BlueprintLayoutSnapshotTest`, `blueprint/planning/band/`,
+  the ascii and blueprint-string/output suites, and the `planning` row/lane suites
+  `FluidLaneTest`, `RowPlacerTest`, `RowPlannerTest` and
+  `blueprint/placing/routing/DeliveryPreparationTest`) therefore
+  live in `src/jvmTest`; the light `BlueprintJsonTest` beside its `json` encoder
+  stays in `commonTest`. Check a suite's source set before moving it rather than
+  trusting this list. The light kernel and unit suites still run in `commonTest`
   (`LayoutCompactionTest`, `LayoutPipesTest`, `LayoutEntityTest`,
-  `MaterialSearchTest`, plus the model, prototype, production, optimizer and service
+  `MaterialSearchTest`, plus the model, prototype, production and optimizer
   suites) and appear in `jsBrowserTest` too. Move a suite to `jvmTest` rather than
   filtering it out in CI — the Kotlin/JS runner cannot express a multi-suite exclude,
   and a filter hides the same cost from local runs too.

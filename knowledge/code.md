@@ -23,16 +23,17 @@ CLI (JVM) from one shared core.
     `EPSILON`, `snapToWhole`, `epsilonCeil`, `superRound`).
   - `game/context` — the registries one run shares: `MaterialRegistry.kt` (the
     per-universe interning and dense index) and `GameContext.kt` (the composition
-    root holding it, plus the subgroup registry later). It sits above
-    `core.model` and below the rulebook: `game.prototype` reads the registry
-    through `ParsedRecipe.gameCtx`, so it depends on this package.
+    root holding it). It sits above `core.model` and below the rulebook:
+    `game.prototype` reads the registry through `ParsedRecipe.gameCtx`, so it
+    depends on this package.
   - `game/prototype` — the Factorio rulebook: `Recipe.kt` (`ParsedRecipe`,
     `MachineStats`, `Recipe`, `Subgroup`), `Factory.kt`, `Category.kt`,
     `Logistics.kt` (`BeltStats`/`InserterStats`/`PoleStats`, `Logistics` and
-    `LogisticsConfig`), `Surface.kt` (`Surface`, `SurfaceProperty/Condition`, the
-    surface rules as `Surface.accepts*` extensions; the enum values are the
-    curated fallbacks the dump overrides), `SurfaceRecipes.kt`
-    (`ParsedRecipe.forSurface`),
+    `LogisticsConfig`), `MachineFluidPorts.kt` (the one fluid-port assignment,
+    `prototypeFluidPorts` and `fluidPortsFit`), `Surface.kt` (`Surface`,
+    `SurfaceProperty/Condition`, the surface rules as `Surface.accepts*`
+    extensions; the enum values are the curated fallbacks the dump overrides),
+    `SurfaceRecipes.kt` (`ParsedRecipe.forSurface`),
     `RecipeUsage.kt` (the cached transitive usage counts, the least-used-first
     order and the intermediate-limit constants) and `RecipePolicy.kt` (the
     optimizer's explicit recipe exclusions, `unplannedRecipes`, the one burning
@@ -73,16 +74,19 @@ CLI (JVM) from one shared core.
     plan neither calculates nor lays out its production. The target is never
     excluded.
   - `model` — the shared result models: `OptimizationResult`, `FactoryProduction`
-    (per-machine production), `IndexedRecipe`/`RecipeIndex` (the post-optimizer
-    recipe identity), and `factoryProductionComparator`. `IndexedRecipe` mirrors a
-    `Recipe`'s fields and equals/hashes only by its result-local index, which the
-    optimizer mints per emitted production, so the planning code's recipe maps and
-    sets hash one int. `FactoryProduction` keeps structural equality, so a belted
-    copy with a different amount stays a distinct production. They sit above the
-    rulebook (`game/prototype`) and are consumed by both the optimizer
-    and the blueprint planner, so `optimize` and the `planning` packages need not
-    couple to each other — both reach the *models* instead. A leaf of its own:
-    it imports only `core/model` and `game/prototype`.
+    (per-machine production), `IndexedRecipe` (the post-optimizer recipe
+    identity), `ProductionMap.kt` (`ProductionMap` plus its dense
+    `FullProductionMap`, sparse `SparseProductionMap` and the
+    `ProductionIntMap`/`ProductionDoubleMap`/`IndexSet` caches) and
+    `factoryProductionComparator`. `IndexedRecipe` mirrors a `Recipe`'s fields
+    and equals/hashes only by its result-local index, which the optimizer mints
+    per emitted production, so the planning code's recipe maps and sets hash one
+    int. `FactoryProduction` keeps structural equality, so a belted copy with a
+    different amount stays a distinct production. They sit above the rulebook
+    (`game/prototype`) and are consumed by both the optimizer and the blueprint
+    planner, so `optimize` and the `planning` packages need not couple to each
+    other — both reach the *models* instead. A leaf of its own: it imports only
+    `core/model` and `game/prototype`.
   - `blueprint` — everything that picks, places and prints a blueprint, split
     into the `layout`, `planning`, `placing` and `printing` stages below. The
     optimizer (`optimize`) stays out of it.
@@ -92,11 +96,13 @@ CLI (JVM) from one shared core.
       plan), `LayoutUnderground`, `Tunnels`, `LayoutIndex` (the read-only tile
       index), `BeltEnd` (how a belt is terminated), `PowerPole` (which pole a
       selection uses; its supply radius and wire reach come from the dump's
-      `electric-pole` prototype through `Logistics.poles`). `entity` holds the entity
-      hierarchy (`LayoutEntity`, `LayoutTransportEntities`,
-      `LayoutEntityStations`, `LayoutSettings`); `validation` holds the invariant
-      checks (`LayoutValidation*.kt`). This tree must never mention the
-      optimizer.
+      `electric-pole` prototype through `Logistics.poles`), `LayoutIssue` (the
+      issue type and its `issue` factory), `LayoutPipes` (the shared pipe rule,
+      `canPlacePipes`) and `FluidSourcePlacement` (the fluid marker block and its
+      link). `entity` holds the entity hierarchy (`LayoutEntity`,
+      `LayoutTransportEntities`, `LayoutEntityStations`, `LayoutSettings`);
+      `validation` holds the invariant checks (`LayoutValidation*.kt`). This tree
+      must never mention the optimizer.
     - `blueprint/planning` — planning the blueprint. It holds the plan reduction
       (`blueprintPlan`, `plannedSources`, `BlueprintSelection`, `BandFitValidation`)
       at the stage root
@@ -106,26 +112,27 @@ CLI (JVM) from one shared core.
       (`MAX_COPIES`), `ImportExtension` (the import
       state the marker, trim, compaction and power stages share) and
       `LogisticsCalculator` (the layout's belt/inserter rates)); `row` — the row
-      planner (`RowPlanner`, `RowTopology`, `RowPlacer`, `RowBeltPlacement`, `Row`
-      and the inserter/interface placers) with the shared `LayoutStage`; `band` — the
+      planner (`RowPlanner`, `RowTopology`, `RowPlacer`, `RowBeltPlacement`,
+      `FeedSides`, `Row` and the inserter/interface placers, plus the fluid-lane
+      shape in `FluidLane`/`RowFluidLane`/`FluidLanePlacer`) with the shared
+      `LayoutStage`; `band` — the
       direct-feed band (`DirectFeed`, `DirectFeedModel`, `BandSearch`,
       `FeedCandidates`, `FeedLink`, `RecipeFilter`) and its capacity shrink
       (`OverCapacityOutputs`). `RecipeFilter` plans smelting;
       the optimizer's intermediate limit decides which smelting products are built.
     - `blueprint/placing` — placing the entities and their connections:`route`
       (the weighted A* shared by belts and pipes — `LayoutRouter`,
-      `RouteSearch`, `RouteProfile`), `routing` (implicit delivery — `Delivery*`,
-      `Import*`, `FluidFeedLinker`, `SplitDeliveryRouter`, `BeltRouteRules` and
-      `MixedTurnFeeds`),
+      `RouteSearch`, `RouteGrid`, `RouteProfile`), `routing` (implicit delivery
+      — `Delivery*`, `Import*`, `FluidFeedLinker`, `SplitDeliveryRouter`,
+      `BeltRouteRules` and `MixedTurnFeeds`),
       `plumbing` (the fluid feed and drain column — `FluidFeeder`, `FluidLaneFeed`,
-      `FluidOutputColumn`, `FluidRouting`), `beltend`
-      (`BeltEndConnector.kt` — the solid belt's end marker: label, infinity
-      chest, chest), `special` (the path, power and material-search passes) and
-      `compaction` (`LayoutCompaction`, `CompactionPass`, `SeamGrid`,
-      `UndergroundStretcher`).
+      `FluidOutputColumn`, `FluidRouting`), `special` (the path, power,
+      material-search and belt-end passes — `PathPlacer`, `PowerPlacer`,
+      `MaterialSearch`, `BeltEndConnector`) and `compaction` (`LayoutCompaction`,
+      `CompactionPass`, `SeamGrid`, `UndergroundSpans`, `UndergroundStretcher`).
     - `blueprint/printing` — emitting the artifact: `model` (the planned
       blueprint: `Blueprint` with its placed `LayoutEntity`s, `BlueprintWire` —
-      imports only `core/model` and `blueprint/layout/entity`, so the encoders
+      imports only `blueprint/layout/entity`, so the encoders
       and the assembly can share it without a cycle), `json` (`Blueprint.toJson`,
       `BlueprintEntityJson.kt` — writes the wire JSON directly from a
       `LayoutEntity`; a leaf nothing else may import), `output`
@@ -143,11 +150,12 @@ CLI (JVM) from one shared core.
   because `Icon` falls back to its own label and an icon that covers the tile
   shadows any title on its container.
 - `src/jvmMain` — CLI entry `jvm/CliOptimizer.kt`, argument parsing
-  `jvm/CliArgsParser.kt`; `jvm/common/game/production/loadRecipe.kt`
-  loads recipes from a classpath resource. An explicit `--name=value` accepts only
-  an exact prototype identifier or exactly one code character (Nauvis is `n` for
-  the CLI), so a typo fails instead of matching a character inside it; only the
-  URL `selection` segments keep scanning characters.
+  `jvm/CliArgsParser.kt`/`CliArguments.kt`/`CliUsageException.kt`;
+  `jvm/common/game/production/loadRecipe.kt` loads recipes from a classpath
+  resource. An explicit `--name=value` accepts only an exact prototype identifier
+  or exactly one code character (Nauvis is `n` for the CLI), so a typo fails
+  instead of matching a character inside it; only the URL `selection` segments
+  keep scanning characters.
 - `src/commonTest` — shared kotlin-test suites, run by both `jvmTest` and
   `jsBrowserTest`; must stay platform-neutral. Every suite sits in the package it
   tests (`commonTest/…/common/blueprint/printing/…`, `.../game/production/…`), and shared
@@ -165,10 +173,8 @@ target-specific `loadRecipe.kt`/`index.kt` files (the `loadRecipe.kt` ones are
 `expect`/`actual` pairs with the common declaration, both in
 `common.production`).
 
-Package sizes (files, verified 2026-11-24). **Files** are the budget: past 10 is a
-signal to split, 15 the ceiling. Nothing automates it — the file-count test was
-removed, so review keeps it. There is no line
-budget; `LargeClass` caps a class at 500 lines. Recheck a count with
+Package sizes (files, verified 2026-11-30). The budget rule lives in
+`conventions.md`; recheck a count with
 `find src/commonMain/…/<package> -maxdepth 1 -name '*.kt' | wc -l`.
 
 | package | files |
@@ -176,22 +182,22 @@ budget; `LargeClass` caps a class at 500 lines. Recheck a count with
 | core.model | 4 |
 | util | 4 |
 | game.context | 2 |
-| game.prototype | 8 |
+| game.prototype | 9 |
 | game.production | 10 |
 | game.selection | 4 |
-| model | 2 |
+| model | 4 |
 | optimize | 3 |
 | blueprint | 1 |
-| blueprint.layout | 10 |
+| blueprint.layout | 11 |
 | blueprint.layout.entity | 5 |
 | blueprint.layout.validation | 5 |
 | blueprint.planning | 3 |
 | blueprint.planning.plan | 6 |
-| blueprint.planning.row | 11 |
+| blueprint.planning.row | 12 |
 | blueprint.planning.band | 7 |
-| blueprint.placing.route | 3 |
+| blueprint.placing.route | 4 |
 | blueprint.placing.routing | 8 |
-| blueprint.placing.plumbing | 2 |
+| blueprint.placing.plumbing | 4 |
 | blueprint.placing.special | 4 |
 | blueprint.placing.compaction | 5 |
 | blueprint.printing.model | 1 |
@@ -200,7 +206,7 @@ budget; `LargeClass` caps a class at 500 lines. Recheck a count with
 | blueprint.printing.output | 3 |
 
 `game.production` is at 10 files — the warn line itself, so split it before adding a
-file; `blueprint.layout` (10) and `blueprint.planning.row` (11) are next.
+file; `blueprint.layout` (11) and `blueprint.planning.row` (12) are next.
 
 ## Package dependencies
 
@@ -246,30 +252,30 @@ other.
 | `game.selection` | `blueprint.layout`, `core.model`, `game.context`, `game.prototype` | `optimize`, `model`, the dump loader |
 | `model` | `core.model`, `game.prototype` | everything above (the shared result models) |
 | `optimize` | `core.model`, `game.prototype`, `model`, `util` | `game.production` (the dump loader), `game.selection`, `blueprint` |
-| `blueprint` | `blueprint.layout(+entity,validation)`, the placing stages, `blueprint.planning.{plan,row}`, `blueprint.printing.{model,output,inspection}`, `core.model`, `game.prototype` | `blueprint.json`, `optimize` (the optimizer stays out) |
+| `blueprint` | `blueprint.layout`, `blueprint.layout.validation`, the placing stages, `blueprint.planning.{plan,row}`, `blueprint.printing.{model,output,inspection}`, `game.prototype` | `blueprint.printing.json`, `optimize` (the optimizer stays out) |
 | `blueprint.layout` | `blueprint.layout.entity`, `core.model`, `game.prototype` | `optimize`, `blueprint`, the stages above |
 | `blueprint.layout.entity` | `core.model`, `game.prototype` | everything else |
 | `blueprint.layout.validation` | `blueprint.layout`, `blueprint.layout.entity`, `core.model` | `blueprint` and above |
 | `blueprint.planning` | `blueprint.planning.{band,plan,row}`, `core.model`, `game.production`, `game.prototype`, `model`, `util` | `layout` (it builds a plan, not a grid), the placing/printing stages |
 | `blueprint.planning.plan` | `core.model`, `game.prototype`, `model` | `layout`, `blueprint` |
-| `blueprint.planning.row` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.placing.route`, `blueprint.planning`, `blueprint.planning.plan`, `core.model`, `game.prototype`, `model`, `util` | `routing`, `blueprint` |
-| `blueprint.planning.band` | `blueprint.planning.plan`, `core.model`, `game.prototype`, `model`, `util` | the layout |
+| `blueprint.planning.row` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.placing.route`, `blueprint.planning.plan`, `core.model`, `game.prototype`, `model`, `util` | `routing`, `blueprint` |
+| `blueprint.planning.band` | `blueprint.planning`, `blueprint.planning.plan`, `core.model`, `game.prototype`, `model`, `util` | the layout |
 | `blueprint.placing.route` | `blueprint.layout`, `core.model`, `util` | `routing`, `blueprint` |
-| `blueprint.placing.routing` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.layout.validation`, `blueprint.placing.route`, `blueprint.placing.special`, `blueprint.planning.{plan,row}`, `core.model` | `compaction`, `blueprint` |
-| `blueprint.placing.plumbing` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.placing.route`, `blueprint.placing.special`, `blueprint.planning.{plan,row}`, `core.model` | `routing`, `blueprint` |
-| `blueprint.placing.special` | `blueprint.layout`, `blueprint.layout.entity`, `core.model`, `util` | `routing`, `blueprint` |
+| `blueprint.placing.routing` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.layout.validation`, `blueprint.placing.plumbing`, `blueprint.placing.route`, `blueprint.placing.special`, `blueprint.planning.{plan,row}`, `core.model` | `compaction`, `blueprint` |
+| `blueprint.placing.plumbing` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.placing.route`, `blueprint.placing.special`, `blueprint.planning.{plan,row}`, `core.model`, `game.prototype` | `routing`, `blueprint` |
+| `blueprint.placing.special` | `blueprint.layout`, `blueprint.layout.entity`, `core.model`, `game.prototype`, `util` | `routing`, `blueprint` |
 | `blueprint.placing.compaction` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.layout.validation`, `blueprint.planning.plan`, `core.model` | `routing`, `blueprint` |
-| `blueprint.printing.model` | `blueprint.layout.entity`, `core.model` | everything above (the planned-blueprint leaf) |
+| `blueprint.printing.model` | `blueprint.layout.entity` | everything above (the planned-blueprint leaf) |
 | `blueprint.printing.json` | `blueprint.layout.entity`, `blueprint.printing.model`, `core.model` | — and **nothing may import it**: it is a leaf writer |
-| `blueprint.printing.inspection` | `blueprint.layout.entity`, `core.model` | `blueprint` and above (it only reads a finished layout) |
-| `blueprint.printing.output` | `blueprint.layout.entity`, `blueprint.printing.model`, `core.model`, `game.production` | `blueprint`, `blueprint.json` |
+| `blueprint.printing.inspection` | `blueprint.layout`, `blueprint.layout.entity`, `core.model` | `blueprint` and above (it only reads a finished layout) |
+| `blueprint.printing.output` | `blueprint.layout.entity`, `blueprint.printing.model`, `core.model`, `game.production` | `blueprint`, `blueprint.printing.json` |
 
 A nested package is its own unit: it may use its parent, and the parent may not use
 the child unless its row says so (`layout` cannot see `layout.entity` merely
 because the names are related — `layout.entity` is listed explicitly). A package
-that both is a directory and a symbol prefix (`prototype` and
-`prototype.selection`) is resolved from its full dotted name, so an edge to
-`…prototype.selection.X` belongs to `prototype.selection`, not to `prototype`.
+that both is a directory and a symbol prefix (`layout` and `layout.entity`) is
+resolved from its full dotted name, so an edge to `…layout.entity.X` belongs to
+`layout.entity`, not to `layout`.
 
 When the compiler rejects a symbol, the edge is missing from the table: adding a
 package or a dependency means adding a row deliberately. §Traps below has the
@@ -284,7 +290,7 @@ edges).
   *every* file, not only for the section it was written under. A package can
   therefore be listed only when no other package imports it. `pkg.**` matches the
   members of `pkg` and of every nested package (so `blueprint.**` covers
-  `blueprint.inspection.**`); a bare `pkg` matches nothing; `pkg.*` is a regex
+  `blueprint.printing.inspection.**`); a bare `pkg` matches nothing; `pkg.*` is a regex
   whose dots are wildcards. `DependencyRules` no longer ships in any 2.0.0-alpha.6
   rules jar; a custom rule needing real resolution must implement
   `dev.detekt.api.RequiresAnalysisApi`. `ForbiddenImport` stays empty on purpose;
@@ -301,7 +307,7 @@ edges).
 - **An architecture guard must read the build output, not the source tree.** The
   removed `PackageEdgesTest` first walked the source dirs and parsed `*.class` names
   inside the `.kt` files, so it found zero class files and passed vacuously; the
-  injected `service -> blueprint` probe only failed after pointing it at
+  injected probe edge from a lower package to `blueprint` only failed after pointing it at
   `build/classes/kotlin/jvm/main/...`. If a Gradle-level check is added, prove it by
   injecting the violation it should reject.
 - **Classycle, Konture and a bespoke scanner were all evaluated and rejected.**
@@ -325,8 +331,8 @@ edges).
   afterwards.
 - **Do not rebuild an import block from a name-based usage scan.** A helper that
   inserted `import <newPackage>.<Symbol>` for every symbol found in the body
-  silently corrupted ~80 files: it truncated `…common.prototype.Recipe` to
-  `…common.prototype` (a package, so `Packages cannot be imported`), inserted into
+  silently corrupted ~80 files: it truncated `…common.game.prototype.Recipe` to
+  `…common.game.prototype` (a package, so `Packages cannot be imported`), inserted into
   a block it then re-sorted without `import `, and added imports of *members* and
   *parameter names* (`production`, `testRecipe`) that are only importable as
   declarations. Recover with `git show HEAD:<path>` plus matching each file's
@@ -344,8 +350,8 @@ edges).
   updating the `@JsModule` path breaks only the browser bundle, not
   `compileKotlinJvm`.
 - **A package that is both a directory and a symbol prefix needs care in
-  scanners.** `common.prototype` and `common.prototype.selection` are separate
-  packages, so a resolver that stops at the longest known *prefix* attributes
-  `…prototype.selection.X` to `prototype`. Resolve from the full dotted path (or
+  scanners.** `common.blueprint.layout` and `common.blueprint.layout.entity` are
+  separate packages, so a resolver that stops at the longest known *prefix*
+  attributes `…layout.entity.X` to `layout`. Resolve from the full dotted path (or
   the declared package), never from a prefix match — the package dependency table
   above treats the nested package as its own unit.

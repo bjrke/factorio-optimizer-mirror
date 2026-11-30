@@ -176,27 +176,21 @@ per whole machine; the import rate is not reported because the laid-out row belt
 
 **Decision.** `prototypeFluidPorts` is the single assignment of a machine's fluids to port tiles:
 inputs first in recipe order, then outputs. The table is curated as literal tiles in the
-prototype's north-facing orientation, and `prototypeFluidPorts` turns it to the placed facing and
-reflects a mirrored machine, using `Factory.size` only as the pivot. The alternating EMP is
-stored at `Direction.WEST` with `mirror`, the reflection of its base east placement: each
-north/south input keeps its edge and moves to the other x, and the west/east result boxes swap. The lane side, the drain route (the target's and
-a side-port byproduct's), the reserved inserter columns and the machine choice (`fluidPortsFit`)
-all read that assignment.
+prototype's north-facing orientation, turned to the placed facing, and reflected for a mirrored
+machine with `Factory.size` as the pivot. The lane side, the drain route, the reserved inserter
+columns and the machine choice (`fluidPortsFit`) all read that assignment.
 
-**Guardrail.** Never coordinate-sort the table, and never infer an input from "north/west": a wrong
-box shows up as one fluid that never arrives while the other works. A port the table assigns is
-never fed by a second fluid, and a port never costs an input inserter. A flow with one material but
-several ports uses the west port as an ingredient and the east port as a result, so the ingredient
-and the result never share an edge; the turned EMP's second result box is the direct seam connection
-to its neighbour. An ingredient whose assigned port is a side edge has no lane row and is reported
-instead of fed — accepted, not a bug to reroute. The turn and the reflection move a port by tile
-index around `Factory.size` and therefore assume a square footprint; every machine with a port table
-is square (`everyMachineWithAPortTableIsSquare`).
+**Guardrail.** Never coordinate-sort the table, and never infer an input from an edge: a wrong box
+shows up as one fluid that never arrives while the other works. A port is never fed by a second
+fluid and never costs an input inserter; an ingredient whose assigned port is a side edge is
+reported instead of rerouted. The turn and reflection move a port by tile index, so every machine
+with a port table must stay square.
 
 **See.** `game/prototype/MachineFluidPorts.kt` (`prototypeFluidPorts`, `fluidPortsFit`),
 `blueprint/planning/plan/BlueprintMachine.kt` (`blueprintMachineEdge`),
 `blueprint/planning/row/{RowFluidLane,FluidLane}.kt`,
-`blueprint/placing/plumbing/{FluidLaneFeed,FluidFeeder}.kt`.
+`blueprint/placing/plumbing/{FluidLaneFeed,FluidFeeder}.kt`; the port geometry is in
+`lanes-fluids.md`.
 
 ## 2026-10-24 — The row is the occurrence, not the recipe
 

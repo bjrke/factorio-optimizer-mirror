@@ -103,18 +103,16 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   port, which may give the other result) and uses the same A* path;
   a blocked output port is reported instead of left as a stub, while a source such as the offshore
   pump has no port table and is skipped.
-- `blueprint/placing/plumbing/FluidOutputColumn.kt` — places every unreused drain on the shared
-  output column east of the factory, and routes a drain whose straight run is blocked;
+- `blueprint/placing/plumbing/FluidOutputColumn.kt` — puts every unreused drain on the shared
+  output column east of the factory and routes a drain whose straight run is blocked;
   `FluidRouting.kt` holds the free-tile predicate and the start-and-route helpers it shares
-  with `connectLanes`. Every second electromagnetic plant is turned 180° and
-  mirrored, so a touching **same-recipe** row chains its side result boxes: one plant's east box
-  faces the next plant's west box across the shared edge, a direct fluid-box connection with no
-  pipe. Only the free east port at the row's end gets an external marker. A fluid route always
-  starts on a free tile — a marker source, or one tile east of a lane tail — so it may begin with an
-  underground run. The marker sits one tile west of the port and searches its row **outward from
-  the port's edge** (`portEdge`: north for a north port, south for a south or side port), so it
-  moves away from the row instead of across it. The lane/marker pass runs after
-  `RowPlacer.placeAll()`, so the belts and inserters a shaft buries itself under already stand.
+  with `connectLanes`. A fluid route always starts on a free tile — a marker source, or one tile
+  east of a lane tail — so it may begin with an underground run. The marker sits one tile west of
+  the port and searches its row **outward from the port's edge** (`portEdge`: north for a north
+  port, south for a south or side port), so it moves away from the row instead of across it. The
+  pass runs after `RowPlacer.placeAll()`, so the belts and inserters a shaft buries itself under
+  already stand. The electromagnetic side-port chaining and the full column contract are traps
+  below.
 - `blueprint/placing/routing/ImportTrimmer.kt` — moves every import marker to one common column and
   removes the straight belt prefix in front of it (`lastStraightEast`). Only a
   straight run decides the column; a mixed feed that turns before its merge stays
@@ -398,7 +396,7 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   to reach past it, and a belt that crosses
   another belt can only tunnel. Evidence: the reported `advanced-circuit` URL's
   copper-cable feed tunnels where its cable row joins a band
-  (`advancedCircuitUrlRoutesEveryFeedOnTheSurface` locks that in). Since plastic is
+  (`advancedCircuitUrlRoutesEveryFeed` locks that in). Since plastic is
   planned, its extra row also forces the electronic-circuit feed to tunnel; on a plan
   without that row the lane tail beside the machines blocks the straight column and
   the router turns east one column and comes back on the surface. Line breaking a band

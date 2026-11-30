@@ -12,7 +12,6 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
 
 | Command | Purpose |
 | --- | --- |
-| `./gradlew jsBrowserDevelopmentRun --continuous` / `jsBrowserProductionRun --continuous` | Web UI dev server |
 | `./gradlew jvmTest` | kotlin-test suites (commonTest + jvmTest); filter with `--tests "*RecipeParserTest*"` |
 | `./gradlew jvmTest -Pprofile` | `jvmTest` with a JDK Flight Recorder CPU profile attached; one merged recording in `build/profiles/jvmTest/`, opened in IntelliJ's JFR viewer, JMC or `jfr view hot-methods` |
 | `./gradlew jvmTest -Pbenchmark` | Benchmark only: adds the minutes-long whole-material blueprint sweep to `jvmTest`; never run it to verify a change |

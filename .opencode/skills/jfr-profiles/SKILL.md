@@ -154,6 +154,5 @@ for flame graphs and per-thread timelines.
 ## Repo map
 
 - `build.gradle.kts` — the `jvmTest` `-Pprofile` branch and its JFR flags.
-- `knowledge/build.md` §Profiling — how the recording is produced.
-- `knowledge/decisions.md` — why JFR and CPU-only.
-- `knowledge/build.md` §Traps — JFR recording traps (output directory, stack depth).
+- `knowledge/build.md` §Profiling — how the recording is produced and what it
+  records; §Traps — recording traps (output directory, stack depth).

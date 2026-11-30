@@ -13,8 +13,8 @@ optimizer's `OptimizationResult`; `blueprint/RowLayout.kt` turns a
 (`blueprint/printing/model/Blueprint.kt`). `RowLayout(plan, logistics, beltEnd).blueprint()`
 runs the ordered passes — recipe rows, the product-row reservation, import preparation,
 fluid lanes and source markers, solid import deliveries, produced solid deliveries,
-the drain/feed lane link, the fluid drains, trim import prefixes, stretch underground runs,
-compaction, the solid
+the drain/feed lane link, the fluid drain markers, trim import prefixes, stretch underground runs,
+the shared drain output column, compaction, the solid
 target output connector, poles (which place their wires) — and returns a
 `Blueprint` whose `entities` are the placed `LayoutEntity`s in insertion order (the list position
 plus one is the `entity_number`) and whose `wires` are the chest-connector wires from
@@ -50,9 +50,10 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   section that makes a product row a wall for surface routes (a crossing tunnels under it).
   Single-tile entity placement lives in
   `LayoutPlacement.kt`; `LayoutTunnels.kt` owns the surface tile, the underground
-  end and the tunnel, plus `tunnelPlan(from, to)` — the one calculation of a link's
-  tiles (surface tiles and run ends, at the material's reach) — which `placeTunnelPlan`
-  places and callers reuse for their fit checks, so a link is never computed twice.
+  end and the tunnel, plus `tunnelPlan(material, from, to)` — the one calculation
+  of a link's tiles (surface tiles and run ends, at the material's reach) — which
+  `placeTunnelPlan` places and callers reuse for their fit checks, so a link is
+  never computed twice.
   Runs meet end to end: an output end may feed the next run's input directly (pipes
   and belts alike), and the validator accepts that.
   The tunnel index is in `Tunnels.kt` and the underground queries in
@@ -62,7 +63,9 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   placer and the routed target-output feed share; `touchesForeign` is its neighbor test and
   `Plumbing.joinsAt` reads a pipe-to-ground end's single mouth
   (`PipeToGroundEntity.mouth`), so a pipe beside a foreign end's closed side does
-  not count as a merge. A tile merely *reserved* is not a pipe yet; the routed feed
+  not count as a merge. `FluidSourcePlacement.kt` owns the fluid marker block
+  (`fluidSourceTiles`, `placeFluidSource`) and its link; a tile merely
+  *reserved* is not a pipe yet; the routed feed
   rejects any reserved tile itself (`LayoutBoard.pipeAllowed` in
   `blueprint/placing/plumbing/FluidRouting.kt`). `reserve(…, approach =
   true)` marks the tile a solid feed's belt takes from (`feed - heading.step`) for that
@@ -204,18 +207,16 @@ for (the biochamber's pseudo nutrient fuel writes `nutrients`). See
 
 ## Tests
 
-The layout tests are grouped by scenario (`BlueprintLayoutTest`,
-`BlueprintImportTest`, `BlueprintFluidLayoutTest`, `BlueprintBandTest`,
-`BlueprintBandFluidTest`, `BlueprintBeltEndTest`); `LaneLoadTest`, `BeltRowsTest`,
-`BeltRowLimitTest` and the `aSixInputRowMixesThreeInputPairs` /
-`producedInputsPairOnBothFeedSides` cases pin the mixed-belt budget and merge;
-`BlueprintLayoutSnapshotTest` hashes the serialized JSON of
-representative plans, including `wideLayoutIsStable`'s six-input row, so any
-geometry, entity-order or wire-format change is deliberate. The JVM integration suite is split by plan, layout, power, fluid,
-belt end and serialization. `./gradlew check` runs Detekt (see `conventions.md`):
-the type-resolved `detektMainJvm`/`detektTestJvm` plus the light
-`detektJsMainSourceSet`/`detektJsTestSourceSet`; there are no committed
-baselines, so every finding fails.
+The layout suites under `src/jvmTest/…/blueprint/printing` are grouped by
+scenario (layout, import, fluid, band, belt end, power, serialization);
+`LaneLoadTest`, `BeltRowsTest`, `BeltRowLimitTest` and the
+`aSixInputRowMixesThreeInputPairs` / `producedInputsPairOnBothFeedSides` cases pin
+the mixed-belt budget and merge; `BlueprintLayoutSnapshotTest` hashes the
+serialized JSON of representative plans, including `wideLayoutIsStable`'s
+six-input row, so any geometry, entity-order or wire-format change is deliberate.
+Run `find src/jvmTest -name '*Blueprint*Test.kt'` for the current list instead of
+trusting this paragraph. The `./gradlew check` gate is described in
+`conventions.md`.
 
 ## Traps
 
