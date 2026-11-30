@@ -1,32 +1,25 @@
 package de.bjrke.factorio.optimizer.common.blueprint.printing
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutNames
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.joinsAt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
-import de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing.FluidFeeder
-import de.bjrke.factorio.optimizer.common.blueprint.placing.route.LayoutRouter
+import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedSource
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineOutputPort
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FIRST_MACHINE_X
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.LayoutStage
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.NORTH_MARGIN
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowFluidLane
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlacer
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlanner
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.machineArea
+import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.FluidStage
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidRowPlan
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.logistics
+import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.twoFluidOutputPlan
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Io
@@ -49,7 +42,6 @@ import de.bjrke.factorio.optimizer.common.fixtures.sulfurRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.water
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
-import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.test.assertAll
@@ -70,35 +62,6 @@ import kotlin.test.assertTrue
 class BlueprintFluidFeederTest : BaseGameCtxTest() {
 
     private val boilPlan = fluidRowPlan(Factory.CHEMICAL_PLANT)
-
-    /**
-     * A bare stage for a plan, built without [Layout] so a test can place an obstacle between row
-     * placement and the fluid pass. [failures] is shared by the row placer, router and feeder.
-     */
-    private class FluidStage(plan: BlueprintPlan) {
-        val board =
-            LayoutBoard(
-                LayoutNames(
-                    logistics.belt.identifier,
-                    logistics.inserter.identifier,
-                    InserterTier.LONG_HANDED_INSERTER.identifier,
-                ),
-                logistics.undergroundRange,
-                logistics::fluidTemperature,
-            )
-        val failures = mutableListOf<LayoutIssue>()
-        val imports = ImportExtension()
-        val rowPlacer: RowPlacer
-        val feeder: FluidFeeder
-
-        init {
-            val planner = RowPlanner(plan, logistics)
-            rowPlacer = RowPlacer(board, plan, logistics, planner, failures)
-            rowPlacer.placeAll()
-            val stage = LayoutStage(board, plan, planner, rowPlacer, LayoutRouter(board, failures))
-            feeder = FluidFeeder(stage, BeltEnd.CONSTANT_COMBINATOR, imports, failures)
-        }
-    }
 
     @Test
     fun aWaterChemicalPlantIsFedThroughExactlyOneTopCorner() {
@@ -266,31 +229,6 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
      * chemical plant's two south ports give each its own drain lane, so one port can be blocked
      * without touching the other; the electromagnetic plant's two side ports give neither a lane.
      */
-    private fun twoFluidOutputPlan(
-        factory: Factory = Factory.CHEMICAL_PLANT,
-        category: Category = Category.CHEMISTRY,
-        target: Material = heavyOil,
-    ): BlueprintPlan {
-        val recipe =
-            Recipe(
-                name = "heavy-oil-with-byproduct",
-                ingredients = mapOf(water to 1.0),
-                result = mapOf(heavyOil to 1.0, petroleum to 1.0),
-                time = 1.0,
-                categories = setOf(category),
-            )
-        return BlueprintPlan(
-            target = target,
-            rows =
-                listOf(
-                    PlannedRow(
-                        listOf(production(recipe, factory, target)),
-                    ),
-                ),
-            sources = listOf(PlannedSource(water, fluid = true)),
-            label = target.name,
-        )
-    }
 
     /**
      * A non-target fluid output on a side port has no lane, but the machine still has to get rid of
@@ -312,17 +250,23 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                 "the table assigns the byproduct no port",
             )
         stage.feeder.placeDrains()
-        val pipes =
-            stage.board.placed.filterIsInstance<Plumbing>().filter { it.material == petroleum }
+        stage.outputColumn.place()
 
         assertAll(
             { assertEquals(emptyList(), stage.failures) },
             {
-                assertNotNull(
-                    pipes.firstOrNull { it.area.topLeft == port },
+                assertIs<Plumbing>(
+                    stage.board.entityAt(port),
                     "the byproduct's port has no drain pipe",
                 )
             },
+            {
+                assertEquals(
+                    port,
+                    stage.imports.drainOutlets.single { it.material == petroleum }.outlet,
+                )
+            },
+            { assertEquals(emptyList(), validateLayout(stage.board.placed)) },
         )
     }
 
@@ -438,6 +382,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
             }
         stage.feeder.placeImports()
         stage.feeder.placeDrains()
+        stage.outputColumn.place()
         val pipes =
             stage.board.placed.filterIsInstance<Plumbing>().filter { it.material == petroleum }
 
@@ -455,6 +400,30 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                     "the target drained through the byproduct's port",
                 )
             },
+        )
+    }
+
+    /**
+     * The first of two fluid results sits on the plant's west side, so its drain cannot leave
+     * straight east: an eastward run from that port would start on the machine itself. The full
+     * layout routes the marker beside the machine instead, while the east result still leaves on
+     * the shared output column.
+     */
+    @Test
+    fun aWestSideOutputIsDrainedBesideTheMachine() {
+        val layout =
+            Layout(
+                twoFluidOutputPlan(Factory.ELECTROMAGNETIC_PLANT, Category.ELECTROMAGNETICS),
+            )
+        val machine = layout.machine("electromagnetic-plant").area
+        fun pipes(material: Material) =
+            layout.entities.filterIsInstance<Plumbing>().filter { it.material == material }
+
+        assertAll(
+            { assertEquals(emptyList(), layout.failures) },
+            // the west result's marker stands west of the machine, the east one leaves east of it
+            { assertTrue(pipes(heavyOil).all { it.area.x < machine.x }) },
+            { assertTrue(pipes(petroleum).all { it.area.x >= machine.endX }) },
         )
     }
 
@@ -611,12 +580,12 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
             .topLeft
 
     /**
-     * The marker starts next to the output port when that row is free, which makes the route the
-     * trivial two-tile case every other target-output test sees. With the port row claimed, the
-     * marker moves off it and the pipe has to route back.
+     * A side port hands the drain to the shared output column, which is placed with every other
+     * output after the rows are fixed. The run starts on the port itself, so the port is plumbed by
+     * that pass, not by the drain marker route.
      */
     @Test
-    fun aTargetOutputLeavesThePortRowWhenTheMarkerCannotSitBesideIt() {
+    fun aSidePortDrainJoinsTheSharedOutputColumn() {
         val stage = FluidStage(electrolytePlan())
         assertEquals(emptyList(), stage.failures)
         val row = stage.rowPlacer.placedRows.single()
@@ -626,26 +595,27 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                 RowFluidLane().assignedPort(row, machine, electrolyte, Io.OUTPUT),
                 "the table assigns the target no port",
             )
-        stage.imports.markerRows += portTile.y
         stage.feeder.placeImports()
         stage.feeder.placeDrains()
-        val pipes =
-            stage.board.placed.filterIsInstance<Plumbing>().filter { it.material == electrolyte }
+        // the drain waits for the shared column, so the port is still free here
+        assertTrue(stage.board.isFree(portTile), "the port pipe was placed too early")
+        stage.outputColumn.place()
 
         assertAll(
             { assertEquals(emptyList(), stage.failures) },
             {
-                assertNotNull(
-                    pipes.firstOrNull { it.area.topLeft == portTile },
+                assertIs<Plumbing>(
+                    stage.board.entityAt(portTile),
                     "no pipe on the output port",
                 )
             },
             {
-                assertNotNull(
-                    pipes.firstOrNull { it.area.x == portTile.x - 1 && it.area.y != portTile.y },
-                    "the marker source stayed on the port row",
+                assertEquals(
+                    portTile,
+                    stage.imports.drainOutlets.single { it.material == electrolyte }.outlet,
                 )
             },
+            { assertEquals(emptyList(), validateLayout(stage.board.placed)) },
         )
     }
 }

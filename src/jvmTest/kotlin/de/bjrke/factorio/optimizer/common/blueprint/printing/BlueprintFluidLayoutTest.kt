@@ -523,8 +523,12 @@ class BlueprintFluidSourceTest : BaseGameCtxTest() {
         )
     }
 
+    /**
+     * A cheat drain is a sink pipe, not a label, so it stays where the fluid leaves the drain lane
+     * instead of being trimmed into the import marker column the solid markers share.
+     */
     @Test
-    fun aSinkMarkerStaysUnfilteredWhenTheTrimmerMovesIt() {
+    fun aCheatSinkStaysUnfilteredAndLeavesTheDrainLaneEast() {
         val plan =
             BlueprintPlan(
                 target = sulfuricAcid,
@@ -554,10 +558,10 @@ class BlueprintFluidSourceTest : BaseGameCtxTest() {
             }
 
         assertAll(
-            // the trimmer relocates the sink marker but must keep it unfiltered
+            // a sink deletes what reaches it, so it carries no filter
             { assertNull(sink.settings) },
-            // it ends on the east edge of the solid import's three-tile connector
-            { assertEquals(solidImport.area.x + 2, sink.area.x) },
+            // it sits past the lane's last junction, far east of the solid import's connector
+            { assertTrue(sink.area.x > solidImport.area.x + 3) },
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
         )

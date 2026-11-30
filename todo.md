@@ -5,8 +5,6 @@ file lists open work only.
 
 - https://bjrke.gitlab.io/factorio-optimizer/#/2.4/bioflux/CFSbgmr/1/1/10/- doesn't contain yumako-mash because it has
   by products
-- http://localhost:8080/#/45/lubricant/CFSXbmor/1/1/10/- drain pipe not east
-- http://localhost:8080/#/45/electrolyte/CFSXbmor/1/1/10/- drain pipe not straight
 - final product back to the bottom row
 
 ## Feature findings — prompt-ready

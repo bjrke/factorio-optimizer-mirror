@@ -7,16 +7,9 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.core.model.east
 import de.bjrke.factorio.optimizer.common.core.model.west
 
-/** The tiles of a real fluid source block: input end, marker and output end. */
-internal const val FLUID_SOURCE_WIDTH = 3
-
-/** The surface width of the source block: one tile for the infinity pipe, three otherwise. */
-internal fun fluidSourceWidth(beltEnd: BeltEnd) =
-    if (beltEnd == BeltEnd.INFINITY_CHEST) 1 else FLUID_SOURCE_WIDTH
-
 /** The surface tiles of the source block ending at [end], west to east. */
 internal fun fluidSourceTiles(end: Coordinate, beltEnd: BeltEnd) =
-    (end.x - fluidSourceWidth(beltEnd) + 1..end.x).map { Coordinate(it, end.y) }
+    (end.x - beltEnd.fluidMarkerWidth + 1..end.x).map { Coordinate(it, end.y) }
 
 /**
  * Places a fluid source block ending at [end]: a single infinity pipe for a cheat connector, or the
@@ -31,9 +24,8 @@ internal fun LayoutBoard.placeFluidSource(
 ) {
     when {
         beltEnd != BeltEnd.INFINITY_CHEST -> {
-            val input = end.west(FLUID_SOURCE_WIDTH - 1)
             placeMarker(end.west(), Signal(fluid, fluid = true))
-            placeTunnel(fluid, input, end)
+            placeTunnel(fluid, end.west(2), end)
         }
         io == Io.OUTPUT -> placeInfinityPipeSink(end, fluid)
         else -> placeInfinityPipe(end, fluid)
@@ -43,6 +35,38 @@ internal fun LayoutBoard.placeFluidSource(
 /** Removes the fluid source block ending at [end]. */
 internal fun LayoutBoard.removeFluidSource(beltEnd: BeltEnd, end: Coordinate) {
     fluidSourceTiles(end, beltEnd).forEach(::removeAt)
+}
+
+/**
+ * Places a drain's straight underground run from [start] to the shared output column at
+ * [feedColumn], and its marker block one tile east of the column, so the block starts on the column
+ * the solid connector's strip starts on. Returns false without placing anything when one of the
+ * run's surface ends is taken, or when a one-tile link's plain pipe would touch another fluid; the
+ * caller then routes the drain around the obstacle.
+ *
+ * A side port's [start] is the port itself: the tunnel's first end sits on the machine's pipe
+ * connection with its mouth toward the machine, like a lane shaft's bottom end, so the row beside
+ * the plant may be a belt (the run buries under it). A drain lane's [start] is the tile east of its
+ * junction, because the junction joins the lane's run and shaft on other sides and a pipe-to-ground
+ * end only joins on its mouth.
+ */
+internal fun LayoutBoard.placeFluidOutlet(
+    start: Coordinate,
+    feedColumn: Int,
+    beltEnd: BeltEnd,
+    fluid: Material,
+): Boolean {
+    val feed = Coordinate(feedColumn, start.y)
+    val plan = tunnelPlan(fluid, start, feed)
+    // a pipe-to-ground end only joins on its mouth, so a foreign pipe beside its closed side is
+    // fine; the run ends need only a free tile
+    if (!plan.runs.all { (from, to) -> isFree(from) && isFree(to) }) return false
+    // a one-tile link is a plain pipe, which joins on every side, so it also needs the
+    // foreign-fluid check
+    if (!plan.surface.all { canPlacePipes(it, fluid) }) return false
+    placeTunnelPlan(plan)
+    placeFluidSource(beltEnd, feed.east(beltEnd.fluidMarkerWidth), fluid, Io.OUTPUT)
+    return true
 }
 
 /**

@@ -32,10 +32,24 @@ internal class FluidFeed(
 )
 
 /**
+ * One fluid drain waiting for the shared output column: the pipe the row ends in — a drain lane's
+ * east junction or a side port's tile — the tile its straight run starts on (the port itself, or
+ * the tile east of the junction) and the fluid it carries. The run and the marker are placed once
+ * every output is known, so all of them share one column; a run whose surface ends are taken is
+ * routed around the obstacle instead.
+ */
+internal class DrainOutlet(
+    val outlet: Coordinate,
+    val runStart: Coordinate,
+    val material: Material,
+)
+
+/**
  * The import extension west of the factory: the marker rows already claimed, the imports to trim,
  * the tiles compaction must not move and the west bounds that keep poles and compaction out of the
  * extension. It is shared state, so the marker, trim, compaction and power stages agree on one
- * picture of the extension instead of keeping a copy each.
+ * picture of the extension instead of keeping a copy each. The drain outlets are the mirror image
+ * on the east: every output marker lines up in one column, which the compaction seam cannot cut.
  */
 internal class ImportExtension {
 
@@ -47,6 +61,9 @@ internal class ImportExtension {
 
     /** The fluid lanes whose marker joins the solid import column, in placement order. */
     val fluidFeeds = mutableListOf<FluidFeed>()
+
+    /** The fluid drains whose marker joins the shared output column, in placement order. */
+    val drainOutlets = mutableListOf<DrainOutlet>()
 
     /**
      * The east edge of the fluid marker column as the lane planner placed it, before the import

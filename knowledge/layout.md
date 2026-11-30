@@ -63,7 +63,8 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   `Plumbing.joinsAt` reads a pipe-to-ground end's single mouth
   (`PipeToGroundEntity.mouth`), so a pipe beside a foreign end's closed side does
   not count as a merge. A tile merely *reserved* is not a pipe yet; the routed feed
-  rejects any reserved tile itself (`FluidFeeder.pipeAllowed`). `reserve(…, approach =
+  rejects any reserved tile itself (`LayoutBoard.pipeAllowed` in
+  `blueprint/placing/plumbing/FluidRouting.kt`). `reserve(…, approach =
   true)` marks the tile a solid feed's belt takes from (`feed - heading.step`) for that
   feed's material without blocking its own route; `reservedMaterialAt` reads it, and
   `BeltRouteRules` lets only that material use it.
@@ -141,11 +142,18 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
 - `blueprint/placing/special/BeltEndConnector.kt` — the label, infinity-chest and chest belt ends,
   their connector width/offset, and the chest circuit wires.
 - `blueprint/placing/routing/DeliveryRouter.kt` — routes the solid imports first and the produced
-  deliveries afterwards, and places the target's output connector (reporting a target without a
-  product belt instead of silently skipping it); `reserveTargetOutput` reserves the product row
-  from the placed belt east before any route, and `placeTargetOutput` runs after compaction,
-  puts the connector at `maxX + 1`, and routes the product belt last with its half lane (a
-  crossing belt is tunneled under). A belt still east of the finished connector is a failure;
+  deliveries afterwards, and places the target's output (reporting a target without a product belt
+  instead of silently skipping it); `reserveTargetOutput` reserves the product row from the placed
+  belt east before any route, and a drain lane reserves its row east of the tail when its outlet
+  is recorded, so a feed may go around a row's west side but must tunnel to cross it. `placeTargetOutput` runs after
+  compaction, joins the fluid drain column found from the block's own markers
+  (`drainColumnWest`; the cheat sink's own tile is the product loader's column, and without a
+  drain the connector is the eastmost entity), and routes the product belt last with its half
+  lane (a crossing belt is tunneled under). It first pulls the product belt back out of the
+  connector's column, because compaction may splice its last tile there. A belt still east of the
+  finished connector is a failure; `blueprint/placing/plumbing/FluidOutputColumn.kt` runs after
+  the routes and before compaction, putting every fluid drain marker on one shared column that starts at the board's
+  last tile and is free on every drain row, and routing a drain whose straight run is blocked;
   `DeliveryPreparation` reserves the sinks and sources (imports first) and each sink's approach
   tile for its material; a mixed input belt contributes two sinks (its straight feeder and its
   turn feeder: a produced feeder on an outer lane feeds the merge from its open side, while an
@@ -163,8 +171,8 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   fluid marker to its lane head.
 - `RowLayout` keeps the ordered `build()` pipeline (idempotent, so `blueprint()`
   and `layoutDump()` can share one instance); the `RowPlacer`,
-  `ImportExtension`, `FluidFeeder`, `ImportTrimmer` and `CompactionPass` stages own
-  the rest.
+  `ImportExtension`, `FluidFeeder`, `FluidOutputColumn`, `ImportTrimmer` and `CompactionPass`
+  stages own the rest.
 
 `common/util/Graph.kt` holds `connectedComponents`, used by pole wiring and the layout
 test fixtures instead of a per-suite breadth-first walk. `common/util/MathUtils.kt`
@@ -272,6 +280,13 @@ baselines, so every finding fails.
   post-stretch failure must also rule out that seam and continue, not abort the pass:
   the `0.3` uranium variant kept a 13-tile straight piercing belt until the retry was
   added. See `LayoutValidationUnderground.kt`.
+- **Compaction can splice the product belt onto the output connector's column.** A vertical seam
+  may cut the product belt's last tile and move the drain column west until the belt occupies the
+  connector's tunnel tile; the connector is placed after compaction, so no `validateLayout` run
+  sees the collision and the finished blueprint reports `overlap`. `placeTargetOutput` pulls the
+  target's belt back to the tile before the connector column first. Evidence:
+  `theProductBeltIsPulledBackFromTheConnectorColumn` and the Aquilo cryogenic-science-pack
+  benchmark sweep (`75,17`).
 - **A corner belt is removable when the belt behind it feeds it straight into a
   perpendicular same-material lane.** The splice rule only accepted a belt with the
   same direction and material on both sides, so the last belt of a feeder before its

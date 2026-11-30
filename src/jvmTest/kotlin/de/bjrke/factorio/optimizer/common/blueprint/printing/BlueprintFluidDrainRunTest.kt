@@ -1,0 +1,175 @@
+package de.bjrke.factorio.optimizer.common.blueprint.printing
+
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MarkerEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
+import de.bjrke.factorio.optimizer.common.blueprint.layout.placePipe
+import de.bjrke.factorio.optimizer.common.blueprint.layout.tunnelPlan
+import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowFluidLane
+import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.FluidStage
+import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.twoFluidOutputPlan
+import de.bjrke.factorio.optimizer.common.core.model.Coordinate
+import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
+import de.bjrke.factorio.optimizer.common.core.model.Io
+import de.bjrke.factorio.optimizer.common.core.model.area
+import de.bjrke.factorio.optimizer.common.core.model.south
+import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
+import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
+import de.bjrke.factorio.optimizer.common.fixtures.petroleum
+import de.bjrke.factorio.optimizer.common.fixtures.water
+import de.bjrke.factorio.optimizer.common.game.prototype.Category
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
+import de.bjrke.test.assertAll
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/** How a drain reaches the shared output column when its straight run is blocked. */
+class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
+
+    /**
+     * A belt just east of a drain lane's tail blocks the straight run to the shared output column.
+     * The drain leaves from the free side of the tail and routes around the belt: the belt is left
+     * untouched and the marker still lands on the column.
+     */
+    @Test
+    fun aBlockedStraightDrainRoutesAroundTheBelt() {
+        val stage = FluidStage(twoFluidOutputPlan())
+        stage.feeder.placeImports()
+        stage.feeder.placeDrains()
+        val outlet = stage.imports.drainOutlets.single { it.material == petroleum }
+        // a belt closes the tile the straight run would start on
+        assertTrue(stage.board.isFree(outlet.runStart), "${outlet.runStart} is already taken")
+        stage.board.placeBelt(outlet.runStart, ironPlate, EAST)
+        stage.outputColumn.place()
+
+        assertAll(
+            { assertEquals(emptyList(), stage.failures) },
+            {
+                assertIs<BeltEntity>(
+                    stage.board.entityAt(outlet.runStart),
+                    "the drain overwrote the belt",
+                )
+            },
+            {
+                assertNotNull(
+                    stage.board.placed.filterIsInstance<MarkerEntity>().firstOrNull {
+                        it.signal.material == petroleum && it.area.y == outlet.runStart.y
+                    },
+                    "the drain has no marker on its row",
+                )
+            },
+            { assertEquals(emptyList(), validateLayout(stage.board.placed)) },
+        )
+    }
+
+    /**
+     * The east side port's run is longer than the pipe's reach, so its straight placement splits
+     * into two runs; a belt blocks the first run's surface end. The output pass falls back to
+     * routing from the port itself: the port becomes a surface pipe (a straight run would start
+     * with a pipe-to-ground end there) and the marker still lands on the shared output column.
+     */
+    @Test
+    fun aBlockedSidePortDrainRoutesFromThePortItself() {
+        val stage =
+            FluidStage(
+                twoFluidOutputPlan(Factory.ELECTROMAGNETIC_PLANT, Category.ELECTROMAGNETICS),
+            )
+        stage.feeder.placeImports()
+        stage.feeder.placeDrains()
+        val outlet = stage.imports.drainOutlets.single { it.material == petroleum }
+        val port = outlet.runStart
+        assertTrue(stage.board.isFree(port), "$port is already taken")
+        // a belt past the pipe's reach sets the east edge, so the straight run splits and has a
+        // surface landing to block
+        val far = Coordinate(maxOf(stage.board.endX, port.x + 12), port.y)
+        assertTrue(stage.board.isFree(far), "$far is already taken")
+        stage.board.placeBelt(far, ironPlate, EAST)
+        val feed = Coordinate(far.x + 1, port.y)
+        val run = stage.board.tunnelPlan(petroleum, port, feed)
+        val landing =
+            assertNotNull(run.runs.firstOrNull(), "the run has no landing to block").second
+        assertTrue(stage.board.isFree(landing), "$landing is already taken")
+        stage.board.placeBelt(landing, ironPlate, EAST)
+        // the far belt is the eastmost entity, so the output pass picks the column just past it
+        assertEquals(far.x, stage.board.endX - 1, "the far belt is not the eastmost entity")
+        assertTrue(stage.board.isFree(feed), "$feed is already taken")
+
+        stage.outputColumn.place()
+
+        assertAll(
+            { assertEquals(emptyList(), stage.failures) },
+            // a straight run would put a pipe-to-ground end here; the fallback puts a plain pipe
+            { assertIs<PipeEntity>(stage.board.entityAt(port), "the side port was not routed") },
+            {
+                assertIs<BeltEntity>(
+                    stage.board.entityAt(landing),
+                    "the drain overwrote the landing belt",
+                )
+            },
+            {
+                assertIs<BeltEntity>(
+                    stage.board.entityAt(far),
+                    "the drain overwrote the eastmost belt",
+                )
+            },
+            {
+                assertNotNull(
+                    stage.board.placed.filterIsInstance<MarkerEntity>().firstOrNull {
+                        it.signal.material == petroleum && it.area.y == port.y
+                    },
+                    "the drain has no marker on its row",
+                )
+            },
+            { assertEquals(emptyList(), validateLayout(stage.board.placed)) },
+        )
+    }
+
+    /**
+     * A foreign fluid pipe beside an east side port would merge with the drain's plain port pipe.
+     * The output pass reports the port instead of placing that pipe: a pipe-to-ground end would be
+     * closed beside the foreign fluid, but the zero-length straight run and the fallback both need
+     * a plain pipe.
+     */
+    @Test
+    fun aForeignPipeBesideTheSidePortIsReportedInsteadOfMerged() {
+        val stage =
+            FluidStage(
+                twoFluidOutputPlan(Factory.ELECTROMAGNETIC_PLANT, Category.ELECTROMAGNETICS),
+            )
+        stage.feeder.placeImports()
+        stage.feeder.placeDrains()
+        val row = stage.rowPlacer.placedRows.single()
+        val machine = row.machines.single()
+        val port =
+            assertNotNull(
+                RowFluidLane().assignedPort(row, machine, petroleum, Io.OUTPUT),
+                "the table assigns the byproduct no port",
+            )
+        val foreign = port.south()
+        assertTrue(stage.board.isFree(foreign), "$foreign is already taken")
+        stage.board.placePipe(foreign, water)
+
+        stage.outputColumn.place()
+
+        assertAll(
+            {
+                assertEquals(
+                    listOf(
+                        LayoutIssue(
+                            "petroleum-gas from its drain (output is blocked)",
+                            port.area().grow(1),
+                        ),
+                    ),
+                    stage.failures,
+                )
+            },
+            { assertTrue(stage.board.isFree(port), "the port merged with the foreign fluid") },
+        )
+    }
+}

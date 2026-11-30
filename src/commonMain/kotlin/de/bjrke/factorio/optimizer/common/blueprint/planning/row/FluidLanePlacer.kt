@@ -17,7 +17,9 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidSourceLink
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placePipe
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeTunnel
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeTunnelPlan
+import de.bjrke.factorio.optimizer.common.blueprint.layout.reserveRow
 import de.bjrke.factorio.optimizer.common.blueprint.layout.tunnelPlan
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.DrainOutlet
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.FluidFeed
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
@@ -46,9 +48,23 @@ internal class PlannedLane(
 }
 
 /**
- * Puts a [FluidLane] on the board and sources it: the junction pipes of the lane row, the
+ * Where a lane's marker sits. An [Import] block ends at the shared import marker column, where a
+ * label aligns with the solid markers; an [Output] marker joins the shared output column on the
+ * east, the same column the product belt's connector uses.
+ */
+internal sealed interface LaneOutlet {
+    /** A source or label block ending at [end], west of the lane head. */
+    data class Import(val end: Coordinate) : LaneOutlet
+
+    /** A drain whose marker is placed with every other output at the shared east column. */
+    data object Output : LaneOutlet
+}
+
+/**
+ * Puts a [FluidLane] on the board and connects it: the junction pipes of the lane row, the
  * **horizontal** runs across the gaps between them, a **vertical** shaft down to every machine port
- * and the shared source block west of the lane head, joined by its own underground run.
+ * and its [LaneOutlet] — a source or label block west of the lane head joined by its own
+ * underground run, or the shared output column past the east tail.
  *
  * The horizontal run across a two-tile gap is a pair of directly adjacent ends (`pUUp`): the player
  * walks over the run instead of around a surface pipe. A shaft's top end stands one row inside the
@@ -65,17 +81,16 @@ internal class FluidLanePlacer(
 ) {
 
     /**
-     * Places [planned]'s lane and the shared source block ending at [sourceEnd], returning the
-     * machine ports the lane reaches. Returns null when the lane row, the source block or its
-     * connection run is taken.
+     * Places [planned]'s lane and its [outlet], returning the machine ports the lane reaches.
+     * Returns null when the lane row, the outlet block or its connection run is taken.
      */
     fun place(
         planned: PlannedLane,
         side: LineSide,
         io: Io,
-        sourceEnd: Coordinate,
+        outlet: LaneOutlet,
     ): List<Coordinate>? {
-        if (!fits(planned, sourceEnd)) return null
+        if (!fits(planned, outlet)) return null
         val lane = planned.lane
         val buried =
             lane.shafts
@@ -88,8 +103,19 @@ internal class FluidLanePlacer(
         for ((top, bottom) in buried) {
             board.placeTunnel(planned.material, top, bottom)
         }
-        placeSource(lane.head, sourceEnd, planned.material, io)
-        imports.fluidFeeds += FluidFeed(planned.material, lane.laneRow, lane.head, sourceEnd, io)
+        when (outlet) {
+            is LaneOutlet.Import -> {
+                placeSource(lane.head, outlet.end, planned.material, io)
+                imports.fluidFeeds +=
+                    FluidFeed(planned.material, lane.laneRow, lane.head, outlet.end, io)
+            }
+            LaneOutlet.Output -> {
+                // the marker waits for the shared output column; only a tunnel may cross the run
+                val tail = lane.surface.last()
+                board.reserveRow(lane.laneRow, tail.x + 1, planned.material)
+                imports.drainOutlets += DrainOutlet(tail, tail.east(), planned.material)
+            }
+        }
         imports.markerRows += lane.laneRow
         // the machine port is the end that touches the machine: the bottom of a north lane, the top
         // of a south lane
@@ -105,23 +131,25 @@ internal class FluidLanePlacer(
         )
 
     /**
-     * Whether [planned]'s lane can take its source block ending at [sourceEnd]: the lane tiles, the
-     * source block and the run from the block's east side to the head all fit. The run may pass
-     * under a belt, so a mixed belt's U-turn does not block a source block placed west of it.
+     * Whether [planned]'s lane can take its [outlet]: for a west block the lane tiles, the block
+     * and the run from the block's east side to the head. An output marker is placed after the
+     * routes with every other output, so only the lane tiles matter. The run may pass under a belt,
+     * so a mixed belt's U-turn does not block a source block placed west of it.
      */
-    fun fits(planned: PlannedLane, sourceEnd: Coordinate): Boolean {
+    fun fits(planned: PlannedLane, outlet: LaneOutlet): Boolean {
         val lane = planned.lane
         val material = planned.material
-        // ALWAYS leave room for a pair of touching pipe-to-ground ends east of the source block: a
-        // belt may stand between their buried runs, and two ends beat a short surface pipe.
-        if (sourceEnd.x > lane.head.x - 3) return false
         if (!planned.tiles.all { board.canPlacePipes(it, material) }) {
             return false
         }
-        if (!fluidSourceTiles(sourceEnd, beltEnd).all { board.canPlacePipes(it, material) }) {
+        if (outlet !is LaneOutlet.Import) return true
+        if (!fluidSourceTiles(outlet.end, beltEnd).all { board.canPlacePipes(it, material) }) {
             return false
         }
-        val from = sourceEnd.east()
+        // ALWAYS leave room for a pair of touching pipe-to-ground ends east of the source block: a
+        // belt may stand between their buried runs, and two ends beat a short surface pipe.
+        if (outlet.end.x > lane.head.x - 3) return false
+        val from = outlet.end.east()
         val to = lane.head.west()
         if (from.x > to.x) return true
         val link = board.tunnelPlan(material, from, to)

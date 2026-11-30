@@ -7,6 +7,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEn
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Signal
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
+import de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing.drainColumnWest
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Io
@@ -21,6 +22,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -54,6 +56,92 @@ class LayoutPlacementTest : BaseGameCtxTest() {
 
         val pipe = board.entityAt(Coordinate(4, 0)) as InfinityPipeEntity
         assertNull(pipe.settings)
+    }
+
+    /**
+     * A drain's marker block starts on the column the solid output connector's strip starts on, so
+     * a product belt and a drained fluid leave the factory on one column. Every belt end starts the
+     * block on that same tile; only the marker inside it differs: the label sits on the middle
+     * tile, the cheat sink is the single tile.
+     */
+    @Test
+    fun aFluidOutletSitsOnTheColumnTheSolidConnectorUses() =
+        assertTableOf(
+            BeltEnd.CONSTANT_COMBINATOR to 2,
+            BeltEnd.INFINITY_CHEST to 1,
+            BeltEnd.BUFFER_CHEST to 2,
+        ) { (beltEnd, offset) ->
+            val board = newBoard()
+
+            board.placeFluidOutlet(Coordinate(4, 0), 8, beltEnd, water)
+
+            val marker = assertNotNull(board.entityAt(Coordinate(8 + offset, 0)))
+            val material =
+                when (marker) {
+                    is InfinityPipeEntity -> marker.material
+                    is MarkerEntity -> marker.signal.material
+                    else -> null
+                }
+            assertAll(
+                { assertEquals(water, material) },
+                // only a cheat sink deletes the fluid; a label names it
+                { assertEquals(beltEnd == BeltEnd.INFINITY_CHEST, marker is InfinityPipeEntity) },
+                // the block starts on the first tile east of the feed column for every end
+                { assertNotNull(board.entityAt(Coordinate(9, 0))) },
+                // and reaches exactly fluidMarkerWidth tiles past it
+                { assertNull(board.entityAt(Coordinate(9 + beltEnd.fluidMarkerWidth, 0))) },
+                { assertEquals(emptyList(), validateLayout(board.placed)) },
+            )
+        }
+
+    /**
+     * The connector's column comes from the drain block's own markers, not the board's east edge,
+     * so an entity east of the block cannot pull the connector off the column.
+     */
+    @Test
+    fun theDrainColumnComesFromItsMarkersNotTheEastEdge() =
+        assertTableOf(
+            BeltEnd.CONSTANT_COMBINATOR to 9,
+            BeltEnd.INFINITY_CHEST to 9,
+        ) { (beltEnd, west) ->
+            val board = newBoard()
+            board.placeFluidOutlet(Coordinate(4, 0), 8, beltEnd, water)
+            // a pole east of the block moves the board's edge, not the drain column
+            board.placePole(Coordinate(20, 0))
+
+            assertAll(
+                { assertEquals(west, board.drainColumnWest(setOf(water))) },
+                { assertTrue(board.endX - beltEnd.fluidMarkerWidth != west) },
+            )
+        }
+
+    @Test
+    fun aFluidOutletStretchesItsRunAcrossTheGap() {
+        val board = newBoard()
+
+        board.placeFluidOutlet(Coordinate(4, 0), 20, BeltEnd.INFINITY_CHEST, water)
+
+        // the run reaches the connector's column with the pipe tier's longest tunnels
+        val sink = board.entityAt(Coordinate(21, 0)) as InfinityPipeEntity
+        assertAll(
+            { assertEquals(water, sink.material) },
+            { assertNull(sink.settings) },
+            { assertEquals(emptyList(), validateLayout(board.placed)) },
+        )
+    }
+
+    /**
+     * A one-tile outlet is a plain pipe, so it joins every side and must not stand beside another
+     * fluid. A longer run starts with a pipe-to-ground end whose closed side may touch anything.
+     */
+    @Test
+    fun aOneTileOutletDoesNotMergeAForeignFluid() {
+        val board = newBoard()
+        board.placePipe(Coordinate(4, 1), heavyOil)
+
+        assertFalse(board.placeFluidOutlet(Coordinate(4, 0), 4, BeltEnd.CONSTANT_COMBINATOR, water))
+
+        assertNull(board.entityAt(Coordinate(4, 0)))
     }
 
     @Test

@@ -1,14 +1,13 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
-import de.bjrke.factorio.optimizer.common.blueprint.layout.FLUID_SOURCE_WIDTH
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.canPlacePipes
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidSource
-import de.bjrke.factorio.optimizer.common.blueprint.placing.route.RouteRequest
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.placePath
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.DrainOutlet
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.LayoutStage
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.PlacedMachine
@@ -32,12 +31,13 @@ import kotlin.math.abs
 /**
  * Supplies every fluid in the plan. A row whose machines take (or give) a fluid through a port the
  * table puts on the row's north (or south) edge gets one pipe **lane** on a row of its own beyond
- * the belts, sourced inline at its west end and reaching every port through an underground shaft;
- * that lane is never routed. A machine input or output a lane was meant to serve and did not reach
- * is reported instead: the lane is its only feed. The lanes and their markers go in before the
- * solid imports, so a solid import keeps the direct path and a lane can read the belts it passes
- * under. A fluid output no lane reaches — the plan target's, and a byproduct whose port is on a
- * side edge, where no lane row can run — is drained by [placeDrains].
+ * the belts, sourced or labelled inline at its west end, or drained at its east end, and reaching
+ * every port through an underground shaft; that lane is never routed. A machine input or output a
+ * lane was meant to serve and did not reach is reported instead: the lane is its only feed. The
+ * lanes and their markers go in before the solid imports, so a solid import keeps the direct path
+ * and a lane can read the belts it passes under. A fluid output no lane reaches — the plan
+ * target's, and a byproduct whose port is on a side edge, where no lane row can run — is drained by
+ * [placeDrains] and leaves on the shared output column [FluidOutputColumn] builds.
  */
 internal class FluidFeeder(
     stage: LayoutStage,
@@ -124,10 +124,7 @@ internal class FluidFeeder(
             // beside it and prepend both, so the first step may already dive; the start heads away
             // from the tail, so a tunnel entrance keeps its mouth on the tail's side. East is the
             // direct side; when it is taken the link leaves from the north or south side.
-            val starts =
-                listOf(EAST, NORTH, SOUTH).filter {
-                    pipeAllowed(tail + it.step, connection.material)
-                }
+            val starts = board.outletStarts(tail, connection.material)
             if (starts.isEmpty()) {
                 failures +=
                     tail
@@ -140,12 +137,8 @@ internal class FluidFeeder(
                 continue
             }
 
-            val path = starts.firstNotNullOfOrNull { startDirection ->
-                val start = tail + startDirection.step
-                fluidRoute(start, startDirection, connection.feedTail, connection.material)?.let {
-                    listOf(tail, start) + it
-                }
-            }
+            val path =
+                board.routeFrom(router, tail, starts, connection.feedTail, connection.material)
             if (path == null) {
                 failures +=
                     Area(tail, connection.feedTail)
@@ -164,9 +157,10 @@ internal class FluidFeeder(
      * Drains every machine fluid output no lane reached, through the port the table assigns that
      * flow: the plan target's output, which a lane may have missed, and a byproduct on a side edge,
      * where no lane row can run. The pipe ends in a marker that deletes the fluid, so the machine's
-     * output tank never fills. A port an entity already covers is reported instead of left as a
-     * stub; a machine without a port table (the offshore pump, a pumpjack) has no port and needs no
-     * drain.
+     * output tank never fills. An east side port is handed to [FluidOutputColumn] instead, because
+     * its run needs the shared output column; a port an entity already covers is reported instead
+     * of left as a stub, and a machine without a port table (the offshore pump, a pumpjack) has no
+     * port and needs no drain.
      */
     fun placeDrains() {
         for (row in rowPlacer.placedRows) {
@@ -184,7 +178,11 @@ internal class FluidFeeder(
         }
     }
 
-    /** Routes one fluid output from its assigned port to a marker beside it, or reports it. */
+    /**
+     * Drains one fluid output from its assigned port: an east side port hands it to the shared
+     * output column, every other port keeps a marker routed beside the machine. A port an entity
+     * already covers is reported.
+     */
     private fun drainOutput(row: Row, machine: PlacedMachine, material: Material) {
         val factory = machine.production.factory
         // The port the table assigns this flow, not the first output port: a machine with two fluid
@@ -203,16 +201,25 @@ internal class FluidFeeder(
                     .issue("${material.name} from ${factory.identifier} (output port blocked)")
             return
         }
+        val edge = portEdge(row, machine, coordinate)
+        // an east side port has no lane row: the drain run starts on the port itself, so its first
+        // segment can bury under a belt beside the machine and the marker lines up with the product
+        // belt's connector. A west port keeps the routed marker beside the machine instead: its row
+        // ends at the machine, so an eastward run would start on the machine's own tile.
+        if (edge == EAST) {
+            imports.drainOutlets += DrainOutlet(coordinate, coordinate, material)
+            return
+        }
         board.reserve(coordinate, material)
         val source =
             fluidMarker(
                 material,
                 coordinate,
                 io = Io.OUTPUT,
-                edge = portEdge(row, machine, coordinate),
+                edge = edge,
             )
         board.reserve(source, material)
-        val segment = fluidRoute(source, EAST, coordinate, material)
+        val segment = board.fluidRoute(router, source, EAST, coordinate, material)
         if (segment == null) {
             failures +=
                 coordinate.issue(
@@ -277,8 +284,7 @@ internal class FluidFeeder(
         val source = Coordinate(target.x - 1, target.y)
         // the connector tiles west of the source: a single infinity pipe or the input/label/output
         // triple that hides the fluid under the combinator (a chest cannot carry a fluid)
-        val firstColumn =
-            if (beltEnd == BeltEnd.INFINITY_CHEST) source.x - 1 else source.x - FLUID_SOURCE_WIDTH
+        val firstColumn = source.x - beltEnd.fluidMarkerWidth
         // keep the connector's buried run clear of any other fluid near the machine, and off a
         // marker row a previous import already claimed; search outward from the port, so a north
         // port keeps its marker north and a south port keeps it south
@@ -296,30 +302,6 @@ internal class FluidFeeder(
         imports.compactionWestBound = maxOf(imports.compactionWestBound, target.x)
         return Coordinate(source.x, row)
     }
-
-    private fun fluidRoute(
-        from: Coordinate,
-        direction: Direction,
-        target: Coordinate,
-        fluid: Material,
-    ) =
-        router.route(
-            RouteRequest(
-                from,
-                direction,
-                target,
-                // a segment may not come back onto its own start: that would leave a dead end
-                { tile, _ -> tile == target || (tile != from && pipeAllowed(tile, fluid)) },
-                router.pipeProfile,
-            ),
-        )
-
-    /**
-     * Whether a routed pipe of [fluid] may use [coordinate]: the tile can take a pipe of that fluid
-     * and no other route has reserved it.
-     */
-    private fun pipeAllowed(coordinate: Coordinate, fluid: Material) =
-        board.canPlacePipes(coordinate, fluid) && !board.isReserved(coordinate)
 }
 
 /**

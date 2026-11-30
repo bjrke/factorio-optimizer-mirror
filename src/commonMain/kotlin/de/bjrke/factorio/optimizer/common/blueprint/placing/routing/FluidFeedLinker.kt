@@ -3,7 +3,6 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.routing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
-import de.bjrke.factorio.optimizer.common.blueprint.layout.fluidSourceWidth
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidSource
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidSourceLink
 import de.bjrke.factorio.optimizer.common.blueprint.layout.removeFluidSource
@@ -76,7 +75,7 @@ internal class FluidFeedLinker(
 
     /** Pins the marker block, the link and the head (plus the lane behind it) at one column. */
     private fun pin(feed: FluidFeed, markerEast: Int) {
-        val start = markerEast - fluidSourceWidth(beltEnd) + 1
+        val start = markerEast - beltEnd.fluidMarkerWidth + 1
         for (x in start..feed.head.x) {
             imports.pinnedImportTiles += Coordinate(x, feed.row)
         }

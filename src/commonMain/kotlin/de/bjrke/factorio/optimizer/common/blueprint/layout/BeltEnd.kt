@@ -26,6 +26,14 @@ enum class BeltEnd(val code: Char?, val identifier: String) {
     val isChest: Boolean
         get() = this != CONSTANT_COMBINATOR
 
+    /**
+     * The columns the fluid marker for this end occupies: one tile for the cheat infinity pipe, and
+     * the input/label/output block for every other end. A chest cannot carry a fluid, so a real
+     * chest marker keeps that three-tile block too.
+     */
+    val fluidMarkerWidth: Int
+        get() = if (this == INFINITY_CHEST) 1 else 3
+
     companion object {
         /** The code table; the URL decoders in `prototype.selection` read it. */
         internal val byCode = entries.filter { it.code != null }.associateBy { it.code }

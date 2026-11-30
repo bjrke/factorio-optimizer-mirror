@@ -9,6 +9,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLa
 import de.bjrke.factorio.optimizer.common.blueprint.placing.compaction.CompactionPass
 import de.bjrke.factorio.optimizer.common.blueprint.placing.compaction.UndergroundStretcher
 import de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing.FluidFeeder
+import de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing.FluidOutputColumn
 import de.bjrke.factorio.optimizer.common.blueprint.placing.route.LayoutRouter
 import de.bjrke.factorio.optimizer.common.blueprint.placing.routing.DeliveryRouter
 import de.bjrke.factorio.optimizer.common.blueprint.placing.routing.ImportTrimmer
@@ -74,6 +75,9 @@ internal class RowLayout(
 
     private val fluidFeeder = FluidFeeder(stage, beltEnd, imports, failures)
 
+    /** Places every fluid drain marker on the mirror of the import column, east of the factory. */
+    private val outputColumn = FluidOutputColumn(stage, beltEnd, imports, failures)
+
     private val importTrimmer = ImportTrimmer(board, connector, beltEnd, imports)
 
     private val compactionPass = CompactionPass(board, beltEnd, imports)
@@ -106,8 +110,10 @@ internal class RowLayout(
             val canOptimize = failures.isEmpty()
             if (canOptimize) importTrimmer.trim()
             stretchUndergroundRuns()
+            // the fluid drains set the shared output column the product connector joins later
+            outputColumn.place()
             if (canOptimize) compactionPass.compact()
-            // the product connector goes last so compaction cannot drag it back over the routes
+            // the connector goes last so compaction cannot drag it back over the routes
             deliveryRouter.placeTargetOutput()
             PowerPlacer(board, imports.poleWestBound, powerPole, poleStats).place()
             // compaction accepts a corridor only when the whole layout validates, so an earlier

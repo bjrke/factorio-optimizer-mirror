@@ -1,8 +1,11 @@
 package de.bjrke.factorio.optimizer.common.blueprint.printing
 
+import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InfinityPipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MachineEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MarkerEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
@@ -16,10 +19,12 @@ import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidNetwo
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.layoutFromUrl
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
+import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.coal
 import de.bjrke.factorio.optimizer.common.fixtures.coalLiquefactionRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.heavyOil
+import de.bjrke.factorio.optimizer.common.fixtures.lightOil
 import de.bjrke.factorio.optimizer.common.fixtures.petroleum
 import de.bjrke.factorio.optimizer.common.fixtures.production
 import de.bjrke.factorio.optimizer.common.fixtures.steam
@@ -28,6 +33,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.test.assertAll
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** A fluid that is both an input and an output needs a feed lane and a drain lane, joined. */
 class BlueprintFluidLaneLinkTest : BaseGameCtxTest() {
@@ -63,6 +69,65 @@ class BlueprintFluidLaneLinkTest : BaseGameCtxTest() {
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
             { assertEquals(emptyList(), fluidNetworkProblems(layout.entities)) },
+        )
+    }
+
+    /**
+     * Coal liquefaction gives heavy oil, light oil and petroleum gas. Only heavy oil is also an
+     * input of the row, so only its drain keeps the west source block the link at the east joins to
+     * the feed lane; the two byproducts leave at their lane's east end like a product belt.
+     */
+    @Test
+    fun aReusedDrainKeepsTheWestBlockAndTheByproductsLeaveEast() {
+        val plan =
+            BlueprintPlan(
+                target = heavyOil,
+                rows =
+                    listOf(
+                        PlannedRow.copies(
+                            production(coalLiquefactionRecipe, Factory.OIL_REFINERY, heavyOil),
+                            1,
+                        ),
+                    ),
+                sources =
+                    listOf(
+                        PlannedSource(coal, fluid = false),
+                        PlannedSource(heavyOil, fluid = true),
+                        PlannedSource(steam, fluid = true),
+                    ),
+                label = "coal-liquefaction",
+            )
+        val layout = Layout(plan, beltEnd = BeltEnd.INFINITY_CHEST)
+        val sinks =
+            layout.entities.filterIsInstance<InfinityPipeEntity>().filter { it.settings == null }
+        val reused = sinks.single { it.material == heavyOil }
+        val byproducts = sinks.filter { it.material != heavyOil }
+        fun lanePipes(material: Material, row: Int) =
+            layout.entities.filterIsInstance<PipeEntity>().filter {
+                it.material == material && it.area.y == row
+            }
+
+        assertAll(
+            { assertEquals(emptyList(), layout.failures) },
+            { assertEquals(emptyList(), validateLayout(layout.entities)) },
+            {
+                assertEquals(
+                    setOf(heavyOil, lightOil, petroleum),
+                    sinks.map { it.material }.toSet(),
+                )
+            },
+            // the reused drain stays on the west column, where the link starts
+            { assertTrue(reused.area.x < lanePipes(heavyOil, reused.area.y).minOf { it.area.x }) },
+            // the two byproducts share the output column, east of their own lanes
+            { assertEquals(1, byproducts.map { it.area.x }.distinct().size) },
+            {
+                assertEquals(
+                    emptyList(),
+                    byproducts.filter { sink ->
+                        sink.area.x < lanePipes(sink.material, sink.area.y).maxOf { it.area.x }
+                    },
+                )
+            },
         )
     }
 

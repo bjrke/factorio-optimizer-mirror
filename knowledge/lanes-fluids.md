@@ -2,8 +2,8 @@
 
 How a row's belts and pipes are shaped: the lane frame, mixed rows, import
 trimming, fluid ports, lane shape and the feeders. Load this file when you change
-`RowBeltPlacement`, `RowPlacer`, `RowFluidLane`, `FluidLanePlacer` or
-`FluidFeeder`; the pipeline and the routing machinery are in `layout.md`.
+`RowBeltPlacement`, `RowPlacer`, `RowFluidLane`, `FluidLanePlacer`, `FluidFeeder` or
+`FluidOutputColumn`; the pipeline and the routing machinery are in `layout.md`.
 
 ## Map
 
@@ -63,16 +63,20 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   outermost belt; a mixed belt's merge and turn are not part of the outline, the
   merge offset keeps them west of the lane head) and its depth: a side places one
   lane per fluid, each two rows further out than the last.
-  `blueprint/planning/row/FluidLanePlacer.kt` puts it on the board: the shared source block and its
+  `blueprint/planning/row/FluidLanePlacer.kt` puts it on the board: the source or label block and its
   connection run, the horizontal runs, the shaft ends and the tunnel index, skipping a shaft that
   finds no room so only that port is reported as missing its lane. It plans each run once
   (`tunnelPlan`) and checks exactly the tiles that plan claims, so a run longer
   than the pipe reach (a band whose fluid port is far from its lane head) is
-  checked and placed from the same list.
+  checked and placed from the same list. A `LaneOutlet` decides where the marker sits: a source or
+  label block ends at the shared west column, while an unreused drain (the plan target, a byproduct)
+  hands its east junction to the **shared output column** the product belt's connector uses (see the
+  trap below).
 - `blueprint/planning/plan/ImportExtension.kt` — the shared import bookkeeping: the marker rows
   already claimed, the import feeds to trim, the pinned marker tiles and the
   pole/compaction west bounds. The feeds are also the source of truth for what an
-  import owns; no separate tile index is kept.
+  import owns; no separate tile index is kept. The `drainOutlets` are its east mirror: the lane
+  tails and side ports whose marker waits for the shared output column.
 - `blueprint/placing/plumbing/FluidFeeder.kt` — supplies every fluid. `placeImports()` lets
   `blueprint/placing/plumbing/FluidLaneFeed.kt` place a lane for every fluid of every row that gets
   one (north and south side) and records the port tiles those lanes reach. The lane is the only
@@ -90,10 +94,19 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   reported.
   `placeDrains()` closes every fluid output no lane reached with a marker that deletes the fluid, so
   the machine's output tank never fills: the plan target's output, and a **byproduct** whose port
-  is on a side edge, where no lane row can reach it. It routes from the port the table assigns that
-  flow (not the machine's first output port, which may give the other result) with the same A* path;
+  is on a side edge, where no lane row can reach it. An **east** side port is handed to
+  `blueprint/placing/plumbing/FluidOutputColumn.kt`, whose straight run starts on the port itself
+  (so a belt beside the plant is buried under) and whose blocked run is routed to the shared
+  output column; a west side port, and a north/south port the lane missed, still gets a marker
+  routed beside the machine, because an eastward run from a west port starts on the machine's own
+  tile. That route takes the port the table assigns the flow (not the machine's first output
+  port, which may give the other result) and uses the same A* path;
   a blocked output port is reported instead of left as a stub, while a source such as the offshore
-  pump has no port table and is skipped. Every second electromagnetic plant is turned 180° and
+  pump has no port table and is skipped.
+- `blueprint/placing/plumbing/FluidOutputColumn.kt` — places every unreused drain on the shared
+  output column east of the factory, and routes a drain whose straight run is blocked;
+  `FluidRouting.kt` holds the free-tile predicate and the start-and-route helpers it shares
+  with `connectLanes`. Every second electromagnetic plant is turned 180° and
   mirrored, so a touching **same-recipe** row chains its side result boxes: one plant's east box
   faces the next plant's west box across the shared edge, a direct fluid-box connection with no
   pipe. Only the free east port at the row's end gets an external marker. A fluid route always
@@ -146,6 +159,46 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   `http://localhost:8080/#/45/electrolyte/CFSXbmor/1/1/10/-`) and every quantum-processor row on
   Aquilo and space platforms are the cases. The rule only works when the machine has two result
   ports for the same fluid.
+- **Every fluid drain leaves on the shared output column, and that column is the connector's.** The
+  drain column is the mirror of the import column: one column east of the factory where the product
+  belt's connector and every unreused drain's marker stand, so their blocks line up. The column scan
+  starts at the board's last tile (`endX - 1`) and steps east until it is free on every drain row;
+  only the drain rows matter, because the feed is a pipe end there, while the marker block starts at
+  `feed + 1`, east of every placed entity by construction. A drain lane keeps its junction tail and
+  starts its run east of it; a **side port starts the run on the port itself**, with the first
+  pipe-to-ground end on the machine's pipe connection and its mouth toward the machine — exactly
+  like a lane shaft's bottom end — so a belt beside the plant is buried under instead of
+  overwritten. The fluid markers go in **before compaction** (their runs reach the column with the
+  pipe tier's longest tunnels, and the markers are the eastmost, uncuttable tiles, so a seam can
+  only move the column as a whole); the product connector goes in **after it**, because any seam
+  west of a connector placed early drags it back over the routes — it finds the block from its own
+  fluid markers (`drainColumnWest`) and starts on the block's west edge, so a shifted column and an
+  entity east of it cannot move the connector, and the whole marker starts there whatever the
+  connector's own width. `fluidMarkerWidth` is `1` for the
+  cheat sink and `3` for the label and every real chest: a chest cannot carry a fluid, so a real
+  chest still drains through the label block. Both drain designs start on that same tile, one
+  column east of `feedColumn` and the first tile of the connector's strip, so their topLeft
+  matches; a label sits on the block's middle tile (`feedColumn + 2`), a **cheat sink** is the
+  single first tile (`feedColumn + 1`), so the product's loader takes the sink's column and the
+  chest follows two tiles east of it — placing the connector at `endX - 3` left the loader two
+  tiles west of the sink (the reported railgun-turret URL: `CFSXabmr` came out two columns narrower
+  than `CFSabmr`). A drain whose fluid another lane on the row feeds back in keeps the west block
+  + east link. A straight run whose surface ends are taken is **routed** from the outlet's free
+  side to the column with the same start/route the lane link uses; the route's first tile is the
+  outlet, so `placePath` places it as a plain pipe when it is free and the outlet's reservation
+  keeps the route from reusing it. A free outlet that would touch another fluid is reported as
+  `(output is blocked)` instead, and a one-tile straight run is a plain pipe too, so
+  `placeFluidOutlet` applies the same check. A run that finds no way is reported as
+  `(no pipe route)`; a plain port pipe that pushed the first end onto a belt is what reported
+  `overlap at (37,47)` on `#/1/promethium-science-pack/CFSbmpr/1/1/10/-`. The reported lubricant
+  URL drained its product at `(29,22)` beside the heavy-oil feed, and the electrolyte side port
+  detoured `(64,21)→(64,23)→(63,23)` because the marker search only stepped rows. Evidence:
+  `BlueprintFluidDrainLayoutTest`, `aFluidOutletSitsOnTheColumnTheSolidConnectorUses`,
+  `aFluidOutletStretchesItsRunAcrossTheGap`, `theFluidDrainSharesTheProductConnectorColumn`,
+  `theCheatDrainSharesTheProductLoadersColumn`, `theRealChestDrainSharesTheMarkerWestEdge`,
+  `thePromethiumDrainBuriesUnderTheBeltBesideItsPlant`, `aOneTileOutletDoesNotMergeAForeignFluid`,
+  `aBlockedStraightDrainRoutesAroundTheBelt`, `aBlockedSidePortDrainRoutesFromThePortItself`,
+  `aForeignPipeBesideTheSidePortIsReportedInsteadOfMerged`.
 - **A feed side is a whole-material network decision, not a per-row half split.** The old
   `laneDirection` halved a row's produced inputs by their producer outlet, so the reported
   logistic-science layout fed its `transport-belt` + `electronic-circuit` lane from the west while
@@ -204,12 +257,13 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
 - **The target product row is a routing wall from the placed output belt east, but the
   connector itself must not exist while the other feeds route.** `reserveTargetOutput` only
   calls `LayoutBoard.reserveRow`, so a produced feed may still go around the row's west side
-  but must tunnel to cross it. The connector is placed after compaction at `board.maxX + 1`,
-  then the product belt is routed last (with the half-lane load) and may tunnel under a
-  crossing belt. Placing the connector before routing widens the route-search area and pushes
-  a feed like the utility-science LDS belt east of the marker; leaving a belt east of the
-  finished connector is reported in `failures`. Evidence:
-  `theReportedUtilityScienceUrlKeepsTheProductRowClear`.
+  but must tunnel to cross it. The connector is placed after compaction — at `board.maxX + 1`, or
+  on the shared output column a fluid drain set — then the product belt is routed last (with the
+  half-lane load) and may tunnel under a crossing belt. Placing the connector before routing
+  widens the route-search area and pushes a feed like the utility-science LDS belt east of the
+  marker; placing it before compaction instead drags it over that LDS belt, because a seam west of
+  it moves the connector but not the belt. Leaving a belt east of the finished connector is
+  reported in `failures`. Evidence: `theReportedUtilityScienceUrlKeepsTheProductRowClear`.
 - **A half output belt may feed a full trunk, and a tunnel keeps the load it is given.** Compare
   the lane frame with `LaneLoad.takesStraightFrom` for a straight continuation, a tunnel exit's turn
   and a seam splice: every lane the feeder fills must be the same lane here, while a single-material

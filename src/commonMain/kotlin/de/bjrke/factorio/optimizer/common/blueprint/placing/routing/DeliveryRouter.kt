@@ -9,6 +9,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeSurface
 import de.bjrke.factorio.optimizer.common.blueprint.layout.reserveRow
+import de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing.drainColumnWest
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.BeltEndConnector
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.placePath
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
@@ -35,7 +36,8 @@ private const val ROUTE_ATTEMPTS = 4
 internal class DeliveryRouter(
     stage: LayoutStage,
     private val connector: BeltEndConnector,
-    imports: ImportExtension,
+    private val imports: ImportExtension,
+    // beltEnd only feeds the preparation stage, so it stays a plain constructor parameter
     beltEnd: BeltEnd,
     private val failures: MutableList<LayoutIssue>,
 ) {
@@ -154,13 +156,15 @@ internal class DeliveryRouter(
     }
 
     /**
-     * Places the target's output connector east of everything and connects it to the product belt.
-     * The other feeds are already routed, so the connector no longer widens their search area; the
-     * product belt is the only route left and may tunnel under a crossing belt.
+     * Places the target's output connector after compaction and connects the product belt to it. A
+     * plan with fluid drains anchors the connector on the west edge of their shared marker block,
+     * found from the block's own fluid markers: compaction may move the column and an entity east
+     * of it must not. The east markers align on that edge, whatever their width. A cheat sink is
+     * one tile, so the loader takes its column.
      */
     fun placeTargetOutput() {
         val targetMaterial = plan.target
-        // a fluid target leaves through the pipe output FluidFeeder places
+        // a fluid target leaves through the pipe outlet the feeder hands to the output pass
         if (targetMaterial.isFluid) return
         val row = rowPlacer.producerRow(targetMaterial)
         val endBelt =
@@ -175,13 +179,18 @@ internal class DeliveryRouter(
                     return
                 }
         val rowY = endBelt.area.y
-        // the connector's feed tile must be free for the connecting belt
-        var east = board.endX
-        while (!board.isFree(Coordinate(east - 1, rowY))) east++
-        // the product row is no longer a routing wall once the other feeds are fixed
-        board.rowReservations.clear()
-        connector.placeSolidConnector(targetMaterial, east + connector.width, rowY, input = false)
-        val start = endBelt.area.endX
+        val east =
+            board.drainColumnWest(imports.drainOutlets.mapTo(mutableSetOf()) { it.material })
+                ?: run {
+                    // no drain marker sets the column: the connector is the eastmost entity
+                    var column = board.endX
+                    while (!board.isFree(Coordinate(column - 1, rowY))) column++
+                    column
+                }
+        val connectorEnd = east + connector.width
+        val beltEnd = trimProductBelt(targetMaterial, rowY, east, connectorEnd, endBelt)
+        connector.placeSolidConnector(targetMaterial, connectorEnd, rowY, input = false)
+        val start = beltEnd.area.endX
         // a loader at [east] takes directly from the belt at [east] - 1; only the tiles before
         // its feed tile need a route
         if (start < east) {
@@ -190,15 +199,42 @@ internal class DeliveryRouter(
                 Coordinate(start, rowY),
                 EAST,
                 Sink(Coordinate(east, rowY), Coordinate(east - 1, rowY), EAST),
-                load = endBelt.load,
+                load = beltEnd.load,
             )
         }
-        val connectorEnd = east + connector.width
         val eastOfConnector =
             board.placed.filterIsInstance<ConveyorEntity>().filter { it.area.x >= connectorEnd }
         if (eastOfConnector.isNotEmpty()) {
             val area = eastOfConnector.map { it.area }.boundingBox() ?: endBelt.area
             failures += area.issue("${targetMaterial.name} has a belt east of its output connector")
         }
+    }
+
+    /**
+     * Pulls [targetMaterial]'s belt on [rowY] back to the tile before the connector's tunnel.
+     * Compaction can splice the belt onto the connector's column, and the tunnel takes items from
+     * the belt west of it, so a belt on the strip would share the tunnel's tile. Returns the belt
+     * to deliver from after the trim.
+     *
+     * The producer row's belt spans the row, so the trim always leaves a belt west of the strip.
+     */
+    private fun trimProductBelt(
+        targetMaterial: Material,
+        rowY: Int,
+        east: Int,
+        connectorEnd: Int,
+        endBelt: BeltEntity,
+    ): BeltEntity {
+        val onConnector =
+            board.placed.filterIsInstance<BeltEntity>().filter {
+                it.material == targetMaterial &&
+                    it.area.y == rowY &&
+                    it.area.x in east until connectorEnd
+            }
+        for (belt in onConnector) board.removeAt(belt.area.topLeft)
+        return board.placed
+            .filterIsInstance<BeltEntity>()
+            .filter { it.material == targetMaterial }
+            .maxByOrNull { it.area.endX } ?: endBelt
     }
 }

@@ -117,7 +117,8 @@ CLI (JVM) from one shared core.
       `RouteSearch`, `RouteProfile`), `routing` (implicit delivery — `Delivery*`,
       `Import*`, `FluidFeedLinker`, `SplitDeliveryRouter`, `BeltRouteRules` and
       `MixedTurnFeeds`),
-      `plumbing` (the fluid feed — `FluidFeeder`, `FluidLaneFeed`), `beltend`
+      `plumbing` (the fluid feed and drain column — `FluidFeeder`, `FluidLaneFeed`,
+      `FluidOutputColumn`, `FluidRouting`), `beltend`
       (`BeltEndConnector.kt` — the solid belt's end marker: label, infinity
       chest, chest), `special` (the path, power and material-search passes) and
       `compaction` (`LayoutCompaction`, `CompactionPass`, `SeamGrid`,

@@ -7,6 +7,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtensio
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FIRST_MACHINE_X
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FluidLane
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FluidLanePlacer
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.LaneOutlet
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.PlacedMachine
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.PlannedLane
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
@@ -44,11 +45,13 @@ internal class LaneConnection(
  * handled by the target marker. A fluid that is both an input and an output gets two lanes, one
  * feeding and one draining; [connections] reports the pairs the layout joins east of the row.
  *
- * Every lane's source block joins the shared import column of the solid belt markers: a fluid
+ * A lane's source or label block joins the shared import column of the solid belt markers: a fluid
  * marker is a label, so it shares the solid marker's east edge. The block is placed before routing
  * so it reserves its own tiles, and a pipe-to-ground run joins its east side to the lane head. The
  * run tunnels under a belt, so a mixed belt's U-turn west of the head no longer makes the lane
- * unplaceable.
+ * unplaceable. A drain nobody reuses is the exception: it leaves at the lane's east end on the
+ * shared output column, whatever the belt end; only the marker's alignment inside its block
+ * differs.
  */
 internal class FluidLaneFeed(
     board: LayoutBoard,
@@ -71,7 +74,7 @@ internal class FluidLaneFeed(
         val tail: Coordinate,
     )
 
-    private class LaneSpec(
+    private data class LaneSpec(
         val row: Row,
         val io: Io,
         val side: LineSide,
@@ -82,9 +85,15 @@ internal class FluidLaneFeed(
      * Places a lane for every fluid of every row that gets one. A further fluid on the same edge
      * gets the next lane out, so a machine's second top/bottom port is fed like the first instead
      * of by a route.
+     *
+     * A drain nobody reuses (the plan target, a byproduct) leaves at the shared output column east
+     * of the factory, with every other output marker, so a label and a cheat sink sit on the same
+     * column as the product belt's connector. Every other lane, including a drain whose fluid
+     * another lane on the same row feeds back in, keeps the source or label block at the shared
+     * west column the solid markers use.
      */
     fun place(rows: List<Row>) {
-        val specs = buildList {
+        val planned = buildList {
             for (side in LineSide.entries) {
                 for (row in rows) {
                     for ((depth, fluid) in model.fluids(row, side).withIndex()) {
@@ -95,15 +104,30 @@ internal class FluidLaneFeed(
                 }
             }
         }
-        if (specs.isEmpty()) return
+        if (planned.isEmpty()) return
+        val fed =
+            planned
+                .filter { it.io == Io.INPUT }
+                .mapTo(mutableSetOf()) { it.row to it.planned.material }
 
-        val markerEast = sharedMarkerEast(specs)
-        imports.fluidMarkerEast = markerEast
-        for (spec in specs) {
-            val end = Coordinate(markerEast, spec.planned.lane.laneRow)
+        // a row can feed and drain the same fluid (coal liquefaction), so a drain whose
+        // row and fluid fed already claimed is reused and keeps the west block; the key
+        // would otherwise also send the feed lane east
+        val isDrained: (LaneSpec) -> Boolean = {
+            it.io == Io.OUTPUT && it.row to it.planned.material !in fed
+        }
+
+        val west = planned.filterNot(isDrained)
+        val markerEast = sharedMarkerEast(west)
+        if (west.isNotEmpty()) imports.fluidMarkerEast = markerEast
+        for (spec in planned) {
+            val laneRow = spec.planned.lane.laneRow
+            val outlet =
+                if (isDrained(spec)) LaneOutlet.Output
+                else LaneOutlet.Import(Coordinate(markerEast, laneRow))
             // a shared column keeps every import marker east aligned; a port of a lane that cannot
             // place is reported by the feeder, like a shaft the lane had to leave out
-            val placed = placer.place(spec.planned, spec.side, spec.io, end) ?: continue
+            val placed = placer.place(spec.planned, spec.side, spec.io, outlet) ?: continue
             for (port in placed) laneFeeds[port] = spec.planned.material
             placedLanes +=
                 PlacedLaneRecord(
@@ -124,10 +148,14 @@ internal class FluidLaneFeed(
      * column for [FluidLanePlacer.place] to check.
      */
     private fun sharedMarkerEast(specs: List<LaneSpec>): Int {
+        if (specs.isEmpty()) return IMPORT_MARKER_EAST
         val start = minOf(IMPORT_MARKER_EAST, specs.minOf { it.planned.lane.head.x - 3 })
         return (start downTo IMPORT_FEED).firstOrNull { east ->
             specs.all { spec ->
-                placer.fits(spec.planned, Coordinate(east, spec.planned.lane.laneRow))
+                placer.fits(
+                    spec.planned,
+                    LaneOutlet.Import(Coordinate(east, spec.planned.lane.laneRow)),
+                )
             }
         } ?: start
     }
