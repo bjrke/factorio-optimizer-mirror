@@ -6,6 +6,9 @@ file lists open work only.
 - https://bjrke.gitlab.io/factorio-optimizer/#/2.4/bioflux/CFSbgmr/1/1/10/- doesn't contain yumako-mash because it has
   by products
 - final product back to the bottom row
+- solve passing temperatureOf into the InfinityPipeEntity and pollute everything with lambdas or logistic calculators
+- seperate RowLayout, its its own result and builder
+- LayoutStage is hiding a bad design
 
 ## Feature findings — prompt-ready
 
@@ -77,37 +80,6 @@ S=.opencode/skills/jfr-profiles/scripts/jfr-top.sh ; $S self -n 25 ; $S alloc -n
 `jfr print` defaults to five stack frames; at that depth every sample looks like
 it sits in the test method and the stage split is invisible. Track the
 hash/equals sample count (4,168) next to the stage totals.
-
-### Make the layout board a dense grid
-
-`LayoutBoard.grid` (`blueprint/layout/LayoutBoard.kt:71`) is
-`mutableMapOf<Coordinate, Cell>()` and every query hashes a `Coordinate`
-(`entityAt` `:98`, `isFree` `:100`, `isReserved` `:102`, `reservedMaterialAt`
-`:122`). Those queries are now 2,249 self samples (19% of the run): `entityAt`
-562, `isReserved` 380, `reservedMaterialAt` 203, `isFree` 182, plus
-`RowReservations.isReserved` 922. `LayoutBoard.isReserved` allocates 17,950 MB
-because the int overload still builds `Coordinate(x, y)` for the grid lookup
-(`:107`); `Tunnels.has` adds 638 MB and `Tunnels$Key.equals` is 23 self samples.
-
-Replace it with flat storage over the bounds the board already tracks
-(`minX`/`endX`/`minY`/`endY`, updated in `place()` at `:126-133` and reset in
-`replaceAll` at `:144-153`): index `(x - originX) + (y - originY) * width`, and
-grow the origin to the west and north so `IMPORT_FEED` and negative tiles
-survive. Prefer parallel arrays over one `Cell` object per tile (entity index
-`IntArray` with `-1`, `BooleanArray reserved`, a reserved-material array and an
-edge-fluid array). Keep the public queries and index the dense grid directly
-from the int overload so the hot paths stop building `Coordinate`s, and fold
-`Tunnels` into the same dense storage.
-
-`RowReservations.sections` (`LayoutBoard.kt:163`) is a `Map<Int, Section>` read
-as `sections[y]` at `:169` and `sections[coordinate.y]` at `:171-172`, for at
-most a few dozen rows. Store an offset `Array<Section?>` over the reserved row
-range, cleared on `clear()`.
-
-Add tests: a board unit case that places entities across negative coordinates
-and asserts `entityAt`/`isReserved`/`removeAt` after `replaceAll`; a
-`RowReservations` case with negative and sparse rows; the full layout suite
-(every golden URL and blueprint) unchanged.
 
 ### Reuse the band-search feed windows
 

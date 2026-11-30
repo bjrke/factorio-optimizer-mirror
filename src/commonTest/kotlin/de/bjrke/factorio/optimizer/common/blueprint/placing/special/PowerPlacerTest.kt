@@ -87,6 +87,7 @@ class PowerPlacerTest : BaseGameCtxTest() {
                     ),
                 undergroundRange = 4,
                 temperatureOf = { 0 },
+                bounds = Area(0, 0, 256, 256),
             )
             .also { board -> entities.forEach(board::place) }
 }

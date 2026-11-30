@@ -76,12 +76,14 @@ internal class RouteSearch(
     private val start = RouteNode(from, request.heading, straight = 0)
 
     // the board does not change while one search runs, so the region is fixed up front; the board
-    // extent is half-open, so its last tile is end - 1 and the margin is added to that tile
-    private val eastBound = board.endX - 1 + margin
+    // extent is half-open, so its last tile is end - 1 and the margin is added to that tile. The
+    // board's fixed rectangle is the hard wall: a route may never leave it, so the box is clipped
+    // there instead of assuming the extent can always grow by another margin.
+    private val eastBound = minOf(board.endX - 1 + margin, board.bounds.endX - 1)
     // the north rows stay non-negative; the floor stops the wide fallback from placing a route
     // above row zero, so no blueprint tile ever carries a negative y
     private val northBound = maxOf(0, board.minY - margin)
-    private val southBound = board.endY - 1 + margin
+    private val southBound = minOf(board.endY - 1 + margin, board.bounds.endY - 1)
 
     private val grid =
         RouteGrid(

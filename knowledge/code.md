@@ -90,8 +90,9 @@ CLI (JVM) from one shared core.
   - `blueprint` — everything that picks, places and prints a blueprint, split
     into the `layout`, `planning`, `placing` and `printing` stages below. The
     optimizer (`optimize`) stays out of it.
-    - `blueprint/layout` — the grid kernel: `LayoutBoard` (tiles, reservations,
-      primitives), `LayoutPlacement` (single-tile entity-kind helpers),
+    - `blueprint/layout` — the grid kernel: `LayoutBoard` (one fixed dense rectangle of tiles,
+      reservations, primitives; the machine rows size it before anything is written),
+      `LayoutPlacement` (single-tile entity-kind helpers),
       `LayoutTunnels` (the surface/end/tunnel placement and the tunnel-link
       plan), `LayoutUnderground`, `Tunnels`, `LayoutIndex` (the read-only tile
       index), `BeltEnd` (how a belt is terminated), `PowerPole` (which pole a

@@ -39,6 +39,7 @@ class LayoutRouterTest : BaseGameCtxTest() {
             LayoutNames("transport-belt", "inserter", "long-handed-inserter"),
             undergroundRange = 4,
             temperatureOf = { 0 },
+            bounds = Area(0, 0, 256, 256),
         )
 
     /**
@@ -283,6 +284,7 @@ class LayoutRouterTest : BaseGameCtxTest() {
                 LayoutNames("transport-belt", "inserter", "long-handed-inserter"),
                 undergroundRange = 4,
                 temperatureOf = { 0 },
+                bounds = Area(0, 0, 256, 256),
             )
         val router = LayoutRouter(board)
         // an empty board has no extent, so the route region would be empty; these tiles only set it

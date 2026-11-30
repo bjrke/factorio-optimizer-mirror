@@ -30,28 +30,10 @@ import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
 
 internal class RowLayout(
     val plan: BlueprintPlan,
-    // logistics and beltEnd only feed the stage constructors below, so they stay plain
-    // constructor parameters instead of fields.
-    logistics: LogisticsCalculator,
-    beltEnd: BeltEnd = BeltEnd.CONSTANT_COMBINATOR,
+    private val logistics: LogisticsCalculator,
+    private val beltEnd: BeltEnd = BeltEnd.CONSTANT_COMBINATOR,
     private val powerPole: PowerPole = PowerPole.MEDIUM_ELECTRIC_POLE,
 ) {
-
-    private val board =
-        LayoutBoard(
-            LayoutNames(
-                belt = logistics.belt.identifier,
-                inserter = logistics.inserter.identifier,
-                longInserter = InserterTier.LONG_HANDED_INSERTER.identifier,
-                pole = powerPole.identifier,
-            ),
-            undergroundRange = logistics.undergroundRange,
-            logistics::fluidTemperature,
-        )
-
-    /** The pole prototype's area and reach; [PowerPole.NONE] needs none. */
-    private val poleStats =
-        if (powerPole == PowerPole.NONE) null else logistics.poles.getValue(powerPole.identifier)
 
     /**
      * What the layout could not do: an input whose belt did not route, or a route that only exists
@@ -60,69 +42,83 @@ internal class RowLayout(
      */
     private val failures = mutableListOf<LayoutIssue>()
 
-    private val router = LayoutRouter(board, failures)
+    /** The finished board, once [build] ran; every accessor below reads this. */
+    private var built: LayoutBoard? = null
 
-    private val connector = BeltEndConnector(board, beltEnd)
-
-    /** The import markers and west bounds the trim, compaction and power stages share. */
-    private val imports = ImportExtension()
-
-    private val planner = RowPlanner(plan, logistics)
-
-    private val rowPlacer = RowPlacer(board, plan, logistics, planner, failures)
-
-    private val stage = LayoutStage(board, plan, planner, rowPlacer, router)
-
-    private val fluidFeeder = FluidFeeder(stage, beltEnd, imports, failures)
-
-    /** Places every fluid drain marker on the mirror of the import column, east of the factory. */
-    private val outputColumn = FluidOutputColumn(stage, beltEnd, imports, failures)
-
-    private val importTrimmer = ImportTrimmer(board, connector, beltEnd, imports)
-
-    private val compactionPass = CompactionPass(board, beltEnd, imports)
-
-    private val deliveryRouter = DeliveryRouter(stage, connector, imports, beltEnd, failures)
-
-    private var initialized = false
-
-    private fun build() {
-        if (!initialized && plan.rows.isNotEmpty()) {
-            initialized = true
-            rowPlacer.placeAll()
-            deliveryRouter.reserveTargetOutput()
-            // prepare every source before routing anything, so a long early route cannot occupy a
-            // marker or producer outlet that a later delivery needs
-            val deliveries = deliveryRouter.prepareDeliveries()
-            // the fluid lanes and markers go first: their geometry is fixed and a lane can read
-            // the belts it passes under. The solid imports then take their direct path before the
-            // produced trunks.
-            fluidFeeder.placeImports()
-            deliveryRouter.routeImports(deliveries.imports)
-            deliveryRouter.routeProduced(deliveries.produced)
-            fluidFeeder.connectLanes()
-            fluidFeeder.placeDrains()
-            // a failure recorded before these passes names a tile on the current board; the import
-            // trim and compaction move those tiles, so keep the failing layout in the coordinates
-            // its issues were found in
-            // shortcut: one failure, even a report-only fluid one, skips the trim and compaction
-            // below; revisit if report-only failures become common
-            val canOptimize = failures.isEmpty()
-            if (canOptimize) importTrimmer.trim()
-            stretchUndergroundRuns()
-            // the fluid drains set the shared output column the product connector joins later
-            outputColumn.place()
-            if (canOptimize) compactionPass.compact()
-            // the connector goes last so compaction cannot drag it back over the routes
-            deliveryRouter.placeTargetOutput()
-            PowerPlacer(board, imports.poleWestBound, powerPole, poleStats).place()
-            // compaction accepts a corridor only when the whole layout validates, so an earlier
-            // error silently turns the pass off; surface it instead of shipping a broken layout
-            failures += validateLayout(board.placed.toList())
+    private fun build(): LayoutBoard {
+        built?.let {
+            return it
         }
+        val names =
+            LayoutNames(
+                belt = logistics.belt.identifier,
+                inserter = logistics.inserter.identifier,
+                longInserter = InserterTier.LONG_HANDED_INSERTER.identifier,
+                pole = powerPole.identifier,
+            )
+        val planner = RowPlanner(plan, logistics)
+        val rowPlacer = RowPlacer(plan, logistics, planner, names, failures)
+        // the machine geometry is pure, so the rows can be planned before the board exists: its
+        // fixed rectangle is their machine boxes plus the routing margin
+        val rows = rowPlacer.plan()
+        val board = rowPlacer.board(rows, logistics.undergroundRange, logistics::fluidTemperature)
+        rowPlacer.place(rows, board)
+        if (plan.rows.isNotEmpty()) runStages(board, planner, rowPlacer)
+        built = board
+        return board
     }
 
-    private fun stretchUndergroundRuns() = UndergroundStretcher(board).stretchAll()
+    /** The ordered stage pipeline; only the board, the rows and the failures outlive it. */
+    private fun runStages(
+        board: LayoutBoard,
+        planner: RowPlanner,
+        rowPlacer: RowPlacer,
+    ) {
+        val router = LayoutRouter(board, failures)
+        val connector = BeltEndConnector(board, beltEnd)
+        // the import markers and west bounds the trim, compaction and power stages share
+        val imports = ImportExtension()
+        val stage = LayoutStage(board, plan, planner, rowPlacer, router)
+        val fluidFeeder = FluidFeeder(stage, beltEnd, imports, failures)
+        // places every fluid drain marker on the mirror of the import column, east of the factory
+        val outputColumn = FluidOutputColumn(board, router, beltEnd, imports, failures)
+        val importTrimmer = ImportTrimmer(board, connector, beltEnd, imports)
+        val compactionPass = CompactionPass(board, beltEnd, imports)
+        val deliveryRouter = DeliveryRouter(stage, connector, imports, beltEnd, failures)
+
+        deliveryRouter.reserveTargetOutput()
+        // prepare every source before routing anything, so a long early route cannot occupy a
+        // marker or producer outlet that a later delivery needs
+        val deliveries = deliveryRouter.prepareDeliveries()
+        // the fluid lanes and markers go first: their geometry is fixed and a lane can read
+        // the belts it passes under. The solid imports then take their direct path before the
+        // produced trunks.
+        fluidFeeder.placeImports()
+        deliveryRouter.routeImports(deliveries.imports)
+        deliveryRouter.routeProduced(deliveries.produced)
+        fluidFeeder.connectLanes()
+        fluidFeeder.placeDrains()
+        // a failure recorded before these passes names a tile on the current board; the import
+        // trim and compaction move those tiles, so keep the failing layout in the coordinates
+        // its issues were found in
+        // shortcut: one failure, even a report-only fluid one, skips the trim and compaction
+        // below; revisit if report-only failures become common
+        val canOptimize = failures.isEmpty()
+        if (canOptimize) importTrimmer.trim()
+        UndergroundStretcher(board).stretchAll()
+        // the fluid drains set the shared output column the product connector joins later
+        outputColumn.place()
+        if (canOptimize) compactionPass.compact()
+        // the connector goes last so compaction cannot drag it back over the routes
+        deliveryRouter.placeTargetOutput()
+        val poleStats =
+            if (powerPole == PowerPole.NONE) null
+            else logistics.poles.getValue(powerPole.identifier)
+        PowerPlacer(board, imports.poleWestBound, powerPole, poleStats).place()
+        // compaction accepts a corridor only when the whole layout validates, so an earlier
+        // error silently turns the pass off; surface it instead of shipping a broken layout
+        failures += validateLayout(board.placed.toList())
+    }
 
     /**
      * The failures the preview marks, each with the area it blames; builds the layout like
@@ -136,7 +132,7 @@ internal class RowLayout(
 
     /** The placed entities and the feed routes that failed, for the CLI's text layout. */
     internal fun layoutDump(): LayoutDump {
-        build()
+        val board = build()
         return LayoutDump(board.placed.toList(), failures.toList())
     }
 
@@ -155,10 +151,10 @@ internal class RowLayout(
      * the constant-combinator/pipe label, since a chest cannot carry a fluid.
      */
     internal fun blueprint(): Blueprint {
-        build()
+        val board = build()
         return Blueprint(
             label = plan.label,
-            icons = blueprintIcons(),
+            icons = blueprintIcons(board),
             entities = board.placed.toList(),
             wires = chestWires(board.placed),
         )
@@ -168,7 +164,7 @@ internal class RowLayout(
      * The icon strip: the target, the factory that builds it, and the belt and inserter the layout
      * actually placed. A fluid-only plan therefore shows two icons, not unused logistics.
      */
-    private fun blueprintIcons(): List<BlueprintIcon> {
+    private fun blueprintIcons(board: LayoutBoard): List<BlueprintIcon> {
         val placedNames = board.placed.map { it.name }.toSet()
         val beltNames =
             setOf(

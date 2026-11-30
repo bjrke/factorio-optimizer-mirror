@@ -45,9 +45,16 @@ one `blueprint/planning/row/LayoutStage.kt` context (`board`, `plan`, `planner`,
 `rowPlacer`, `router`) instead of repeating those collaborators. The
 belt-row and fluid-lane stages are in `lanes-fluids.md`.
 
-- `blueprint/layout/LayoutBoard.kt` — the tile grid (a `Coordinate`-keyed cell map), the placed
-  entities, route bounds and the reserve/place/remove primitives, including the `reserveRow`
-  section that makes a product row a wall for surface routes (a crossing tunnels under it).
+- `blueprint/layout/LayoutBoard.kt` — the tile storage (`TileGrid`: parallel dense arrays over the
+  board's fixed `Area`, indexed `x + y * width`), the placed entities, the live extent and the
+  reserve/place/remove primitives, including the `reserveRow` section that makes a product row a
+  wall for surface routes (a crossing tunnels under it). The board is one fixed rectangle: the
+  row stage plans the machine rows first (`RowPlacer.plan`, machines and their lane rows, no
+  entities), `RowPlacer.board` sizes the rectangle from the machine boxes plus `BOARD_MARGIN`
+  (twice `WIDE_ROUTE_MARGIN`), and `RowPlacer.place` writes the machines, inserters, band
+  interfaces and lanes into it. A merge asks the board whether its tile is free instead of keeping
+  a set of planned coordinates. A write outside the rectangle is a bug, so no stage can silently
+  pad the layout or move its origin; the printed layout is the entity extent, never the margin.
   Single-tile entity placement lives in
   `LayoutPlacement.kt`; `LayoutTunnels.kt` owns the surface tile, the underground
   end and the tunnel, plus `tunnelPlan(material, from, to)` — the one calculation
@@ -56,8 +63,8 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   never computed twice.
   Runs meet end to end: an output end may feed the next run's input directly (pipes
   and belts alike), and the validator accepts that.
-  The tunnel index is in `Tunnels.kt` and the underground queries in
-  `LayoutUnderground.kt`, all as board extensions. `LayoutPipes.kt` holds the
+  The tunnel index is a dense `ByteArray` in `Tunnels.kt` (four axis/kind bits per tile) and the
+  underground queries are board extensions in `LayoutUnderground.kt`. `LayoutPipes.kt` holds the
   one pipe-tile rule, `canPlacePipes` (the tile is free and no placed pipe beside
   it carries another fluid — touching pipes merge in Factorio), which the lane
   placer and the routed target-output feed share; `touchesForeign` is its neighbor test and
@@ -82,8 +89,10 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   `ROUTE_MARGIN` (3) tiles on the north, south and east side and the fixed `ROUTE_WEST_BOUND` on the
   west — the import feed column (`IMPORT_FEED` in `blueprint/layout/LayoutBoard.kt`), which bounds
   belts and pipes alike; the north bound is floored at row 0, so even the wide retry never places a
-  route above the top row. A start outside that region is rejected rather than allowed to widen the
-  box: it means the caller handed over a tile the layout never placed. Every route starts on a
+  route above the top row. The east and south bounds are clipped at the board's fixed rectangle, so
+  a route can never leave it even after the live extent has grown. A start outside that region is
+  rejected rather than allowed to widen the box: it means the caller handed over a tile the layout
+  never placed. Every route starts on a
   free tile it owns — the fluid path at a marker source, a free tile beside a lane tail, the
   splitter branch at the exit — so it may begin with an underground run; an occupied start is
   rejected and recorded as a layout issue, not routed. `LayoutRouter` retries
@@ -247,14 +256,15 @@ trusting this paragraph. The `./gradlew check` gate is described in
   so a marker design changes only the west extent of the blueprint; the routed belt starts on the
   same feed column and has the same length for every design. Because `RouteSearch` never steps west
   of `IMPORT_FEED`, a generic routing test places its tiles from that column on.
-- **Every placed tile keeps a non-negative column and row.** `RowPlacer.placeAll` starts
+- **Every placed tile keeps a non-negative column and row.** `RowPlacer.plan` starts
   `NORTH_MARGIN` rows south, so the north lanes, the fluid lanes and the route margin stay on
   non-negative rows instead of at `-3`; `RouteSearch` clamps its north bound at row zero for the
   same reason, and compaction only removes corridors inside the placed bounds, so it preserves the
   origin. `FIRST_MACHINE_X` (32) keeps the machine rows east of the import corridor, so the
-  markers, their five-tile chest reach included, stay east of column zero. `LayoutBoard` itself
-  stays a `Coordinate`-keyed map with no band, so it neither rejects a negative tile nor pads the
-  layout; `assertNonNegativeOrigin` runs on the real plans, the cheat plans and every chest marker
+  markers, their five-tile chest reach included, stay east of column zero. `LayoutBoard`'s fixed
+  rectangle starts at the origin, so a tile with a negative column or row is outside it and a write
+  there is rejected; a unit test that needs negative coordinates declares its own `Area` around
+  them. `assertNonNegativeOrigin` runs on the real plans, the cheat plans and every chest marker
   design in the integration tables, and `LayoutOriginTest` covers the fixture plans.
 - **A route must not need the wide search box.** `RouteSearch` searches north, south and east only
   `ROUTE_MARGIN` (3) tiles past everything placed — one ring lane for the route and one for its turn.

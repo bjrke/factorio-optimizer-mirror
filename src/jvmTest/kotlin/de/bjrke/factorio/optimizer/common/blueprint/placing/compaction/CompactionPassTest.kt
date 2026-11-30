@@ -29,6 +29,7 @@ class CompactionPassTest : BaseGameCtxTest() {
             names = LayoutNames("transport-belt", "inserter", "long-handed-inserter"),
             undergroundRange = 6,
             temperatureOf = { 0 },
+            bounds = Area(0, 0, 256, 256),
         )
 
     private fun machine(y: Int) =

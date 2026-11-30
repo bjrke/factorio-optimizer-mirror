@@ -110,7 +110,7 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   east of a lane tail — so it may begin with an underground run. The marker sits one tile west of
   the port and searches its row **outward from the port's edge** (`portEdge`: north for a north
   port, south for a south or side port), so it moves away from the row instead of across it. The
-  pass runs after `RowPlacer.placeAll()`, so the belts and inserters a shaft buries itself under
+  pass runs after the rows are placed (`RowPlacer.place`), so the belts and inserters a shaft buries itself under
   already stand. The electromagnetic side-port chaining and the full column contract are traps
   below.
 - `blueprint/placing/routing/ImportTrimmer.kt` — moves every import marker to one common column and

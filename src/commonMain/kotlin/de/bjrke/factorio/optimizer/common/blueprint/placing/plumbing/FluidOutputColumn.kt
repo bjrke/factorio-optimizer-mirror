@@ -10,9 +10,9 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MarkerEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidOutlet
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidSource
+import de.bjrke.factorio.optimizer.common.blueprint.placing.route.LayoutRouter
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.placePath
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.LayoutStage
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.Material
@@ -31,13 +31,12 @@ import de.bjrke.factorio.optimizer.common.core.model.east
  * side or no route, are reported.
  */
 internal class FluidOutputColumn(
-    stage: LayoutStage,
+    private val board: LayoutBoard,
+    private val router: LayoutRouter,
     private val beltEnd: BeltEnd,
     private val imports: ImportExtension,
     private val failures: MutableList<LayoutIssue>,
 ) {
-    private val board = stage.board
-    private val router = stage.router
 
     fun place() {
         // the drain rows were only routing walls; their runs go in now

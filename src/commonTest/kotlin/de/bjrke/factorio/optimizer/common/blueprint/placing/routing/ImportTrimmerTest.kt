@@ -12,6 +12,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.placeTunnel
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.BeltEndConnector
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportFeed
+import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Direction.SOUTH
@@ -104,6 +105,7 @@ class ImportTrimmerTest : BaseGameCtxTest() {
                     ),
                 undergroundRange = 5,
                 temperatureOf = { 0 },
+                bounds = Area(0, 0, 256, 256),
             )
         val imports = ImportExtension()
         val connector = BeltEndConnector(board, beltEnd)

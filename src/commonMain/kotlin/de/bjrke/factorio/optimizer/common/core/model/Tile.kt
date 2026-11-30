@@ -132,6 +132,10 @@ data class Area(val topLeft: Coordinate, val dimension: Dimension) : Set<Coordin
     override fun contains(element: Coordinate) =
         element.x >= x && element.y >= y && element.x < endX && element.y < endY
 
+    /** Whether every tile of [other] lies in this area; an empty area is always inside. */
+    operator fun contains(other: Area) =
+        other.x >= x && other.y >= y && other.endX <= endX && other.endY <= endY
+
     override fun iterator() =
         object : Iterator<Coordinate> {
             private val endX = this@Area.endX

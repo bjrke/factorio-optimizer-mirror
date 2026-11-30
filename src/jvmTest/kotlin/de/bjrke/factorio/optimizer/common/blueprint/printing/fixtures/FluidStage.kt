@@ -30,29 +30,30 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
  * placement and the fluid pass. [failures] is shared by the row placer, router and feeder.
  */
 internal class FluidStage(plan: BlueprintPlan) {
-    val board =
-        LayoutBoard(
-            LayoutNames(
-                logistics.belt.identifier,
-                logistics.inserter.identifier,
-                InserterTier.LONG_HANDED_INSERTER.identifier,
-            ),
-            logistics.undergroundRange,
-            logistics::fluidTemperature,
+    private val names =
+        LayoutNames(
+            logistics.belt.identifier,
+            logistics.inserter.identifier,
+            InserterTier.LONG_HANDED_INSERTER.identifier,
         )
     val failures = mutableListOf<LayoutIssue>()
     val imports = ImportExtension()
     val rowPlacer: RowPlacer
+    val board: LayoutBoard
     val feeder: FluidFeeder
     val outputColumn: FluidOutputColumn
 
     init {
         val planner = RowPlanner(plan, logistics)
-        rowPlacer = RowPlacer(board, plan, logistics, planner, failures)
-        rowPlacer.placeAll()
-        val stage = LayoutStage(board, plan, planner, rowPlacer, LayoutRouter(board, failures))
+        rowPlacer = RowPlacer(plan, logistics, planner, names, failures)
+        val rows = rowPlacer.plan()
+        board = rowPlacer.board(rows, logistics.undergroundRange, logistics::fluidTemperature)
+        rowPlacer.place(rows, board)
+        val router = LayoutRouter(board, failures)
+        val stage = LayoutStage(board, plan, planner, rowPlacer, router)
         feeder = FluidFeeder(stage, BeltEnd.CONSTANT_COMBINATOR, imports, failures)
-        outputColumn = FluidOutputColumn(stage, BeltEnd.CONSTANT_COMBINATOR, imports, failures)
+        outputColumn =
+            FluidOutputColumn(board, router, BeltEnd.CONSTANT_COMBINATOR, imports, failures)
     }
 }
 

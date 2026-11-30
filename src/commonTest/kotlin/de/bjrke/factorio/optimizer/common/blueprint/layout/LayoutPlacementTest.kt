@@ -8,6 +8,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Signal
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
 import de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing.drainColumnWest
+import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Io
@@ -38,6 +39,7 @@ class LayoutPlacementTest : BaseGameCtxTest() {
                 ),
             undergroundRange = 4,
             temperatureOf = { 0 },
+            bounds = Area(0, 0, 256, 256),
         )
 
     @Test
@@ -351,9 +353,9 @@ class LayoutPlacementTest : BaseGameCtxTest() {
     fun anUndergroundOutputFeedsTheNextRunDirectly() {
         val board = newBoard()
         // the first and last run still need a surface belt to feed and to empty onto
-        board.placeBelt(Coordinate(-1, 0), gear, Direction.EAST)
-        board.placeTunnels(gear, Coordinate(0, 0), Coordinate(6, 0))
-        board.placeBelt(Coordinate(7, 0), gear, Direction.EAST)
+        board.placeBelt(Coordinate(0, 0), gear, Direction.EAST)
+        board.placeTunnels(gear, Coordinate(1, 0), Coordinate(7, 0))
+        board.placeBelt(Coordinate(8, 0), gear, Direction.EAST)
 
         assertEquals(emptyList(), validateLayout(board.placed))
     }

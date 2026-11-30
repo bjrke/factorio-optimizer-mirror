@@ -43,11 +43,8 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
     @Test
     fun everyProductStartsOnItsOwnOutputBelt() {
         val plan = twoProductPlan()
-        val board = board()
-        val planner = RowPlanner(plan, logistics)
-        val rowPlacer = RowPlacer(board, plan, logistics, planner)
+        val (board, planner, rowPlacer) = place(plan)
         val stage = LayoutStage(board, plan, planner, rowPlacer, LayoutRouter(board))
-        rowPlacer.placeAll()
         val producer = rowPlacer.placedRows.first()
         val expected =
             producer.belts
@@ -104,11 +101,8 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
 
     /** Runs [DeliveryPreparation] on [plan] and returns the failures it reported. */
     private fun preparedFailures(plan: BlueprintPlan): MutableList<LayoutIssue> {
-        val board = board()
-        val planner = RowPlanner(plan, logistics)
-        val rowPlacer = RowPlacer(board, plan, logistics, planner)
+        val (board, planner, rowPlacer) = place(plan)
         val stage = LayoutStage(board, plan, planner, rowPlacer, LayoutRouter(board))
-        rowPlacer.placeAll()
         val failures = mutableListOf<LayoutIssue>()
         DeliveryPreparation(
                 stage,
@@ -124,11 +118,8 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
     @Test
     fun aForeignRouteMayNotTakeTheApproachTileOfAFeed() {
         val plan = twoProductPlan()
-        val board = board()
-        val planner = RowPlanner(plan, logistics)
-        val rowPlacer = RowPlacer(board, plan, logistics, planner)
+        val (board, planner, rowPlacer) = place(plan)
         val stage = LayoutStage(board, plan, planner, rowPlacer, LayoutRouter(board))
-        rowPlacer.placeAll()
         val delivery =
             DeliveryPreparation(
                     stage,
@@ -167,14 +158,19 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
         )
     }
 
-    private fun board() =
-        LayoutBoard(
+    /** The board a plan's rows need, already placed into it; it is sized from the row plan. */
+    private fun place(plan: BlueprintPlan): Triple<LayoutBoard, RowPlanner, RowPlacer> {
+        val names =
             LayoutNames(
                 logistics.belt.identifier,
                 logistics.inserter.identifier,
                 InserterTier.LONG_HANDED_INSERTER.identifier,
-            ),
-            undergroundRange = 9,
-            logistics::fluidTemperature,
-        )
+            )
+        val planner = RowPlanner(plan, logistics)
+        val rowPlacer = RowPlacer(plan, logistics, planner, names)
+        val rows = rowPlacer.plan()
+        val board = rowPlacer.board(rows, 9, logistics::fluidTemperature)
+        rowPlacer.place(rows, board)
+        return Triple(board, planner, rowPlacer)
+    }
 }

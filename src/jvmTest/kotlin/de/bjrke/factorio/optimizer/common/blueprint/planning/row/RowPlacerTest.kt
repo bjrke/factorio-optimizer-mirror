@@ -1,6 +1,5 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutNames
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
@@ -359,21 +358,65 @@ class RowPlacerTest : BaseGameCtxTest() {
         )
     }
 
-    private fun place(plan: BlueprintPlan): List<Row> {
-        val board =
-            LayoutBoard(
-                LayoutNames(
-                    logistics.belt.identifier,
-                    logistics.inserter.identifier,
-                    InserterTier.LONG_HANDED_INSERTER.identifier,
-                ),
-                undergroundRange = 9,
-                logistics::fluidTemperature,
+    /** The planned row stage: the machine geometry, before any board exists. */
+    private fun planRows(plan: BlueprintPlan): List<Row> {
+        val planner = RowPlanner(plan, logistics)
+        return RowPlacer(plan, logistics, planner, names()).plan()
+    }
+
+    private fun place(plan: BlueprintPlan): List<Row> = planRows(plan)
+
+    private fun names() =
+        LayoutNames(
+            logistics.belt.identifier,
+            logistics.inserter.identifier,
+            InserterTier.LONG_HANDED_INSERTER.identifier,
+        )
+
+    /**
+     * The plan carries only machine geometry, so the board takes its size from the machine boxes;
+     * the lanes and inserters placed afterwards must still fit inside the routing margin.
+     */
+    @Test
+    fun theBoardCoversTheMachineRowsAndTheLaneRows() {
+        val plan =
+            BlueprintPlan(
+                target = gear,
+                rows = listOf(PlannedRow.copies(production(ironGearWheelRecipe), 3)),
+                sources = listOf(PlannedSource(ironPlate, fluid = false)),
+                label = "iron-gear-wheel",
             )
         val planner = RowPlanner(plan, logistics)
-        return RowPlacer(board, plan, logistics, planner).run {
-            placeAll()
-            placedRows
-        }
+        val placer = RowPlacer(plan, logistics, planner, names())
+        val rows = placer.plan()
+        val row = rows.single()
+        val board = placer.board(rows, 9, logistics::fluidTemperature)
+        placer.place(rows, board)
+
+        val laneRows =
+            row.belts.map { it.y } +
+                listOf(row.inserterRow(LineSide.NORTH), row.inserterRow(LineSide.SOUTH))
+        assertAll(
+            { assertEquals(0, board.bounds.x, "the board does not start at the origin") },
+            { assertEquals(0, board.bounds.y, "the board does not start at the origin") },
+            {
+                assertTrue(
+                    board.bounds.endX > row.right && board.bounds.endY > row.factoryBottom,
+                    "the board does not reach past the machines",
+                )
+            },
+            {
+                assertTrue(
+                    laneRows.all { it in board.bounds.y until board.bounds.endY },
+                    "a lane or inserter row is outside ${board.bounds}: $laneRows",
+                )
+            },
+            {
+                assertTrue(
+                    board.placed.size > row.machines.size,
+                    "the board holds only machines",
+                )
+            },
+        )
     }
 }

@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.layout
 
+import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.neighbors
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
@@ -22,6 +23,7 @@ class LayoutPipesTest : BaseGameCtxTest() {
                 ),
             undergroundRange = 4,
             temperatureOf = { 0 },
+            bounds = Area(0, 0, 256, 256),
         )
 
     @Test

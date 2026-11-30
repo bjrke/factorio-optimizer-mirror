@@ -1,31 +1,34 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
-import de.bjrke.factorio.optimizer.common.blueprint.layout.placeInserter
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutNames
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InserterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.usesFluid
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
+import de.bjrke.factorio.optimizer.common.core.model.area
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.util.epsilonCeil
 
 /**
- * Places the inserters that move a direct-feed band's internal material straight from one machine
+ * Builds the inserters that move a direct-feed band's internal material straight from one machine
  * into the next. They sit in the gap column between the two machines, on every machine row that
- * neither neighbor needs for a fluid port, as many as fit.
+ * neither neighbor needs for a fluid port, as many as fit. The gap column lies between the machine
+ * boxes, so the row plan only needs the machine boxes to size the board.
  */
 internal class BandInterfacePlacer(
-    private val board: LayoutBoard,
+    private val names: LayoutNames,
     private val logistics: LogisticsCalculator,
 ) {
 
-    fun place(row: Row) {
-        for (link in row.interfaces) placeInterface(row, link)
+    fun place(row: Row, board: LayoutBoard) {
+        for (link in row.interfaces) placeInterface(row, link, board)
     }
 
-    private fun placeInterface(row: Row, link: PlannedLink) {
+    private fun placeInterface(row: Row, link: PlannedLink, board: LayoutBoard) {
         val left = row.machines[link.gap]
         val right = row.machines[link.gap + 1]
         val blocked = portRows(row, left, east = true) + portRows(row, right, east = false)
@@ -33,11 +36,14 @@ internal class BandInterfacePlacer(
         val needed = maxOf(1, epsilonCeil(logistics.directInserterCount(link.flow)))
         val x = left.left + row.width
         for (y in free.take(needed)) {
-            board.placeInserter(
-                Coordinate(x, y),
-                if (link.producerIsLeft) WEST else EAST,
-                link.material,
-                false,
+            board.place(
+                InserterEntity(
+                    Coordinate(x, y).area(),
+                    names.inserter,
+                    link.material,
+                    if (link.producerIsLeft) WEST else EAST,
+                    false,
+                ),
             )
         }
     }

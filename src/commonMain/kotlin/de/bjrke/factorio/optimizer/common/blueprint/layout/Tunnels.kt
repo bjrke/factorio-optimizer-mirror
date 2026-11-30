@@ -1,45 +1,32 @@
 package de.bjrke.factorio.optimizer.common.blueprint.layout
 
-import de.bjrke.factorio.optimizer.common.core.model.Coordinate
-import de.bjrke.factorio.optimizer.common.core.model.chebyshevLen
-import de.bjrke.factorio.optimizer.common.core.model.direction
-
 /**
- * The underground runs passing under the placed tiles. Two runs may share a tile when their axes
- * differ, or when their underground types differ, so only a matching key clashes.
+ * The underground runs passing under the placed tiles, stored densely over the board's fixed
+ * rectangle. Two runs may share a tile when their axes differ, or when their underground kinds
+ * differ, so a tile keeps one bit per axis and kind — only a matching pair clashes.
+ *
+ * This is the dense replacement of the old `Set<Key>`: the same four bits per tile answer every
+ * route's clash check without hashing a tile, an axis and a prototype name.
  */
-internal class Tunnels {
+internal class Tunnels(private val width: Int, private val height: Int) {
+    private val flags = ByteArray(width * height)
 
-    /** The axis an underground run travels along; only a same-axis run can clash. */
-    private enum class Axis {
-        HORIZONTAL,
-        VERTICAL,
+    /** Whether a run of the given axis and kind already passes under ([x], [y]). */
+    fun has(x: Int, y: Int, horizontal: Boolean, pipe: Boolean): Boolean {
+        if (!contains(x, y)) return false
+        return flags[x + y * width].toInt() and (1 shl bit(horizontal, pipe)) != 0
     }
 
-    /**
-     * One tile of an underground run: the tile, the run's axis and its underground prototype (belt
-     * tier or pipe).
-     */
-    private data class Key(val pos: Coordinate, val axis: Axis, val type: String)
-
-    private val under = mutableSetOf<Key>()
-
-    /** Whether a run of [type] along [step] already passes under [coordinate]. */
-    fun has(coordinate: Coordinate, step: Coordinate, type: String) =
-        Key(coordinate, axisOf(step), type) in under
-
-    /** Records the run from [from] to [to] on every tile it passes under. */
-    fun mark(from: Coordinate, to: Coordinate, type: String) {
-        val delta = to - from
-        val step = delta.direction
-        val axis = axisOf(step)
-        for (k in 1 until delta.chebyshevLen) {
-            under.add(Key(from + step * k, axis, type))
-        }
+    fun mark(x: Int, y: Int, horizontal: Boolean, pipe: Boolean) {
+        check(contains(x, y)) { "underground run leaves the board at ($x, $y)" }
+        val slot = x + y * width
+        flags[slot] = (flags[slot].toInt() or (1 shl bit(horizontal, pipe))).toByte()
     }
 
-    fun clear() = under.clear()
+    fun clear() = flags.fill(0)
 
-    private fun axisOf(direction: Coordinate) =
-        if (direction.x != 0) Axis.HORIZONTAL else Axis.VERTICAL
+    private fun contains(x: Int, y: Int) = x in 0 until width && y in 0 until height
+
+    private fun bit(horizontal: Boolean, pipe: Boolean) =
+        (if (horizontal) 0 else 1) + (if (pipe) 2 else 0)
 }

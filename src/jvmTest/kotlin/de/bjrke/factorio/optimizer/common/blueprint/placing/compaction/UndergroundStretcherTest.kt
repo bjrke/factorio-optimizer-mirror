@@ -37,6 +37,7 @@ class UndergroundStretcherTest : BaseGameCtxTest() {
             names = LayoutNames("transport-belt", "inserter", "long-handed-inserter"),
             undergroundRange = 6,
             temperatureOf = { 0 },
+            bounds = Area(0, 0, 256, 256),
         )
 
     /** A short run followed by the plain lane it may swallow. */
@@ -102,19 +103,19 @@ class UndergroundStretcherTest : BaseGameCtxTest() {
         board.place(
             MachineEntity(
                 Factory.ASSEMBLING_MACHINE_3,
-                Area(0, 3, 3, 3),
+                Area(1, 5, 3, 3),
                 "assembling-machine-3",
             ),
         )
-        board.placeTunnel(water, Coordinate(-1, -1), Coordinate(-1, 2), SOUTH)
+        board.placeTunnel(water, Coordinate(0, 1), Coordinate(0, 4), SOUTH)
         // the port pipe feeds the machine, and two more pipes continue the lane past it
-        for (y in 3..5) board.placePipe(Coordinate(-1, y), water)
+        for (y in 5..7) board.placePipe(Coordinate(0, y), water)
 
         UndergroundStretcher(board).stretchAll()
 
-        val output = assertIs<PipeToGroundEntity>(board.entityAt(Coordinate(-1, 2)))
+        val output = assertIs<PipeToGroundEntity>(board.entityAt(Coordinate(0, 4)))
         assertAll(
-            { assertIs<PipeEntity>(board.entityAt(Coordinate(-1, 3))) },
+            { assertIs<PipeEntity>(board.entityAt(Coordinate(0, 5))) },
             { assertEquals(Io.OUTPUT, output.io) },
         )
     }

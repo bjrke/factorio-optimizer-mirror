@@ -79,7 +79,7 @@ otherwise fall back onto a belt and that belt's lane would scale the plan from a
 A shared product cannot be internalized (`FeedCandidates.internalizesSharedOutput`), so it shrinks
 instead. `planLabel` reports the covered share and how many copies reach the requested rate.
 
-`RowPlacer` places every row through one `placeRow`: a plain row repeats its production with
+`RowPlacer.plan` builds every row through one `planRow`: a plain row repeats its production with
 touching machines, while a row with links leaves a gap column after each machine that has a
 `PlannedLink` and touches everywhere else. `assignRowBelts` gives every belt group its side: a
 product faces the consumer that placed the row, an input faces its producer, and a full side pairs

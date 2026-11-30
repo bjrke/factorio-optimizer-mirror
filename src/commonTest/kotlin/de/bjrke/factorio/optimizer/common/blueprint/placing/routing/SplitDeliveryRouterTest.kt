@@ -8,6 +8,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
 import de.bjrke.factorio.optimizer.common.blueprint.placing.route.LayoutRouter
+import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
@@ -63,5 +64,6 @@ class SplitDeliveryRouterTest : BaseGameCtxTest() {
             LayoutNames("transport-belt", "inserter", "long-handed-inserter"),
             undergroundRange = 4,
             temperatureOf = { 0 },
+            bounds = Area(0, 0, 256, 256),
         )
 }
