@@ -152,7 +152,11 @@ whenever they apply.
   layouts; it is **not** the gate for a change and must never be run to verify one — the
   ordinary `jvmTest`/`check` suites are. Run it only when a benchmark or a curated sweep
   is the task. A listed case must plan more than one recipe and fails with the planner's
-  `Unavailable` reason (the assertion prints it) when it stops building. That surface's
+  `Unavailable` reason (the assertion prints it) when it stops building. `SweepCase.toString()`
+  is the web-UI URL that rebuilds the case at the sweep's fixed settings — default factories,
+  both belt lanes (`L`), the fast belt and inserter, the constant-combinator marker, intermediate
+  limit 50 and no exclusions — so every `assertTable` failure opens with
+  `case: http://localhost:8080/#/…` and can be checked in the browser. That surface's
   `knownFailures` subtracts the combinations that do not pass today — a layout that still
   reports failures, or a single-recipe plan whose chain the planner does not build yet
   (Fulgora's recycler rows) — so the same material stays covered in every other

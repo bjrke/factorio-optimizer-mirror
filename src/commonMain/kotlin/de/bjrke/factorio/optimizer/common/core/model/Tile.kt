@@ -43,6 +43,8 @@ data class Coordinate(val x: Int, val y: Int) {
 
     override fun equals(other: Any?) =
         this === other || other is Coordinate && x == other.x && y == other.y
+
+    override fun toString() = "($x,$y)"
 }
 
 /** A cardinal facing, stored in a blueprint as 0/4/8/12 (see the entity JSON writer). */

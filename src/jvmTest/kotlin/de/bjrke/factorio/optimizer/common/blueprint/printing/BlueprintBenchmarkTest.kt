@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.printing
 
+import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PowerPole
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
 import de.bjrke.factorio.optimizer.common.blueprint.planning.blueprintPlan
@@ -11,10 +12,17 @@ import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidNetwo
 import de.bjrke.factorio.optimizer.common.blueprint.printing.json.toJson
 import de.bjrke.factorio.optimizer.common.blueprint.printing.output.blueprintString
 import de.bjrke.factorio.optimizer.common.game.production.RecipeLoader
+import de.bjrke.factorio.optimizer.common.game.production.normalizeTargetToUrl
+import de.bjrke.factorio.optimizer.common.game.prototype.BeltTier
 import de.bjrke.factorio.optimizer.common.game.prototype.FactoryConfig
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
+import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculatorSelection
 import de.bjrke.factorio.optimizer.common.game.prototype.MAX_INTERMEDIATE_LIMIT
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
+import de.bjrke.factorio.optimizer.common.game.selection.EMPTY_SELECTION
+import de.bjrke.factorio.optimizer.common.game.selection.NO_EXCLUSIONS
+import de.bjrke.factorio.optimizer.common.game.selection.Selection
+import de.bjrke.factorio.optimizer.common.game.selection.selectionString
 import de.bjrke.factorio.optimizer.common.optimize.Optimizer
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTable
@@ -115,15 +123,52 @@ class BlueprintBenchmarkTest {
         )
 }
 
-/** One material at one normalize target; the surface and game mode come from the sweep. */
-private data class SweepCase(val material: String, val normalize: Double)
+/** The web-UI host the case URL opens on. */
+private const val WEB_URL = "http://localhost:8080/#/"
+
+/**
+ * The logistics every sweep case shares: the [LogisticsCalculator] defaults, so
+ * [SweepCase.toString] can encode the same choices into the reported URL.
+ */
+private val sweepLogistics = LogisticsCalculatorSelection()
+
+/**
+ * One material at one normalize target on [surface]. [toString] is the web-UI URL that rebuilds
+ * this exact case, so a failing table row can be opened in the browser without reassembling it.
+ */
+private data class SweepCase(
+    val material: String,
+    val normalize: Double,
+    val surface: Surface,
+    val spaceAge: Boolean,
+) {
+    override fun toString(): String {
+        val selection =
+            selectionString(
+                    Selection(
+                        factories = FactoryConfig(spaceAge).defaults,
+                        spaceAge = spaceAge,
+                        surface = surface,
+                        fullBelt = sweepLogistics.lanes == BeltTier.MAX_LANES,
+                        belt = sweepLogistics.belt,
+                        inserter = sweepLogistics.inserter,
+                        beltEnd = BeltEnd.CONSTANT_COMBINATOR,
+                    ),
+                )
+                .ifEmpty { EMPTY_SELECTION }
+        return WEB_URL +
+            "${normalizeTargetToUrl(normalize)}/$material/$selection/" +
+            "${sweepLogistics.beltStack}/${sweepLogistics.inserterStack}/" +
+            "$MAX_INTERMEDIATE_LIMIT/$NO_EXCLUSIONS"
+    }
+}
 
 private val normalizeTargets = listOf(0.5, 1.0, 2.0)
 
-/** One material at each of [normalize]. */
-private fun failures(material: String, vararg normalize: Double) =
+/** One Fulgora material (Space Age) at each of [normalize]. */
+private fun fulgoraFailures(material: String, vararg normalize: Double) =
     (if (normalize.isNotEmpty()) normalize.toList() else normalizeTargets).map {
-        SweepCase(material, it)
+        SweepCase(material, it, Surface.FULGORA, spaceAge = true)
     }
 
 /** Targets every sweep builds. */
@@ -390,19 +435,19 @@ private val spaceMaterials =
 // recycler, which the planner does not build, so these targets plan a single row.
 private val fulgoraKnownFailures =
     listOf(
-            failures("advanced-circuit"),
-            failures("assembling-machine-1"),
-            failures("automation-science-pack"),
-            failures("battery"),
-            failures("beacon"),
-            failures("concrete"),
-            failures("electric-furnace"),
-            failures("electronic-circuit"),
-            failures("heat-pipe"),
-            failures("low-density-structure"),
-            failures("processing-unit"),
-            failures("roboport"),
-            failures("stone"),
+            fulgoraFailures("advanced-circuit"),
+            fulgoraFailures("assembling-machine-1"),
+            fulgoraFailures("automation-science-pack"),
+            fulgoraFailures("battery"),
+            fulgoraFailures("beacon"),
+            fulgoraFailures("concrete"),
+            fulgoraFailures("electric-furnace"),
+            fulgoraFailures("electronic-circuit"),
+            fulgoraFailures("heat-pipe"),
+            fulgoraFailures("low-density-structure"),
+            fulgoraFailures("processing-unit"),
+            fulgoraFailures("roboport"),
+            fulgoraFailures("stone"),
         )
         .flatten()
         .toSet()
@@ -420,7 +465,7 @@ private fun assertSweep(
     knownFailures: Set<SweepCase> = emptySet(),
 ) {
     val cases = materials.flatMap { material ->
-        normalizeTargets.map { SweepCase(material, it) }
+        normalizeTargets.map { SweepCase(material, it, surface, spaceAge) }
     }
     assertEquals(
         emptySet(),
@@ -476,7 +521,7 @@ private fun layoutOf(spaceAge: Boolean, surface: Surface, case: SweepCase): Layo
     val result =
         Optimizer(recipes, factories, MAX_INTERMEDIATE_LIMIT)[
             recipes.gameCtx.materialRegistry.Material(case.material)]
-    val logistics = LogisticsCalculator(recipes.logistics)
+    val logistics = LogisticsCalculator(recipes.logistics, sweepLogistics)
     val planned = blueprintPlan(result, logistics, case.normalize)
     val plan = assertIs<BlueprintPlanResult.Planned>(planned, planned.toString()).plan
     return Layout(plan, logistics, powerPole = PowerPole.forSelection(surface, factories))

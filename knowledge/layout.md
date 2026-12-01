@@ -357,7 +357,7 @@ trusting this paragraph. The `./gradlew check` gate is described in
   `BeltRouteRules.sideLoaded` casts any `ConveyorEntity`, which includes
   `UndergroundBeltEntity` (`BeltLikeEntity`), so a buried LDS entrance below the
   product connector's feed tile refused the whole product route
-  (`utility-science-pack to … (no route)`) although the tile was free. An
+  (`utility-science-pack … to … (no route)`) although the tile was free. An
   underground **output** does surface and pour onto the next tile, so only an
   input end is exempt. Evidence: `aBuriedEntranceDoesNotFeedTheBeltAboveItsRun`,
   `aBuriedEntranceDoesNotBlockARouteOverItsRun`,

@@ -79,7 +79,7 @@ A valid layout ends with no failure section; a broken one lists them:
 
 ```
 failures (1)
-  plastic-bar to (44, 33) (no route)
+  plastic-bar (12,34) to (44,33) (no route)
 ```
 
 That — not the blueprint string — is usually the thing worth reporting. For a

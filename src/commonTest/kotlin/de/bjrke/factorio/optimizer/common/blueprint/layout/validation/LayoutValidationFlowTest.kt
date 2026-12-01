@@ -56,12 +56,12 @@ class LayoutValidationFlowTest : BaseGameCtxTest() {
         assertTableOf(
             SplitterCase(
                 listOf(splitter(2, 0, EAST), belt(3, 0)),
-                "splitter at Coordinate(x=2, y=0) has no input",
+                "splitter at (2,0) has no input",
                 Area(2, 0, 1, 2),
             ),
             SplitterCase(
                 listOf(belt(2, 0, SOUTH), splitter(2, 1, EAST), belt(3, 1)),
-                "splitter at Coordinate(x=2, y=1) has no input",
+                "splitter at (2,1) has no input",
                 Area(2, 1, 1, 2),
             ),
         ) { case ->
@@ -108,7 +108,7 @@ class LayoutValidationFlowTest : BaseGameCtxTest() {
         assertEquals(
             listOf(
                 LayoutIssue(
-                    "iron-ore belt loops back at Coordinate(x=0, y=0)",
+                    "iron-ore belt loops back at (0,0)",
                     Area(0, 0, 3, 3),
                 ),
             ),

@@ -123,7 +123,7 @@ internal class DeliveryRouter(
                     direction,
                     sink.feed,
                     rules.allowed(material, sink, blocked),
-                ) ?: return fail(material, sink)
+                ) ?: return fail(material, start, sink)
             val nodes = buildList {
                 add(start)
                 addAll(segment)
@@ -135,11 +135,12 @@ internal class DeliveryRouter(
             }
             blocked += conflicts
         }
-        return fail(material, sink)
+        return fail(material, start, sink)
     }
 
-    private fun fail(material: Material, sink: Sink): Boolean {
-        failures += sink.feed.issue("${material.name} to ${sink.feed} (no route)")
+    private fun fail(material: Material, start: Coordinate, sink: Sink): Boolean {
+        val feed = sink.feed
+        failures += Area(start, feed).issue("${material.name} $start to $feed (no route)")
         return false
     }
 

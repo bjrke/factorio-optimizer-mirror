@@ -5,6 +5,9 @@ file lists open work only.
 
 - https://bjrke.gitlab.io/factorio-optimizer/#/2.4/bioflux/CFSbgmr/1/1/10/- doesn't contain yumako-mash because it has
   by products
+- up/down doesn't change result
+- if one side of the larger machine doesn't use the belt, it can be moved closer (http://localhost:8080/#/3/advanced-circuit/CFSXbmr/1/1/10/-)
+- red blink for errors
 
 ## Feature findings — prompt-ready
 
