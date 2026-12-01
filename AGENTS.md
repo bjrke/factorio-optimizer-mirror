@@ -23,44 +23,44 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
 
 ## Knowledge (`knowledge/`)
 
-- Start by reading `knowledge/index.md`, then only the files it points to for this
-  work. Verify their claims against the current code, tests and Git state — notes
-  go stale.
-- Promote reusable, stable, verified findings into the `knowledge/` file that owns
-  the area: `code.md` (map and package edges), `layout.md` or `lanes-fluids.md`
-  (blueprint geometry), `planning.md`, `build.md`, `testing.md`, or
-  `conventions.md` (how the work is done). A trap goes into that file's `## Traps`
-  section; only a constraint no single owner file can carry goes into
-  `decisions.md`. Put the reason for a value, order or shape in the KDoc it
-  governs — the symbol, or the package KDoc when it spans a package.
+- Start by reading `knowledge/index.md`, then only the files it points to for
+  this work. Verify their claims against the current code, tests and Git state —
+  notes go stale.
+- Promote reusable, stable, verified findings into the `knowledge/` file that
+  owns the area: `code.md` (map and package edges), `layout.md` or
+  `lanes-fluids.md` (blueprint geometry), `planning.md`, `build.md`,
+  `testing.md`, or `conventions.md` (how the work is done). A trap goes into
+  that file's `## Traps` section; only a constraint no single owner file can
+  carry goes into `decisions.md`. Put the reason for a value, order or shape in
+  the KDoc it governs — the symbol, or the package KDoc when it spans a package.
 - Before `/compact`, a handoff or a pause, run `/handoff` (or state the same
   points yourself). The compaction plugin uses the newest assistant reply's
   `## Handoff state` block as the summary, so that reply must be the last thing
-  before `/compact` and must carry the verified state, decisions and next action.
-  Without the block the plugin only steers the summarizer; the agent never
-  compacts on its own.
+  before `/compact` and must carry the verified state, decisions and next
+  action. Without the block the plugin only steers the summarizer; the agent
+  never compacts on its own.
 - Writing or changing tests? Read `knowledge/testing.md` first.
 
 ## Testing
 
 - Run Gradle only when the branch changes something the build consumes:
-  - **application code / resources / build scripts** (`src/**`, `build.gradle.kts`,
-    `buildSrc/**`, `gradle/**`, `settings.gradle.kts`) → iterate with
-    `./gradlew jvmTest`, finish with `./gradlew spotlessApply check` (one
-    invocation, one Gradle process);
-  - **docs / knowledge only** (`*.md`, `knowledge/`, `AGENTS.md`) → **no Gradle**
-    at all; Markdown is not a build input;
-  - **agent tooling only** (`.opencode/**`) → **no Gradle**; syntax-check plugins
-    with `node --check`.
+    - **application code / resources / build scripts** (`src/**`,
+      `build.gradle.kts`, `buildSrc/**`, `gradle/**`, `settings.gradle.kts`) →
+      iterate with `./gradlew jvmTest`, finish with
+      `./gradlew spotlessApply check` (one invocation, one Gradle process);
+    - **docs / knowledge only** (`*.md`, `knowledge/`, `AGENTS.md`) →
+      **no Gradle** at all; Markdown is not a build input;
+    - **agent tooling only** (`.opencode/**`) → **no Gradle**; syntax-check
+      plugins with `node --check`.
   A branch that mixes both follows the code rule.
 - **The benchmark sweep is never a verification step.** `-Pbenchmark` adds
-  `BlueprintBenchmarkTest`, a minutes-long whole-material sweep over every surface;
-  it benchmarks the pipeline and does not check a change. Verify with plain
-  `./gradlew jvmTest` and finish with `./gradlew spotlessApply check` — both
-  already exclude it. Pass `-Pbenchmark` only when the user asks for a benchmark
-  run.
-- Every behavior change or new logic gets tests **without being asked**; a missing
-  test means the change is incomplete.
+  `BlueprintBenchmarkTest`, a minutes-long whole-material sweep over every
+  surface; it benchmarks the pipeline and does not check a change. Verify with
+  plain `./gradlew jvmTest` and finish with `./gradlew spotlessApply check` —
+  both already exclude it. Pass `-Pbenchmark` only when the user asks for a
+  benchmark run.
+- Every behavior change or new logic gets tests **without being asked**; a
+  missing test means the change is incomplete.
 - The full rules — the `de.bjrke.test` assertion helpers, collection/emptiness
   checks, table-driven cases, source-set choice and the `jsTest` component-test
   harness — live in `knowledge/testing.md`. Read it before writing or changing
@@ -69,12 +69,12 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
 ## Sandbox environment (`sbx run opencode`)
 
 - Outbound traffic goes through the Docker Sandboxes proxy on
-  `gateway.docker.internal:3128`, a per-host policy. An unmatched host is **not**
-  hard-blocked: it answers `HTTP/1.1 403 Forbidden`, `text/plain`, body
+  `gateway.docker.internal:3128`, a per-host policy. An unmatched host is
+  **not** hard-blocked: it answers `HTTP/1.1 403 Forbidden`, `text/plain`, body
   `Approval required for <host>:<port>.`, hint `sbx policy approval ls`.
 - Do **not** ask before fetching, and do not assume a host is blocked. Verify
-  first and read the **body** — a real origin `403` lacks the `Approval required
-  for …` text:
+  first and read the **body** — a real origin `403` lacks the
+  `Approval required for …` text:
   `curl -sS -m 8 -D - -o /tmp/opencode/body -w '\n%{http_code}\n' <url>`.
 - On that approval body — or once a fetch exhausts the retry budget — **stop and
   ask the user whether to approve or block the host**; no mirrors/proxies/
@@ -84,11 +84,13 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
   host returns the *same* `Approval required for <host>:<port>.` body as a
   merely-pending one, so the Blocked list below is the only authoritative
   signal: a listed host must never be retried or re-asked.
-  - Blocked (do not retry, do not ask): `bing.com`, `www.bing.com`.
-  - Approved for **reading documentation only**: `opencode.ai`. Hard rule: never
-    download binaries or scripts from that domain — only read its docs pages.
-- Retry budget: at most **2 distinct URLs/approaches per failing resource**, then
-  ask one direct question naming the URL(s) and wait; do not route around it.
+    - Blocked (do not retry, do not ask): `bing.com`, `www.bing.com`.
+    - Approved for **reading documentation only**: `opencode.ai`. Hard rule:
+      never download binaries or scripts from that domain — only read its docs
+      pages.
+- Retry budget: at most **2 distinct URLs/approaches per failing resource**,
+  then ask one direct question naming the URL(s) and wait; do not route around
+  it.
 - Not available in the sandbox (don't search — ask the user): the local Factorio
   install needed by `dumpPrototypes` / `updateImages`. Prefer built-in knowledge
   and this repo's own files; no speculative `webfetch`.
@@ -98,9 +100,9 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
 - The user may leave Gradle running on the host: `./gradlew clean` fails, or
   `build/` is locked. Do not retry — **stop the loop** and ask the user to stop
   the host Gradle build/daemon.
-- Never start `jsBrowserDevelopmentRun` or any `--continuous` build: it stays alive
-  and holds the project lock for its whole lifetime, so it blocks every other build.
-  For a UI check, build and serve with `./gradlew devServer`, then
+- Never start `jsBrowserDevelopmentRun` or any `--continuous` build: it stays
+  alive and holds the project lock for its whole lifetime, so it blocks every
+  other build. For a UI check, build and serve with `./gradlew devServer`, then
   `./gradlew stopDevServer` (details in `knowledge/build.md`).
 
 ## Asking the user for help
@@ -117,17 +119,18 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
   failing coordinates or message first, and say when it needs the local branch
   because the public site reflects `main`; the user checks the URL before
   accepting the conclusion. Always print the URL complete — protocol, host and
-  port, then the hash route (`http://localhost:8080/#/...`), never a bare `#/...`.
+  port, then the hash route (`http://localhost:8080/#/...`), never a bare
+  `#/...`.
 - A **host command** (must run outside the sandbox): never paste it into chat;
-  write a short, reviewable, Ubuntu-compatible script `tmp/<topic>.sh` that saves
-  results beside itself. `tmp/` is intentionally not gitignored: keep scripts
-  uncommitted and delete them when done.
+  write a short, reviewable, Ubuntu-compatible script `tmp/<topic>.sh` that
+  saves results beside itself. `tmp/` is intentionally not gitignored: keep
+  scripts uncommitted and delete them when done.
 
 ## Prerequisites
 
 - JDK 25 is required; a local install must exist or the build fails with a
-  cryptic error (just the installed version string). Details and the CI image are
-  in `knowledge/build.md`.
+  cryptic error (just the installed version string). Details and the CI image
+  are in `knowledge/build.md`.
 
 ## Code layout
 
@@ -137,27 +140,41 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
 - Prefer read-only collection construction: `map`/`flatMap` plus
   `toList`/`toSet`/`toMap` for transformations, and
   `buildMap`/`buildSet`/`buildList` for incremental construction. Avoid
-  `mutableMapOf`/`mutableSetOf`/`mutableListOf`/`HashMap` unless the collection is
-  mutated after construction. Start with `asSequence()` when the intermediate
+  `mutableMapOf`/`mutableSetOf`/`mutableListOf`/`HashMap` unless the collection
+  is mutated after construction. Start with `asSequence()` when the intermediate
   collection would be expensive.
 
 ## Git workflow
 
-- Before making changes, ensure you are on a feature branch: if on `main` (or not
-  already a feature branch), branch off from `main` first.
+- Before making changes, ensure you are on a feature branch: if on `main` (or
+  not already a feature branch), branch off from `main` first.
 - Branch names contain the author, e.g. `<author>/<topic>`.
 - **Never push, and never set or change a branch's upstream.** Pushing is the
   user's responsibility; an agent that pushes can bind a feature branch to
   `origin/main`.
+- **Never remove or overwrite the user's changes.** The working-tree, staged,
+  committed and documentation changes the user made in this session are the
+  user's work: preserve them. If a needed change would edit or remove one — say
+  a superseded note that has to be adjusted — ask for allowance by tool instead
+  of guessing. Everything may be superseded later, so this protects the user's
+  last edit, not a permanent claim on the file.
 - Commit after the work is done (no explicit request needed).
 - Every commit message — written by hand or generated by `/squash` — follows the
   same rules: a headline of at most 50 characters, imperative, American English,
-  no trailing period, no `!<MR>` suffix; one blank line, then a short body
-  wrapped at 72 characters that explains why. Keep it to the essentials: no
-  novel-length recap, no file-by-file or symbol-by-symbol walkthrough, no
-  repetition of `knowledge/` or documentation, and no claims about tests or
-  checks the diff does not show. The diff carries the what; the KDoc carries the
-  why.
+  no trailing period, no `!<MR>` suffix; one blank line, then a short body that
+  explains why. **No body line may exceed 72 characters:** wrap at a word
+  boundary at or before column 72, never by shortening the text. Keep it to the
+  essentials: no novel-length recap, no file-by-file or symbol-by-symbol
+  walkthrough, no repetition of `knowledge/` or documentation, and no claims
+  about tests or checks the diff does not show. The diff carries the what; the
+  KDoc carries the why.
+- **Never shorten, paraphrase or retype a body to fit the line limit.** Wrap the
+  text that belongs there; when correcting a message, preserve its wording
+  exactly and change only the line breaks.
+- **Never amend, rebase or otherwise rewrite an existing commit.** History
+  changes are the user's decision and happen only when they ask, normally via
+  `/squash`. If a commit message is wrong, report it; do not fix it by rewriting
+  history.
 - **Squash only via `/squash`** (`.opencode/plugins/squash.js`, a plugin command
   that runs with no agent turn); never do the git steps by hand. If asked to
   squash, tell the user to run `/squash`.
@@ -166,5 +183,5 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
 
 - Do not hand-edit `src/commonMain/resources/prototypes/*.json` or
   `src/jsMain/resources/icons/*.png`. Regenerate them with
-  `./gradlew dumpPrototypes` / `./gradlew updateImages`; details and caveats are in
-  `knowledge/build.md`.
+  `./gradlew dumpPrototypes` / `./gradlew updateImages`; details and caveats are
+  in `knowledge/build.md`.

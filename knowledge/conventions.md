@@ -152,7 +152,8 @@ area-specific facts are in the other knowledge files.
   runs in the session's directory, so a session moved to a worktree squashes its
   own checkout. The result is one commit containing only the branch's changes.
 - **`spotlessApply` after staging leaves the reformat unstaged.** It reorders the
-  project imports, so run it before `git add`, or amend after it.
+  project imports, so run it before `git add`; if the reformat was staged
+  already, report it and let the user amend.
 
 ## Knowledge promotion
 
