@@ -68,6 +68,15 @@ enum class BeltTier(val code: Char?, val identifier: String, val spaceAgeOnly: B
     EXPRESS_TRANSPORT_BELT('e', "express-transport-belt"),
     TURBO_TRANSPORT_BELT('u', "turbo-transport-belt", spaceAgeOnly = true);
 
+    /** The underground belt prototype that pairs with this tier. */
+    val undergroundBelt = identifier.replace("transport-belt", "underground-belt")
+
+    /** The splitter prototype that pairs with this tier. */
+    val splitter = identifier.replace("transport-belt", "splitter")
+
+    /** The loader prototype that pairs with this tier. */
+    val loader = identifier.replace("transport-belt", "loader")
+
     companion object {
         /** Items per belt lane per tile. A belt has [MAX_LANES] lanes. */
         const val ITEMS_PER_LANE = 4.0

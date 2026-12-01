@@ -1,7 +1,8 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.canPlacePipes
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isReserved
 import de.bjrke.factorio.optimizer.common.blueprint.placing.route.LayoutRouter
 import de.bjrke.factorio.optimizer.common.blueprint.placing.route.RouteRequest
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
@@ -15,11 +16,11 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
  * Whether a routed pipe of [fluid] may use [coordinate]: the tile can take a pipe of that fluid and
  * no other route has reserved it.
  */
-internal fun LayoutBoard.pipeAllowed(coordinate: Coordinate, fluid: Material) =
+internal fun LayoutPlacer.pipeAllowed(coordinate: Coordinate, fluid: Material) =
     canPlacePipes(coordinate, fluid) && !isReserved(coordinate)
 
 /** Routes a fluid pipe from [from] toward [target] with the router's pipe profile, or null. */
-internal fun LayoutBoard.fluidRoute(
+internal fun LayoutPlacer.fluidRoute(
     router: LayoutRouter,
     from: Coordinate,
     direction: Direction,
@@ -38,7 +39,7 @@ internal fun LayoutBoard.fluidRoute(
     )
 
 /** The free sides of an existing drain [outlet] a link may leave from, direct side first. */
-internal fun LayoutBoard.outletStarts(outlet: Coordinate, material: Material) =
+internal fun LayoutPlacer.outletStarts(outlet: Coordinate, material: Material) =
     listOf(EAST, NORTH, SOUTH).filter { pipeAllowed(outlet + it.step, material) }
 
 /**
@@ -46,7 +47,7 @@ internal fun LayoutBoard.outletStarts(outlet: Coordinate, material: Material) =
  * outlet is prepended, so the first step may already dive, a tunnel entrance keeps its mouth on the
  * outlet's side, and the path placer places the outlet when it is free.
  */
-internal fun LayoutBoard.routeFrom(
+internal fun LayoutPlacer.routeFrom(
     router: LayoutRouter,
     outlet: Coordinate,
     starts: List<Direction>,

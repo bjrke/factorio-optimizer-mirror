@@ -1,8 +1,10 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.special
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PowerPole
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PoleEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placePole
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
@@ -24,11 +26,12 @@ private const val MAX_POLE_CONNECT_ATTEMPTS = 40
  * prototype's supply area and wire reach and are ignored for [PowerPole.NONE].
  */
 internal class PowerPlacer(
-    private val board: LayoutBoard,
+    private val placer: LayoutPlacer,
     private val westBound: Int,
     private val pole: PowerPole,
     private val stats: PoleStats?,
 ) {
+
     private val supplyRadius = stats?.supplyRadius ?: 0
     private val wireReach = stats?.wireReach ?: 0.0
     private val wireReachSq = wireReach * wireReach
@@ -43,7 +46,7 @@ internal class PowerPlacer(
     /** Covers every machine, inserter and loader with a pole and wires the poles together. */
     private fun placePoles() {
         val machineAreas =
-            board.placed
+            placer.placed
                 .filter { it.isPowered }
                 .map { it.area }
                 .sortedWith(compareBy({ it.y }, { it.x }))
@@ -55,7 +58,7 @@ internal class PowerPlacer(
             if (!area.any(covered::contains)) {
                 val spot = bestPoleSpot(area, covered, poles) ?: continue
                 poles += spot
-                board.placePole(spot)
+                placer.placePole(spot, pole)
                 covered.addAll(spot.area().grow(supplyRadius))
             }
         }
@@ -69,7 +72,7 @@ internal class PowerPlacer(
         poles: MutableSet<Coordinate>,
     ): Coordinate? {
         val tilesWhichWouldCover =
-            tile.grow(supplyRadius).filter { board.isFree(it) && it.x >= westBound }
+            tile.grow(supplyRadius).filter { placer.isFree(it) && it.x >= westBound }
         val tilesInReachOfOtherPoles = tilesWhichWouldCover.filter { pos ->
             poles.any { pos.distanceSq(it) <= wireReachSq }
         }
@@ -79,7 +82,7 @@ internal class PowerPlacer(
             it.area().grow(supplyRadius).sumOf { other ->
                 when {
                     other in covered -> 0
-                    board.entityAt(other)?.isPowered == true -> 2
+                    placer.entityAt(other)?.isPowered == true -> 2
                     else -> 1
                 }
             }
@@ -143,7 +146,7 @@ internal class PowerPlacer(
             val y = round(bridge.from.y + (bridge.to.y - bridge.from.y) * fraction).toInt()
             val spot = freeNear(Coordinate(x, y)) ?: continue
             poles += spot
-            board.placePole(spot)
+            placer.placePole(spot, pole)
             components[bridge.fromIndex] += spot
             added = true
         }
@@ -166,7 +169,7 @@ internal class PowerPlacer(
             for (dx in -radius..radius) {
                 for (dy in -radius..radius) {
                     val toTest = Coordinate(c.x + dx, c.y + dy)
-                    if (board.isFree(toTest) && toTest.x >= westBound) return toTest
+                    if (placer.isFree(toTest) && toTest.x >= westBound) return toTest
                 }
             }
         }
@@ -178,17 +181,22 @@ internal class PowerPlacer(
      * so they have to be part of it.
      */
     private fun wirePoles() {
-        val poles = board.placed.withIndex().filter { it.value is PoleEntity }
+        val poles = placer.placed.withIndex().filter { it.value is PoleEntity }
         for (i in poles.indices) {
             for (j in i + 1 until poles.size) {
                 val a = poles[i]
                 val b = poles[j]
                 if (a.value.area.topLeft.distanceSq(b.value.area.topLeft) <= wireReachSq) {
-                    val first = board.placed[a.index] as PoleEntity
-                    val second = board.placed[b.index] as PoleEntity
-                    board.placed[a.index] = first.copy(neighbors = first.neighbors + (b.index + 1))
-                    board.placed[b.index] =
-                        second.copy(neighbors = second.neighbors + (a.index + 1))
+                    val first = placer.placed[a.index] as PoleEntity
+                    val second = placer.placed[b.index] as PoleEntity
+                    placer.replaceAt(
+                        a.index,
+                        first.copy(neighbors = first.neighbors + (b.index + 1)),
+                    )
+                    placer.replaceAt(
+                        b.index,
+                        second.copy(neighbors = second.neighbors + (a.index + 1)),
+                    )
                 }
             }
         }

@@ -8,13 +8,13 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Signal
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
 import de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing.drainColumnWest
-import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.gear
 import de.bjrke.factorio.optimizer.common.fixtures.heavyOil
+import de.bjrke.factorio.optimizer.common.fixtures.testPlacer
 import de.bjrke.factorio.optimizer.common.fixtures.water
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
@@ -29,34 +29,21 @@ import kotlin.test.assertTrue
 
 class LayoutPlacementTest : BaseGameCtxTest() {
 
-    private fun newBoard() =
-        LayoutBoard(
-            names =
-                LayoutNames(
-                    belt = "transport-belt",
-                    inserter = "inserter",
-                    longInserter = "long-handed-inserter",
-                ),
-            undergroundRange = 4,
-            temperatureOf = { 0 },
-            bounds = Area(0, 0, 256, 256),
-        )
-
     @Test
     fun aCheatFluidSourceIsAFilteredInfinityPipe() {
-        val board = newBoard()
-        board.placeFluidSource(BeltEnd.INFINITY_CHEST, Coordinate(4, 0), water)
+        val placer = testPlacer()
+        placer.placeFluidSource(BeltEnd.INFINITY_CHEST, Coordinate(4, 0), water)
 
-        val pipe = board.entityAt(Coordinate(4, 0)) as InfinityPipeEntity
+        val pipe = placer.entityAt(Coordinate(4, 0)) as InfinityPipeEntity
         assertEquals(InfinityPipeSettings(water, temperature = 0), pipe.settings)
     }
 
     @Test
     fun aCheatFluidSinkIsAnUnfilteredInfinityPipe() {
-        val board = newBoard()
-        board.placeFluidSource(BeltEnd.INFINITY_CHEST, Coordinate(4, 0), water, io = Io.OUTPUT)
+        val placer = testPlacer()
+        placer.placeFluidSource(BeltEnd.INFINITY_CHEST, Coordinate(4, 0), water, io = Io.OUTPUT)
 
-        val pipe = board.entityAt(Coordinate(4, 0)) as InfinityPipeEntity
+        val pipe = placer.entityAt(Coordinate(4, 0)) as InfinityPipeEntity
         assertNull(pipe.settings)
     }
 
@@ -73,11 +60,11 @@ class LayoutPlacementTest : BaseGameCtxTest() {
             BeltEnd.INFINITY_CHEST to 1,
             BeltEnd.BUFFER_CHEST to 2,
         ) { (beltEnd, offset) ->
-            val board = newBoard()
+            val placer = testPlacer()
 
-            board.placeFluidOutlet(Coordinate(4, 0), 8, beltEnd, water)
+            placer.placeFluidOutlet(Coordinate(4, 0), 8, beltEnd, water)
 
-            val marker = assertNotNull(board.entityAt(Coordinate(8 + offset, 0)))
+            val marker = assertNotNull(placer.entityAt(Coordinate(8 + offset, 0)))
             val material =
                 when (marker) {
                     is InfinityPipeEntity -> marker.material
@@ -89,10 +76,10 @@ class LayoutPlacementTest : BaseGameCtxTest() {
                 // only a cheat sink deletes the fluid; a label names it
                 { assertEquals(beltEnd == BeltEnd.INFINITY_CHEST, marker is InfinityPipeEntity) },
                 // the block starts on the first tile east of the feed column for every end
-                { assertNotNull(board.entityAt(Coordinate(9, 0))) },
+                { assertNotNull(placer.entityAt(Coordinate(9, 0))) },
                 // and reaches exactly fluidMarkerWidth tiles past it
-                { assertNull(board.entityAt(Coordinate(9 + beltEnd.fluidMarkerWidth, 0))) },
-                { assertEquals(emptyList(), validateLayout(board.placed)) },
+                { assertNull(placer.entityAt(Coordinate(9 + beltEnd.fluidMarkerWidth, 0))) },
+                { assertEquals(emptyList(), validateLayout(placer.placed)) },
             )
         }
 
@@ -106,29 +93,29 @@ class LayoutPlacementTest : BaseGameCtxTest() {
             BeltEnd.CONSTANT_COMBINATOR to 9,
             BeltEnd.INFINITY_CHEST to 9,
         ) { (beltEnd, west) ->
-            val board = newBoard()
-            board.placeFluidOutlet(Coordinate(4, 0), 8, beltEnd, water)
+            val placer = testPlacer()
+            placer.placeFluidOutlet(Coordinate(4, 0), 8, beltEnd, water)
             // a pole east of the block moves the board's edge, not the drain column
-            board.placePole(Coordinate(20, 0))
+            placer.placePole(Coordinate(20, 0), PowerPole.MEDIUM_ELECTRIC_POLE)
 
             assertAll(
-                { assertEquals(west, board.drainColumnWest(setOf(water))) },
-                { assertTrue(board.endX - beltEnd.fluidMarkerWidth != west) },
+                { assertEquals(west, placer.drainColumnWest(setOf(water))) },
+                { assertTrue(placer.endX - beltEnd.fluidMarkerWidth != west) },
             )
         }
 
     @Test
     fun aFluidOutletStretchesItsRunAcrossTheGap() {
-        val board = newBoard()
+        val placer = testPlacer()
 
-        board.placeFluidOutlet(Coordinate(4, 0), 20, BeltEnd.INFINITY_CHEST, water)
+        placer.placeFluidOutlet(Coordinate(4, 0), 20, BeltEnd.INFINITY_CHEST, water)
 
         // the run reaches the connector's column with the pipe tier's longest tunnels
-        val sink = board.entityAt(Coordinate(21, 0)) as InfinityPipeEntity
+        val sink = placer.entityAt(Coordinate(21, 0)) as InfinityPipeEntity
         assertAll(
             { assertEquals(water, sink.material) },
             { assertNull(sink.settings) },
-            { assertEquals(emptyList(), validateLayout(board.placed)) },
+            { assertEquals(emptyList(), validateLayout(placer.placed)) },
         )
     }
 
@@ -138,69 +125,71 @@ class LayoutPlacementTest : BaseGameCtxTest() {
      */
     @Test
     fun aOneTileOutletDoesNotMergeAForeignFluid() {
-        val board = newBoard()
-        board.placePipe(Coordinate(4, 1), heavyOil)
+        val placer = testPlacer()
+        placer.placePipe(Coordinate(4, 1), heavyOil)
 
-        assertFalse(board.placeFluidOutlet(Coordinate(4, 0), 4, BeltEnd.CONSTANT_COMBINATOR, water))
+        assertFalse(
+            placer.placeFluidOutlet(Coordinate(4, 0), 4, BeltEnd.CONSTANT_COMBINATOR, water),
+        )
 
-        assertNull(board.entityAt(Coordinate(4, 0)))
+        assertNull(placer.entityAt(Coordinate(4, 0)))
     }
 
     @Test
     fun aRealFluidSourceBuildsWestFromItsEnd() {
-        val board = newBoard()
-        board.placeFluidSource(BeltEnd.CONSTANT_COMBINATOR, Coordinate(4, 0), water)
+        val placer = testPlacer()
+        placer.placeFluidSource(BeltEnd.CONSTANT_COMBINATOR, Coordinate(4, 0), water)
 
-        val input = board.entityAt(Coordinate(2, 0)) as PipeToGroundEntity
-        val marker = board.entityAt(Coordinate(3, 0)) as MarkerEntity
-        val output = board.entityAt(Coordinate(4, 0)) as PipeToGroundEntity
+        val input = placer.entityAt(Coordinate(2, 0)) as PipeToGroundEntity
+        val marker = placer.entityAt(Coordinate(3, 0)) as MarkerEntity
+        val output = placer.entityAt(Coordinate(4, 0)) as PipeToGroundEntity
         assertAll(
             { assertEquals(Io.INPUT, input.io) },
             { assertEquals(Direction.EAST, input.direction) },
             { assertEquals(Signal(water, fluid = true), marker.signal) },
             { assertEquals(Io.OUTPUT, output.io) },
             { assertEquals(Direction.EAST, output.direction) },
-            { assertEquals(output, board.undergroundOutputOf(input)) },
+            { assertEquals(output, placer.undergroundOutputOf(input)) },
         )
     }
 
     @Test
     fun removingAFluidSourceRemovesItsWholeBlock() {
-        val board = newBoard()
-        board.placeFluidSource(BeltEnd.CONSTANT_COMBINATOR, Coordinate(4, 0), water)
+        val placer = testPlacer()
+        placer.placeFluidSource(BeltEnd.CONSTANT_COMBINATOR, Coordinate(4, 0), water)
 
-        board.removeFluidSource(BeltEnd.CONSTANT_COMBINATOR, Coordinate(4, 0))
+        placer.removeFluidSource(BeltEnd.CONSTANT_COMBINATOR, Coordinate(4, 0))
 
         assertAll(
-            { assertNull(board.entityAt(Coordinate(2, 0))) },
-            { assertNull(board.entityAt(Coordinate(3, 0))) },
-            { assertNull(board.entityAt(Coordinate(4, 0))) },
+            { assertNull(placer.entityAt(Coordinate(2, 0))) },
+            { assertNull(placer.entityAt(Coordinate(3, 0))) },
+            { assertNull(placer.entityAt(Coordinate(4, 0))) },
         )
     }
 
     @Test
     fun aPipeOnlyMergesWithAForeignEndOnItsMouthSide() {
-        val board = newBoard()
+        val placer = testPlacer()
         // a water shaft end whose mouth faces south into a machine
-        board.placeEnd(water, Coordinate(4, 0), Direction.SOUTH, Io.OUTPUT)
+        placer.placeEnd(water, Coordinate(4, 0), Direction.SOUTH, Io.OUTPUT)
         // a plain water pipe joins on every side
-        board.placePipe(Coordinate(8, 0), water)
+        placer.placePipe(Coordinate(8, 0), water)
 
         assertAll(
             // beside the closed side the heavy oil may stand
-            { assertTrue(board.canPlacePipes(Coordinate(3, 0), heavyOil)) },
+            { assertTrue(placer.canPlacePipes(Coordinate(3, 0), heavyOil)) },
             // on the mouth side it would join the water network
-            { assertFalse(board.canPlacePipes(Coordinate(4, 1), heavyOil)) },
+            { assertFalse(placer.canPlacePipes(Coordinate(4, 1), heavyOil)) },
             // a plain pipe has no closed side
-            { assertFalse(board.canPlacePipes(Coordinate(7, 0), heavyOil)) },
+            { assertFalse(placer.canPlacePipes(Coordinate(7, 0), heavyOil)) },
         )
     }
 
     @Test
     fun aLinkLongerThanThePipeReachSplitsIntoRuns() {
-        val board = newBoard()
+        val placer = testPlacer()
 
-        val plan = board.tunnelPlan(water, Coordinate(0, 0), Coordinate(13, 0))
+        val plan = placer.tunnelPlan(water, Coordinate(0, 0), Coordinate(13, 0))
 
         assertAll(
             // the pipe-to-ground reach is 10, so the link needs a second run beyond it
@@ -232,9 +221,9 @@ class LayoutPlacementTest : BaseGameCtxTest() {
 
     @Test
     fun aLinkLongerThanThePipeReachSplitsIntoRuns2() {
-        val board = newBoard()
+        val placer = testPlacer()
 
-        val plan = board.tunnelPlan(water, Coordinate(0, 0), Coordinate(31, 0))
+        val plan = placer.tunnelPlan(water, Coordinate(0, 0), Coordinate(31, 0))
 
         assertAll(
             {
@@ -254,7 +243,7 @@ class LayoutPlacementTest : BaseGameCtxTest() {
 
     @Test
     fun aLinkLongerThanThePipeReachSplitsIntoRuns3() {
-        val board = newBoard()
+        val placer = testPlacer()
 
         assertTableOf(
             2 to 1,
@@ -274,7 +263,7 @@ class LayoutPlacementTest : BaseGameCtxTest() {
             39 to 4,
             40 to 4,
         ) { (dist, segments) ->
-            val plan = board.tunnelPlan(water, Coordinate(0, 0), Coordinate(dist, 0))
+            val plan = placer.tunnelPlan(water, Coordinate(0, 0), Coordinate(dist, 0))
 
             val segmentLengths = plan.runs.map { (f, t) -> (t.x - f.x) }.toSet()
             assertAll(
@@ -300,9 +289,9 @@ class LayoutPlacementTest : BaseGameCtxTest() {
 
     @Test
     fun aLinkLongerThanTheBeltReachSplitsIntoRunsOfThatTier() {
-        val board = newBoard()
+        val placer = testPlacer()
 
-        val plan = board.tunnelPlan(gear, Coordinate(0, 0), Coordinate(6, 0))
+        val plan = placer.tunnelPlan(gear, Coordinate(0, 0), Coordinate(6, 0))
 
         assertAll(
             // the belt tier's reach is 4, not the pipe's 10
@@ -321,27 +310,27 @@ class LayoutPlacementTest : BaseGameCtxTest() {
 
     @Test
     fun aSolidLinkIsLaidAsBeltsAndUndergroundBelts() {
-        val board = newBoard()
+        val placer = testPlacer()
 
-        board.placeTunnels(gear, Coordinate(0, 0), Coordinate(6, 0))
+        placer.placeTunnels(gear, Coordinate(0, 0), Coordinate(6, 0))
 
-        val input1 = board.entityAt(Coordinate(0, 0)) as UndergroundBeltEntity
-        val output1 = board.entityAt(Coordinate(3, 0)) as UndergroundBeltEntity
+        val input1 = placer.entityAt(Coordinate(0, 0)) as UndergroundBeltEntity
+        val output1 = placer.entityAt(Coordinate(3, 0)) as UndergroundBeltEntity
 
-        val input2 = board.entityAt(Coordinate(4, 0)) as UndergroundBeltEntity
-        val output2 = board.entityAt(Coordinate(6, 0)) as UndergroundBeltEntity
+        val input2 = placer.entityAt(Coordinate(4, 0)) as UndergroundBeltEntity
+        val output2 = placer.entityAt(Coordinate(6, 0)) as UndergroundBeltEntity
 
         assertAll(
             { assertEquals(Io.INPUT, input1.io) },
             { assertEquals(Io.OUTPUT, output1.io) },
-            { assertEquals(output1, board.undergroundOutputOf(input1)) },
+            { assertEquals(output1, placer.undergroundOutputOf(input1)) },
             { assertEquals(Direction.EAST, input1.direction) },
             { assertEquals(Direction.EAST, output1.direction) },
             { assertEquals(gear, input1.material) },
             { assertEquals(gear, output1.material) },
             { assertEquals(Io.INPUT, input2.io) },
             { assertEquals(Io.OUTPUT, output2.io) },
-            { assertEquals(output2, board.undergroundOutputOf(input2)) },
+            { assertEquals(output2, placer.undergroundOutputOf(input2)) },
             { assertEquals(Direction.EAST, input2.direction) },
             { assertEquals(Direction.EAST, output2.direction) },
             { assertEquals(gear, input2.material) },
@@ -351,21 +340,21 @@ class LayoutPlacementTest : BaseGameCtxTest() {
 
     @Test
     fun anUndergroundOutputFeedsTheNextRunDirectly() {
-        val board = newBoard()
+        val placer = testPlacer()
         // the first and last run still need a surface belt to feed and to empty onto
-        board.placeBelt(Coordinate(0, 0), gear, Direction.EAST)
-        board.placeTunnels(gear, Coordinate(1, 0), Coordinate(7, 0))
-        board.placeBelt(Coordinate(8, 0), gear, Direction.EAST)
+        placer.placeBelt(Coordinate(0, 0), gear, Direction.EAST)
+        placer.placeTunnels(gear, Coordinate(1, 0), Coordinate(7, 0))
+        placer.placeBelt(Coordinate(8, 0), gear, Direction.EAST)
 
-        assertEquals(emptyList(), validateLayout(board.placed))
+        assertEquals(emptyList(), validateLayout(placer.placed))
     }
 
     @Test
     fun aLinkOffTheRowOrColumnIsRejected() {
-        val board = newBoard()
+        val placer = testPlacer()
 
         assertFailsWith<IllegalArgumentException> {
-            board.tunnelPlan(water, Coordinate(0, 0), Coordinate(3, 4))
+            placer.tunnelPlan(water, Coordinate(0, 0), Coordinate(3, 4))
         }
     }
 }

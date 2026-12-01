@@ -31,8 +31,7 @@ area-specific facts are in the other knowledge files.
   directly. Fix a finding by extracting a named responsibility; only suppress a
   proven false positive, with a written reason. A constructor parameter read only by
   a property initializer stays a plain parameter: `private val` makes it a field no
-  method reads, which `UnusedPrivateProperty` fails on (e.g. `DeliveryRouter.imports`,
-  which only feeds `preparation`).
+  method reads, which `UnusedPrivateProperty` fails on.
 - `TooManyFunctions` allows 11 functions per file/class (Detekt default
   `allowedFunctionsPerFile`/`allowedFunctionsPerClass`). Extracting a long
   method's helpers into one file can replace its finding with a file-level one:
@@ -56,10 +55,10 @@ area-specific facts are in the other knowledge files.
   exhaustive) or carries semantics `Direction` cannot express (`PortFlow`,
   `BeltEnd`). A 1:1 rename adds a translation at every caller.
 - Split by responsibility, not by line count. The layout shows the target shape:
-  `LayoutBoard` owns the mutable grid/placement kernel, `LayoutRouter` the A*,
-  `UndergroundStretcher` the run growth, and `RowLayout` the ordered
-  pipeline. Components take the board (or plain data) instead of sharing a second
-  copy of the state.
+  `LayoutPlacer` owns the tile surface and the private grid kernel behind it,
+  `LayoutRouter` the A*, `UndergroundStretcher` the run growth, and `rowLayout`
+  the ordered pipeline. Components take the placer (or plain data) instead of
+  sharing a second copy of the state.
 - **An `internal` top-level declaration collides with a `private` one of the same
   name in the package.** Graduating a file-private constant to `internal` to share
   it broke `:compileKotlinJvm` with `REDECLARATION … EPSILON` against
@@ -75,11 +74,14 @@ area-specific facts are in the other knowledge files.
   was ignored, while `@file:Suppress(...)` before the package declaration worked for
   all four React `XProps` files and `BlueprintDialogProps.text`. Re-run the report
   after adding a suppression instead of assuming it took.
-- **`LongParameterList` ignores data-class constructors.** Detekt's default
-  `ignoreDataClasses: true` means a data class may carry many fields without a
-  finding. Use that for a genuine value object (`FactorySpec`, `Selection`,
-  `RowLanes`) where the fields belong together; do not convert an
-  arbitrary argument tuple into a data class just to silence the rule.
+- **`LongParameterList` is a `complexity` rule, and defaulted parameters do not
+  count.** It must sit under `complexity:` in `config/detekt/detekt.yml`;
+  `ignoreDefaultParameters: true` there makes an optional parameter free at the
+  call site. The default `ignoreDataClasses: true` stays, so a data class may
+  carry many fields without a finding. Use that for a genuine value object
+  (`FactorySpec`, `Selection`, `RowLanes`) where the fields belong together; do
+  not convert an arbitrary argument tuple into a data class just to silence the
+  rule.
 - **A file with one top-level declaration must be named after it.**
   `MatchingDeclarationName` flagged `LayoutTunnels.kt` once `Tunnels` was its only
   type; renaming the file (not suppressing the rule) is the fix. Files with several
@@ -122,14 +124,14 @@ area-specific facts are in the other knowledge files.
   worktree at the pre-change commit (`git worktree add /tmp/opencode/<name> HEAD`),
   copying the test in and comparing: identical hashes mean unchanged geometry and
   entity order. Remove the worktree when done.
-- Keep the ordered pipeline explicit. Stages are classes that take the board (or
+- Keep the ordered pipeline explicit. Stages are classes that take the placer (or
   plain data) and the shared state they own in their constructor; there is no
-  stage interface and no DI container, because the `build()` order is
+  stage interface and no DI container, because the pass order is
   load-bearing. A stage owns its state and exposes it to later stages
-  (`RowPlacer.rows`, `RowPlacer.placedRows`). State that several stages must mutate goes
+  (`RowPlacer.placedRows`). State that several stages must mutate goes
   in one small holder passed to each (`ImportExtension`), not a lambda or a
   copied value; a scalar several stages update (`poleWestBound`) is a property of
-  that holder, not a `var` on `RowLayout`.
+  that holder, not a `var` on `LayoutResult`.
 
 ## Git
 

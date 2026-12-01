@@ -36,8 +36,8 @@ internal data class RouteCosts(
 internal data class TunnelRules(
     /** Maximum length of a run, matching the prototype's `max_distance`. */
     val range: Int,
-    /** The underground entity this profile places. */
-    val undergroundType: String,
+    /** Whether this profile's runs ride as pipes instead of underground belts. */
+    val pipe: Boolean,
     /** Whether a tunnel may only be started over an obstacle (belts) or anywhere (pipes). */
     val tunnelOnlyWhenBlocked: Boolean,
     /**

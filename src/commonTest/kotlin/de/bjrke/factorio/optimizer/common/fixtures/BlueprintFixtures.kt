@@ -17,7 +17,6 @@ import de.bjrke.factorio.optimizer.common.model.RecipeIndex
 internal val BlueprintPlan.recipes: List<FactoryProduction>
     get() = rows.flatMap { it.productions }
 
-@Suppress("LongParameterList")
 fun production(
     recipe: Recipe,
     factory: Factory = Factory.ASSEMBLING_MACHINE_3,

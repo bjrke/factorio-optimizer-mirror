@@ -1,19 +1,20 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.route
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PIPE_UNDERGROUND_RANGE
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 
 /**
- * The weighted A* router shared by belts and pipes. It only asks the [board] what a tile holds and
+ * The weighted A* router shared by belts and pipes. It only asks the [placer] what a tile holds and
  * where the layout currently ends, so route costs stay independent of placement code.
  */
 internal class LayoutRouter(
-    private val board: LayoutBoard,
+    private val placer: LayoutPlacer,
     /** The layout's failure list; a route that only fits the wide box is recorded here. */
     private val failures: MutableList<LayoutIssue> = mutableListOf(),
 ) {
@@ -40,8 +41,8 @@ internal class LayoutRouter(
                 ),
             tunnels =
                 TunnelRules(
-                    range = board.undergroundRange,
-                    undergroundType = board.names.undergroundBelt,
+                    range = placer.logistics.undergroundRange,
+                    pipe = false,
                     tunnelOnlyWhenBlocked = true,
                     // keep a surface stretch between runs so a route can turn and surface cleanly
                     landingStraight = 2,
@@ -55,7 +56,7 @@ internal class LayoutRouter(
             tunnels =
                 TunnelRules(
                     range = PIPE_UNDERGROUND_RANGE,
-                    undergroundType = board.names.pipeToGround,
+                    pipe = true,
                     tunnelOnlyWhenBlocked = false,
                 ),
         )
@@ -98,11 +99,11 @@ internal class LayoutRouter(
      */
     fun route(request: RouteRequest): List<Coordinate>? {
         if (request.from == request.to) return emptyList()
-        if (!board.isFree(request.from)) {
+        if (!placer.isFree(request.from)) {
             failures += request.from.issue("route from ${request.from} (start not free)")
             return null
         }
-        return RouteSearch(board, request).find() ?: routeWide(request)
+        return RouteSearch(placer, request).find() ?: routeWide(request)
     }
 
     /**
@@ -110,7 +111,7 @@ internal class LayoutRouter(
      * layout must not depend on the extra room without anyone noticing.
      */
     private fun routeWide(request: RouteRequest): List<Coordinate>? {
-        val wide = RouteSearch(board, request, WIDE_ROUTE_MARGIN).find() ?: return null
+        val wide = RouteSearch(placer, request, WIDE_ROUTE_MARGIN).find() ?: return null
         val area = Area(request.from, request.to)
         failures += area.issue("route ${request.from} -> ${request.to} needed the wide search box")
         return wide

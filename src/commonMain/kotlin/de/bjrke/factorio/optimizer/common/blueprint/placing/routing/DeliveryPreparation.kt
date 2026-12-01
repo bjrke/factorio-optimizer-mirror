@@ -1,15 +1,17 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.routing
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.BeltEndConnector
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportFeed
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.LayoutStage
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowBelt
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.producerRow
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
@@ -67,30 +69,28 @@ internal class SolidDeliveries(val imports: List<Delivery>, val produced: List<D
  * later delivery needs. Routing the prepared deliveries belongs to [DeliveryRouter].
  */
 internal class DeliveryPreparation(
-    stage: LayoutStage,
+    private val placer: LayoutPlacer,
+    private val plan: BlueprintPlan,
     private val connector: BeltEndConnector,
     private val imports: ImportExtension,
-    private val beltEnd: BeltEnd,
     private val failures: MutableList<LayoutIssue> = mutableListOf(),
 ) {
-    private val board = stage.board
-    private val plan = stage.plan
-    private val rowPlacer = stage.rowPlacer
-    private val turnFeeds = MixedTurnFeeds(board) { material -> plan.producerOf(material) != null }
+
+    private val turnFeeds = MixedTurnFeeds(placer) { material -> plan.producerOf(material) != null }
 
     /**
      * Places every solid source up front and returns the deliveries to route, imports first. The
      * sinks' feeds are reserved first, then the sources are placed, so a long early route cannot
      * occupy a marker or producer outlet that a later delivery needs.
      */
-    fun prepareDeliveries(): SolidDeliveries {
-        val sinks = allSolidSinks()
+    fun prepareDeliveries(rows: List<Row>): SolidDeliveries {
+        val sinks = allSolidSinks(rows)
         for ((material, _, sink) in sinks) {
             reserve(sink.feed, material)
             // the feed takes its items from behind, so no other material's route may sit there
-            sink.heading?.let { board.reserve(sink.feed - it.step, material, approach = true) }
+            sink.heading?.let { placer.reserve(sink.feed - it.step, material, approach = true) }
         }
-        return prepareSolidDeliveries(sinks)
+        return prepareSolidDeliveries(rows, sinks)
     }
 
     private fun sinkOf(row: Row, belt: RowBelt): Sink =
@@ -144,11 +144,10 @@ internal class DeliveryPreparation(
         )
     }
 
-    private fun allSolidSinks(): List<Triple<Material, Row, Sink>> {
-        val inputBelts =
-            rowPlacer.placedRows.flatMap { row ->
-                row.belts.filter { it.io == Io.INPUT }.map { row to it }
-            }
+    private fun allSolidSinks(rows: List<Row>): List<Triple<Material, Row, Sink>> {
+        val inputBelts = rows.flatMap { row ->
+            row.belts.filter { it.io == Io.INPUT }.map { row to it }
+        }
         val sideLoadFeeds = turnFeeds.sideLoadFeeds(inputBelts)
         val uniqueHeadOn = turnFeeds.uniqueHeadOn(inputBelts, sideLoadFeeds)
         return inputBelts.flatMapIndexed { index, (row, belt) ->
@@ -184,12 +183,15 @@ internal class DeliveryPreparation(
      * consumers split off that belt later. An import gets one belt connector per sink, so unrelated
      * consumers are not tied to one long shared belt.
      */
-    private fun prepareSolidDeliveries(sinks: List<Triple<Material, Row, Sink>>): SolidDeliveries {
+    private fun prepareSolidDeliveries(
+        rows: List<Row>,
+        sinks: List<Triple<Material, Row, Sink>>,
+    ): SolidDeliveries {
         val grouped = sinks.groupBy { it.first }.entries.sortedBy { it.key.name }
         // use the plan's own source list, so the layout and the reported plan cannot disagree
         val imports = grouped.filter { it.key in plan.sourceMaterials }
         val produced = grouped.filter { it.key !in plan.sourceMaterials }
-        return SolidDeliveries(importDeliveries(imports), producedDeliveries(produced))
+        return SolidDeliveries(importDeliveries(imports), producedDeliveries(rows, produced))
     }
 
     private fun importDeliveries(
@@ -201,9 +203,10 @@ internal class DeliveryPreparation(
     }
 
     private fun producedDeliveries(
+        rows: List<Row>,
         produced: List<Map.Entry<Material, List<Triple<Material, Row, Sink>>>>,
     ) = produced.flatMap { (material, list) ->
-        val producerRow = rowPlacer.producerRow(material)
+        val producerRow = rows.producerRow(plan, material)
         if (producerRow == null) {
             failures +=
                 list
@@ -290,15 +293,15 @@ internal class DeliveryPreparation(
         reserve(start, material)
         imports.importFeeds += ImportFeed(material, start, sink.feed)
         // a chest marker is powered, so its poles may sit in the import extension
-        if (!beltEnd.isChest) imports.poleWestBound = maxOf(imports.poleWestBound, start.x)
+        if (!connector.isChest) imports.poleWestBound = maxOf(imports.poleWestBound, start.x)
         imports.compactionWestBound = maxOf(imports.compactionWestBound, sink.target.x)
         return start
     }
 
-    private fun isFree(coordinate: Coordinate) = board.isFree(coordinate)
+    private fun isFree(coordinate: Coordinate) = placer.isFree(coordinate)
 
     private fun reserve(coordinate: Coordinate, material: Material) =
-        board.reserve(coordinate, material)
+        placer.reserve(coordinate, material)
 }
 
 /** The merge group the trimmer and compaction must keep together, including its U-turn feed. */

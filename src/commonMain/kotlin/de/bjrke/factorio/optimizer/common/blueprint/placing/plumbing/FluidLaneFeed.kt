@@ -2,7 +2,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FIRST_MACHINE_X
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FluidLane
@@ -54,11 +54,11 @@ internal class LaneConnection(
  * differs.
  */
 internal class FluidLaneFeed(
-    board: LayoutBoard,
+    placer: LayoutPlacer,
     private val imports: ImportExtension,
     beltEnd: BeltEnd,
 ) {
-    private val placer = FluidLanePlacer(board, imports, beltEnd)
+    private val lanePlacer = FluidLanePlacer(placer, imports, beltEnd)
     private val model = RowFluidLane()
 
     /** The port tiles the lanes carry a fluid to, and the fluid each of them carries. */
@@ -99,7 +99,7 @@ internal class FluidLaneFeed(
                     for ((depth, fluid) in model.fluids(row, side).withIndex()) {
                         val laneRow = model.laneRow(row, side, depth)
                         val lane = FluidLane.of(laneRow, fluid.ports, side)
-                        add(LaneSpec(row, fluid.io, side, placer.plan(lane, fluid.material)))
+                        add(LaneSpec(row, fluid.io, side, lanePlacer.plan(lane, fluid.material)))
                     }
                 }
             }
@@ -127,7 +127,7 @@ internal class FluidLaneFeed(
                 else LaneOutlet.Import(Coordinate(markerEast, laneRow))
             // a shared column keeps every import marker east aligned; a port of a lane that cannot
             // place is reported by the feeder, like a shaft the lane had to leave out
-            val placed = placer.place(spec.planned, spec.side, spec.io, outlet) ?: continue
+            val placed = lanePlacer.place(spec.planned, spec.side, spec.io, outlet) ?: continue
             for (port in placed) laneFeeds[port] = spec.planned.material
             placedLanes +=
                 PlacedLaneRecord(
@@ -152,7 +152,7 @@ internal class FluidLaneFeed(
         val start = minOf(IMPORT_MARKER_EAST, specs.minOf { it.planned.lane.head.x - 3 })
         return (start downTo IMPORT_FEED).firstOrNull { east ->
             specs.all { spec ->
-                placer.fits(
+                lanePlacer.fits(
                     spec.planned,
                     LaneOutlet.Import(Coordinate(east, spec.planned.lane.laneRow)),
                 )

@@ -2,9 +2,10 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.routing
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltLikeEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.fluidSourceTiles
 import de.bjrke.factorio.optimizer.common.blueprint.layout.rebuildTunnels
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
@@ -31,12 +32,13 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
  * occupies `column - connector.width until column`.
  */
 internal class ImportTrimmer(
-    private val board: LayoutBoard,
+    private val placer: LayoutPlacer,
     private val connector: BeltEndConnector,
     private val beltEnd: BeltEnd,
     private val imports: ImportExtension,
 ) {
-    private val fluidLinker = FluidFeedLinker(board, beltEnd, imports)
+
+    private val fluidLinker = FluidFeedLinker(placer, beltEnd, imports)
 
     fun trim() {
         // a mixed feed that turns before its lane cannot be trimmed; it must not drag the common
@@ -69,7 +71,7 @@ internal class ImportTrimmer(
             if (trimmedColumn == null) emptySet() else trimmable.toSet(),
         )
         // the old connector marks are gone; re-index the tunnels before stretching
-        board.rebuildTunnels()
+        placer.rebuildTunnels()
     }
 
     /**
@@ -78,17 +80,17 @@ internal class ImportTrimmer(
      */
     private fun trimSolid(feeds: List<ImportFeed>, common: Int): Boolean {
         val width = connector.width
-        val saved = board.placed.toList()
+        val saved = placer.placed.toList()
         for (feed in feeds) {
             val (sx, sy) = feed.start
             for (x in (sx - width) until common) {
-                board.removeAt(Coordinate(x, sy))
+                placer.removeAt(Coordinate(x, sy))
             }
             connector.placeSolidConnector(feed.material, common, sy, input = true)
-            board.reserve(Coordinate(common, sy), feed.material)
+            placer.reserve(Coordinate(common, sy), feed.material)
         }
-        if (validateLayout(board.placed).isEmpty()) return true
-        board.replaceAll(saved)
+        if (validateLayout(placer.placed).isEmpty()) return true
+        placer.replaceAll(saved)
         return false
     }
 
@@ -104,7 +106,7 @@ internal class ImportTrimmer(
         val fluidTiles = buildSet {
             for (feed in imports.fluidFeeds) addAll(fluidSourceTiles(feed.source, beltEnd))
         }
-        return board.placed
+        return placer.placed
             .mapNotNull { entity ->
                 when {
                     entity.area.endX <= IMPORT_FEED -> null
@@ -149,8 +151,8 @@ internal class ImportTrimmer(
      */
     private fun laneTile(feed: ImportFeed): Coordinate? {
         val feedTile = Coordinate(feed.feed.x, feed.feed.y)
-        val belt = board.entityAt(feedTile) as? BeltEntity ?: return null
-        val target = board.entityAt(feedTile + belt.direction.step) as? BeltEntity ?: return null
+        val belt = placer.entityAt(feedTile) as? BeltEntity ?: return null
+        val target = placer.entityAt(feedTile + belt.direction.step) as? BeltEntity ?: return null
         // a mixed merge tile contains both feeder materials; a lane head contains its one
         return if (target.hasMaterial(feed.material)) target.area.topLeft else null
     }
@@ -166,7 +168,7 @@ internal class ImportTrimmer(
         var end = feed.feed.x
         var straight = true
         for (x in feed.start.x..feed.feed.x) {
-            val belt = board.entityAt(Coordinate(x, feed.start.y)) as? BeltEntity
+            val belt = placer.entityAt(Coordinate(x, feed.start.y)) as? BeltEntity
             when {
                 belt == null || belt.material != feed.material -> straight = false
                 belt.direction == EAST -> {}

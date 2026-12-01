@@ -1,8 +1,9 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.routing
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidSource
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidSourceLink
 import de.bjrke.factorio.optimizer.common.blueprint.layout.removeFluidSource
@@ -30,7 +31,7 @@ import de.bjrke.factorio.optimizer.common.core.model.east
  * the pipe), which keeps the previous marker and link.
  */
 internal class FluidFeedLinker(
-    private val board: LayoutBoard,
+    private val placer: LayoutPlacer,
     private val beltEnd: BeltEnd,
     private val imports: ImportExtension,
 ) {
@@ -48,11 +49,11 @@ internal class FluidFeedLinker(
             pin(feed, markerEast)
             return
         }
-        val saved = board.placed.toList()
+        val saved = placer.placed.toList()
         removeSource(feed)
         placeSource(feed, markerEast)
-        if (validateLayout(board.placed).isNotEmpty()) {
-            board.replaceAll(saved)
+        if (validateLayout(placer.placed).isNotEmpty()) {
+            placer.replaceAll(saved)
             return
         }
         feed.source = Coordinate(markerEast, feed.row)
@@ -62,15 +63,15 @@ internal class FluidFeedLinker(
 
     /** Removes the source block and the run that joins it to the lane head. */
     private fun removeSource(feed: FluidFeed) {
-        board.removeFluidSource(beltEnd, feed.source)
-        board.removeFluidSourceLink(feed.material, feed.source, feed.head)
+        placer.removeFluidSource(beltEnd, feed.source)
+        placer.removeFluidSourceLink(feed.material, feed.source, feed.head)
     }
 
     /** Places the source block at [markerEast] and the walkable link to the lane head. */
     private fun placeSource(feed: FluidFeed, markerEast: Int) {
         val end = Coordinate(markerEast, feed.row)
-        board.placeFluidSource(beltEnd, end, feed.material, feed.io)
-        board.placeFluidSourceLink(feed.material, end, feed.head)
+        placer.placeFluidSource(beltEnd, end, feed.material, feed.io)
+        placer.placeFluidSourceLink(feed.material, end, feed.head)
     }
 
     /** Pins the marker block, the link and the head (plus the lane behind it) at one column. */
@@ -80,6 +81,6 @@ internal class FluidFeedLinker(
             imports.pinnedImportTiles += Coordinate(x, feed.row)
         }
         val next = feed.head.east()
-        if (board.entityAt(next) is Plumbing) imports.pinnedImportTiles += next
+        if (placer.entityAt(next) is Plumbing) imports.pinnedImportTiles += next
     }
 }

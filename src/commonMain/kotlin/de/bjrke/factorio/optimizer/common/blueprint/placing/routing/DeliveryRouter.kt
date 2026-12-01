@@ -1,19 +1,22 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.routing
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.ConveyorEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeSurface
-import de.bjrke.factorio.optimizer.common.blueprint.layout.reserveRow
 import de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing.drainColumnWest
+import de.bjrke.factorio.optimizer.common.blueprint.placing.route.LayoutRouter
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.BeltEndConnector
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.placePath
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.LayoutStage
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.producerRow
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
@@ -34,31 +37,27 @@ private const val ROUTE_ATTEMPTS = 4
  * import deliveries.
  */
 internal class DeliveryRouter(
-    stage: LayoutStage,
+    private val placer: LayoutPlacer,
+    private val plan: BlueprintPlan,
+    private val router: LayoutRouter,
     private val connector: BeltEndConnector,
     private val imports: ImportExtension,
-    // beltEnd only feeds the preparation stage, so it stays a plain constructor parameter
-    beltEnd: BeltEnd,
     private val failures: MutableList<LayoutIssue>,
 ) {
-    private val board = stage.board
-    private val plan = stage.plan
-    private val rowPlacer = stage.rowPlacer
-    private val router = stage.router
 
     private val networks = DeliveryNetworks(plan.beltMaterials)
-    private val rules = BeltRouteRules(board)
-    private val splits = SplitDeliveryRouter(board, router, networks, rules, failures)
+    private val rules = BeltRouteRules(placer)
+    private val splits = SplitDeliveryRouter(placer, router, networks, rules, failures)
 
     /** Places the sinks and sources; [prepareDeliveries] delegates to it. */
-    private val preparation = DeliveryPreparation(stage, connector, imports, beltEnd, failures)
+    private val preparation = DeliveryPreparation(placer, plan, connector, imports, failures)
 
     /**
      * Places every solid source up front and returns the deliveries to route. The sinks' feeds are
      * reserved first, then the sources are placed, so a long early route cannot occupy a marker or
      * producer outlet that a later delivery needs.
      */
-    fun prepareDeliveries(): SolidDeliveries = preparation.prepareDeliveries()
+    fun prepareDeliveries(rows: List<Row>): SolidDeliveries = preparation.prepareDeliveries(rows)
 
     /**
      * Routes the imported inputs before any produced delivery. An import gets the direct path along
@@ -100,16 +99,16 @@ internal class DeliveryRouter(
         sink: Sink,
         load: LaneLoad? = null,
     ): Boolean {
-        if (!board.isFree(start)) {
+        if (!placer.isFree(start)) {
             failures += start.issue("${material.name} from $start (start blocked)")
             return false
         }
         if (start == sink.feed) {
             val heading = sink.heading ?: direction
             if (load != null && !material.isFluid) {
-                board.placeBelt(sink.feed, load, heading)
+                placer.placeBelt(sink.feed, load, heading)
             } else {
-                board.placeSurface(material, sink.feed, heading)
+                placer.placeSurface(material, sink.feed, heading)
             }
             return true
         }
@@ -129,7 +128,7 @@ internal class DeliveryRouter(
                 add(start)
                 addAll(segment)
             }
-            val conflicts = placePath(board, material, nodes, sink.heading, load)
+            val conflicts = placer.placePath(material, nodes, sink.heading, load)
             if (conflicts.isEmpty()) {
                 networks.record(material, nodes, sink)
                 return true
@@ -145,14 +144,14 @@ internal class DeliveryRouter(
     }
 
     /** Reserves the product row east of its placed belt, before any route runs. */
-    fun reserveTargetOutput() {
+    fun reserveTargetOutput(rows: List<Row>) {
         val targetMaterial = plan.target
         if (targetMaterial.isFluid) return
-        val row = rowPlacer.producerRow(targetMaterial)
+        val row = rows.producerRow(plan, targetMaterial)
         val outputBelt =
             row?.belts?.firstOrNull { it.io == Io.OUTPUT && it.material == targetMaterial }
                 ?: return
-        board.reserveRow(outputBelt.y, row.right + 1, targetMaterial)
+        placer.reserveRow(outputBelt.y, row.right + 1, targetMaterial)
     }
 
     /**
@@ -162,29 +161,29 @@ internal class DeliveryRouter(
      * of it must not. The east markers align on that edge, whatever their width. A cheat sink is
      * one tile, so the loader takes its column.
      */
-    fun placeTargetOutput() {
+    fun placeTargetOutput(rows: List<Row>) {
         val targetMaterial = plan.target
         // a fluid target leaves through the pipe outlet the feeder hands to the output pass
         if (targetMaterial.isFluid) return
-        val row = rowPlacer.producerRow(targetMaterial)
+        val row = rows.producerRow(plan, targetMaterial)
         val endBelt =
-            board.placed
+            placer.placed
                 .filterIsInstance<BeltEntity>()
                 .filter { it.material == targetMaterial }
                 .maxByOrNull { it.area.endX }
                 ?: run {
                     val area =
-                        row?.box ?: board.placed.map { it.area }.boundingBox() ?: Area(0, 0, 1, 1)
+                        row?.box ?: placer.placed.map { it.area }.boundingBox() ?: Area(0, 0, 1, 1)
                     failures += area.issue("${targetMaterial.name} has no output belt on its row")
                     return
                 }
         val rowY = endBelt.area.y
         val east =
-            board.drainColumnWest(imports.drainOutlets.mapTo(mutableSetOf()) { it.material })
+            placer.drainColumnWest(imports.drainOutlets.mapTo(mutableSetOf()) { it.material })
                 ?: run {
                     // no drain marker sets the column: the connector is the eastmost entity
-                    var column = board.endX
-                    while (!board.isFree(Coordinate(column - 1, rowY))) column++
+                    var column = placer.endX
+                    while (!placer.isFree(Coordinate(column - 1, rowY))) column++
                     column
                 }
         val connectorEnd = east + connector.width
@@ -203,7 +202,7 @@ internal class DeliveryRouter(
             )
         }
         val eastOfConnector =
-            board.placed.filterIsInstance<ConveyorEntity>().filter { it.area.x >= connectorEnd }
+            placer.placed.filterIsInstance<ConveyorEntity>().filter { it.area.x >= connectorEnd }
         if (eastOfConnector.isNotEmpty()) {
             val area = eastOfConnector.map { it.area }.boundingBox() ?: endBelt.area
             failures += area.issue("${targetMaterial.name} has a belt east of its output connector")
@@ -226,13 +225,13 @@ internal class DeliveryRouter(
         endBelt: BeltEntity,
     ): BeltEntity {
         val onConnector =
-            board.placed.filterIsInstance<BeltEntity>().filter {
+            placer.placed.filterIsInstance<BeltEntity>().filter {
                 it.material == targetMaterial &&
                     it.area.y == rowY &&
                     it.area.x in east until connectorEnd
             }
-        for (belt in onConnector) board.removeAt(belt.area.topLeft)
-        return board.placed
+        for (belt in onConnector) placer.removeAt(belt.area.topLeft)
+        return placer.placed
             .filterIsInstance<BeltEntity>()
             .filter { it.material == targetMaterial }
             .maxByOrNull { it.area.endX } ?: endBelt

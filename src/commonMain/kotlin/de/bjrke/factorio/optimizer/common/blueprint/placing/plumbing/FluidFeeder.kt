@@ -2,14 +2,19 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.canPlacePipes
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isReserved
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidSource
+import de.bjrke.factorio.optimizer.common.blueprint.placing.route.LayoutRouter
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.placePath
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.DrainOutlet
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.LayoutStage
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.PlacedMachine
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowFluidLane
@@ -40,17 +45,15 @@ import kotlin.math.abs
  * [placeDrains] and leaves on the shared output column [FluidOutputColumn] builds.
  */
 internal class FluidFeeder(
-    stage: LayoutStage,
+    private val placer: LayoutPlacer,
+    private val plan: BlueprintPlan,
+    private val router: LayoutRouter,
     private val beltEnd: BeltEnd,
     private val imports: ImportExtension,
     private val failures: MutableList<LayoutIssue>,
 ) {
-    private val board = stage.board
-    private val plan = stage.plan
-    private val rowPlacer = stage.rowPlacer
-    private val router = stage.router
-    private val lanes = FluidLaneFeed(board, imports, beltEnd)
 
+    private val lanes = FluidLaneFeed(placer, imports, beltEnd)
     /** The recipe-to-port assignment, shared with [FluidLaneFeed] and read here for the reports. */
     private val model = RowFluidLane()
 
@@ -60,11 +63,11 @@ internal class FluidFeeder(
      * route. A machine's output on a side edge is skipped here, because [placeDrains] drains it
      * like the plan target's output.
      */
-    fun placeImports() {
+    fun placeImports(rows: List<Row>) {
         // the row lanes go in first: they are placed before any solid import, so a route cannot
         // take a tile of one, and every port a lane reaches is left to the lane
-        lanes.place(rowPlacer.placedRows)
-        for (row in rowPlacer.placedRows) {
+        lanes.place(rows)
+        for (row in rows) {
             for (machine in row.machines) {
                 reportMissingInputs(row, machine)
                 reportMissingOutputs(row, machine)
@@ -124,7 +127,7 @@ internal class FluidFeeder(
             // beside it and prepend both, so the first step may already dive; the start heads away
             // from the tail, so a tunnel entrance keeps its mouth on the tail's side. East is the
             // direct side; when it is taken the link leaves from the north or south side.
-            val starts = board.outletStarts(tail, connection.material)
+            val starts = placer.outletStarts(tail, connection.material)
             if (starts.isEmpty()) {
                 failures +=
                     tail
@@ -138,7 +141,7 @@ internal class FluidFeeder(
             }
 
             val path =
-                board.routeFrom(router, tail, starts, connection.feedTail, connection.material)
+                placer.routeFrom(router, tail, starts, connection.feedTail, connection.material)
             if (path == null) {
                 failures +=
                     Area(tail, connection.feedTail)
@@ -149,7 +152,7 @@ internal class FluidFeeder(
                 continue
             }
 
-            placePath(board, connection.material, path)
+            placer.placePath(connection.material, path)
         }
     }
 
@@ -162,8 +165,8 @@ internal class FluidFeeder(
      * of left as a stub, and a machine without a port table (the offshore pump, a pumpjack) has no
      * port and needs no drain.
      */
-    fun placeDrains() {
-        for (row in rowPlacer.placedRows) {
+    fun placeDrains(rows: List<Row>) {
+        for (row in rows) {
             for (machine in row.machines) {
                 for (material in model.outputMaterials(machine)) {
                     if (lanes.portFor(row, machine, material, Io.OUTPUT) != null) continue
@@ -191,9 +194,9 @@ internal class FluidFeeder(
         // A turned neighbour puts its matching result box on the shared edge, so a touching pair
         // connects directly and needs no pipe between them.
         if (connectsToNeighbour(row, machine, material, port)) return
-        val existing = board.entityAt(port)
+        val existing = placer.entityAt(port)
         if (existing is Plumbing && existing.material == material) return
-        val coordinate = port.takeIf { board.isFree(it) && !board.isReserved(it) }
+        val coordinate = port.takeIf { placer.isFree(it) && !placer.isReserved(it) }
         if (coordinate == null) {
             failures +=
                 machine
@@ -210,7 +213,7 @@ internal class FluidFeeder(
             imports.drainOutlets += DrainOutlet(coordinate, coordinate, material)
             return
         }
-        board.reserve(coordinate, material)
+        placer.reserve(coordinate, material)
         val source =
             fluidMarker(
                 material,
@@ -218,8 +221,8 @@ internal class FluidFeeder(
                 io = Io.OUTPUT,
                 edge = edge,
             )
-        board.reserve(source, material)
-        val segment = board.fluidRoute(router, source, EAST, coordinate, material)
+        placer.reserve(source, material)
+        val segment = placer.fluidRoute(router, source, EAST, coordinate, material)
         if (segment == null) {
             failures +=
                 coordinate.issue(
@@ -228,7 +231,7 @@ internal class FluidFeeder(
                 )
             return
         }
-        placePath(board, material, listOf(source) + segment)
+        placer.placePath(material, listOf(source) + segment)
     }
 
     /**
@@ -292,13 +295,13 @@ internal class FluidFeeder(
         var row = target.y
         while (
             row in imports.markerRows ||
-                !(firstColumn..source.x).all { board.canPlacePipes(Coordinate(it, row), material) }
+                !(firstColumn..source.x).all { placer.canPlacePipes(Coordinate(it, row), material) }
         ) row += step
         imports.markerRows += row
         // the cheat variant replaces the label with a single infinity pipe: a filter supplies the
         // fluid, while an unfiltered pipe deletes it, which is what a sink needs
         val end = Coordinate(source.x - 1, row)
-        board.placeFluidSource(beltEnd, end, material, io)
+        placer.placeFluidSource(beltEnd, end, material, io)
         imports.compactionWestBound = maxOf(imports.compactionWestBound, target.x)
         return Coordinate(source.x, row)
     }

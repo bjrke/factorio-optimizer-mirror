@@ -1,18 +1,16 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.routing
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutNames
-import de.bjrke.factorio.optimizer.common.blueprint.placing.route.LayoutRouter
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
+import de.bjrke.factorio.optimizer.common.blueprint.layout.reservedMaterialAt
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.BeltEndConnector
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.LayoutStage
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlacer
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlanner
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.placerArea
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.logistics
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Io
@@ -30,7 +28,6 @@ import de.bjrke.factorio.optimizer.common.fixtures.uraniumFuelCell
 import de.bjrke.factorio.optimizer.common.fixtures.uraniumFuelCellRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.uraniumProcessingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.uraniumRoundsMagazineRecipe
-import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
 import de.bjrke.test.assertAll
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,8 +40,7 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
     @Test
     fun everyProductStartsOnItsOwnOutputBelt() {
         val plan = twoProductPlan()
-        val (board, planner, rowPlacer) = place(plan)
-        val stage = LayoutStage(board, plan, planner, rowPlacer, LayoutRouter(board))
+        val (placer, rowPlacer) = place(plan)
         val producer = rowPlacer.placedRows.first()
         val expected =
             producer.belts
@@ -53,12 +49,12 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
 
         val deliveries =
             DeliveryPreparation(
-                    stage,
-                    BeltEndConnector(board, BeltEnd.CONSTANT_COMBINATOR),
+                    placer,
+                    plan,
+                    BeltEndConnector(placer, BeltEnd.CONSTANT_COMBINATOR),
                     ImportExtension(),
-                    BeltEnd.CONSTANT_COMBINATOR,
                 )
-                .prepareDeliveries()
+                .prepareDeliveries(rowPlacer.placedRows)
 
         assertEquals(
             expected,
@@ -101,41 +97,39 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
 
     /** Runs [DeliveryPreparation] on [plan] and returns the failures it reported. */
     private fun preparedFailures(plan: BlueprintPlan): MutableList<LayoutIssue> {
-        val (board, planner, rowPlacer) = place(plan)
-        val stage = LayoutStage(board, plan, planner, rowPlacer, LayoutRouter(board))
+        val (placer, rowPlacer) = place(plan)
         val failures = mutableListOf<LayoutIssue>()
         DeliveryPreparation(
-                stage,
-                BeltEndConnector(board, BeltEnd.CONSTANT_COMBINATOR),
+                placer,
+                plan,
+                BeltEndConnector(placer, BeltEnd.CONSTANT_COMBINATOR),
                 ImportExtension(),
-                BeltEnd.CONSTANT_COMBINATOR,
                 failures,
             )
-            .prepareDeliveries()
+            .prepareDeliveries(rowPlacer.placedRows)
         return failures
     }
 
     @Test
     fun aForeignRouteMayNotTakeTheApproachTileOfAFeed() {
         val plan = twoProductPlan()
-        val (board, planner, rowPlacer) = place(plan)
-        val stage = LayoutStage(board, plan, planner, rowPlacer, LayoutRouter(board))
+        val (placer, rowPlacer) = place(plan)
         val delivery =
             DeliveryPreparation(
-                    stage,
-                    BeltEndConnector(board, BeltEnd.CONSTANT_COMBINATOR),
+                    placer,
+                    plan,
+                    BeltEndConnector(placer, BeltEnd.CONSTANT_COMBINATOR),
                     ImportExtension(),
-                    BeltEnd.CONSTANT_COMBINATOR,
                 )
-                .prepareDeliveries()
+                .prepareDeliveries(rowPlacer.placedRows)
                 .produced
                 .first()
         val heading = assertNotNull(delivery.sink.heading)
         val approach = delivery.sink.feed - heading.step
-        val rules = BeltRouteRules(board)
+        val rules = BeltRouteRules(placer)
 
         assertAll(
-            { assertEquals(delivery.material, board.reservedMaterialAt(approach)) },
+            { assertEquals(delivery.material, placer.reservedMaterialAt(approach)) },
             { assertTrue(rules.allowed(delivery.material, delivery.sink)(approach, heading)) },
             { assertFalse(rules.allowed(Material("foreign"), delivery.sink)(approach, heading)) },
         )
@@ -158,19 +152,12 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
         )
     }
 
-    /** The board a plan's rows need, already placed into it; it is sized from the row plan. */
-    private fun place(plan: BlueprintPlan): Triple<LayoutBoard, RowPlanner, RowPlacer> {
-        val names =
-            LayoutNames(
-                logistics.belt.identifier,
-                logistics.inserter.identifier,
-                InserterTier.LONG_HANDED_INSERTER.identifier,
-            )
-        val planner = RowPlanner(plan, logistics)
-        val rowPlacer = RowPlacer(plan, logistics, planner, names)
+    /** The placer a plan's rows need, with the rows already placed into it. */
+    private fun place(plan: BlueprintPlan): Pair<LayoutPlacer, RowPlacer> {
+        val rowPlacer = RowPlacer(plan, logistics)
         val rows = rowPlacer.plan()
-        val board = rowPlacer.board(rows, 9, logistics::fluidTemperature)
-        rowPlacer.place(rows, board)
-        return Triple(board, planner, rowPlacer)
+        val placer = LayoutPlacer(placerArea(rows), logistics)
+        rowPlacer.place(rows, placer)
+        return placer to rowPlacer
     }
 }

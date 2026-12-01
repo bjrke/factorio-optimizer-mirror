@@ -1,8 +1,8 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.compaction
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIndex
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
@@ -20,7 +20,7 @@ private const val MAX_COMPACTION_PASSES = 256
  * preferred one has no corridor, the other is used.
  */
 internal class CompactionPass(
-    private val board: LayoutBoard,
+    private val placer: LayoutPlacer,
     private val beltEnd: BeltEnd,
     private val imports: ImportExtension,
 ) {
@@ -33,7 +33,7 @@ internal class CompactionPass(
         var preferVertical = true
         repeat(MAX_COMPACTION_PASSES) {
             // one grid for both orientations; nothing changes between the two calls
-            val index = LayoutIndex(board.placed.toList())
+            val index = LayoutIndex(placer.placed.toList())
             val vertical =
                 nextCompaction(
                     index,
@@ -51,12 +51,12 @@ internal class CompactionPass(
             val chosen = nextCorridor(vertical, horizontal, preferVertical) ?: return
             // a rejected corridor also hands the next pass to the other orientation
             preferVertical = chosen.orientation == SeamOrientation.HORIZONTAL
-            val saved = board.placed.toList()
-            board.replaceAll(chosen.entities)
+            val saved = placer.placed.toList()
+            placer.replaceAll(chosen.entities)
             // a corridor can expose a longer underground run; grow it again before the next one
-            UndergroundStretcher(board).stretchAll()
-            if (validateLayout(board.placed).isNotEmpty()) {
-                board.replaceAll(saved)
+            UndergroundStretcher(placer).stretchAll()
+            if (validateLayout(placer.placed).isNotEmpty()) {
+                placer.replaceAll(saved)
                 val rejected =
                     if (chosen.orientation == SeamOrientation.VERTICAL) rejectedVertical
                     else rejectedHorizontal

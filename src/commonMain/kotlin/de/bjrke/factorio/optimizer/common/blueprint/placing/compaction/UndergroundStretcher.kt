@@ -1,7 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.compaction
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
-import de.bjrke.factorio.optimizer.common.blueprint.layout.endName
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InserterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
@@ -13,9 +12,10 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.isSingleMaterial
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.hasTunnel
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeTunnel
-import de.bjrke.factorio.optimizer.common.blueprint.layout.range
+import de.bjrke.factorio.optimizer.common.blueprint.layout.rangeOf
 import de.bjrke.factorio.optimizer.common.blueprint.layout.undergroundOutputOf
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Io.INPUT
@@ -27,12 +27,12 @@ import de.bjrke.factorio.optimizer.common.core.model.manhattanDist
  * after all feeding and before electricity, so it may rewrite belts and pipes; a run only grows by
  * swallowing the plain belts/pipes of its own material that already continue it.
  */
-internal class UndergroundStretcher(private val board: LayoutBoard) {
+internal class UndergroundStretcher(private val placer: LayoutPlacer) {
 
     fun stretchAll() {
         val protected = portTiles() + inserterTiles()
         for (input in
-            board.placed.filterIsInstance<UndergroundEntity>().filter { it.io == INPUT }) {
+            placer.placed.filterIsInstance<UndergroundEntity>().filter { it.io == INPUT }) {
             // the import connector is a fixed marker or chest, not a route to stretch
             if (isConnectorTunnel(input)) continue
             stretchRun(input, protected)
@@ -44,7 +44,7 @@ internal class UndergroundStretcher(private val board: LayoutBoard) {
      * short inserter reaches one tile either side, a long inserter two.
      */
     private fun inserterTiles() = buildSet {
-        for (inserter in board.placed.filterIsInstance<InserterEntity>()) {
+        for (inserter in placer.placed.filterIsInstance<InserterEntity>()) {
             val reach = if (inserter.long) 2 else 1
             for (distance in 1..reach) {
                 add(inserter.area.topLeft + inserter.direction.step * distance)
@@ -59,9 +59,9 @@ internal class UndergroundStretcher(private val board: LayoutBoard) {
      * lane port is a pipe-to-ground, which [RunGrowth] never swallows anyway.
      */
     private fun portTiles() = buildSet {
-        for (machine in board.placed.filterIsInstance<MachineEntity>()) {
+        for (machine in placer.placed.filterIsInstance<MachineEntity>()) {
             for (neighbor in machine.area.neighbors()) {
-                if (board.entityAt(neighbor) is PipeEntity) add(neighbor)
+                if (placer.entityAt(neighbor) is PipeEntity) add(neighbor)
             }
         }
     }
@@ -71,15 +71,15 @@ internal class UndergroundStretcher(private val board: LayoutBoard) {
      * is the connector's label or inserter, not a plain belt the run could swallow.
      */
     private fun isConnectorTunnel(input: UndergroundEntity): Boolean {
-        val after = board.entityAt(input.area.topLeft.east())
+        val after = placer.entityAt(input.area.topLeft.east())
         return after is MarkerEntity || after is InserterEntity
     }
 
     private fun stretchRun(input: UndergroundEntity, protected: Set<Coordinate>) {
-        if (input !in board.placed) return
-        val output = board.undergroundOutputOf(input) ?: return
+        if (input !in placer.placed) return
+        val output = placer.undergroundOutputOf(input) ?: return
         RunGrowth(
-                board,
+                placer,
                 input,
                 output.area.topLeft,
                 protected,
@@ -95,42 +95,42 @@ internal class UndergroundStretcher(private val board: LayoutBoard) {
  * swallowed tiles become part of the run.
  */
 private class RunGrowth(
-    private val board: LayoutBoard,
+    private val placer: LayoutPlacer,
     input: UndergroundEntity,
     private val outputTile: Coordinate,
     /** Tiles the run must leave on the surface: machine ports and inserter pickup/drop tiles. */
     private val protected: Set<Coordinate>,
 ) {
+
     private val inputTile = input.area.topLeft
     private val direction = input.direction
     private val material = input.material
     private val load = (input as? UndergroundBeltEntity)?.load
     private val step = direction.step
     private val backward = step * -1
-    private val budget = board.range(material) - inputTile.manhattanDist(outputTile)
+    private val budget = placer.rangeOf(material) - inputTile.manhattanDist(outputTile)
     private val fluid = material.isFluid
-    private val type = board.endName(material)
 
     fun stretch() {
         if (budget <= 0) return
         val (back, forward) = share(budget, length(inputTile, backward), length(outputTile, step))
         if (back == 0 && forward == 0) return
 
-        for (i in 1..back) board.removeAt(inputTile + backward * i)
-        for (i in 1..forward) board.removeAt(outputTile + step * i)
-        board.removeAt(inputTile)
-        board.removeAt(outputTile)
+        for (i in 1..back) placer.removeAt(inputTile + backward * i)
+        for (i in 1..forward) placer.removeAt(outputTile + step * i)
+        placer.removeAt(inputTile)
+        placer.removeAt(outputTile)
         val newInput = inputTile + backward * back
         val newOutput = outputTile + step * forward
 
-        board.placeTunnel(material, newInput, newOutput, direction, load)
+        placer.placeTunnel(material, newInput, newOutput, direction, load)
     }
 
     /**
      * How far the end at [start] can grow in [step], at most [budget] tiles: every swallowed tile
      * must be [swallowable], a same-material belt or splitter must still face into the run beyond
      * it (never another underground end of a belt), and the tile that becomes part of the run must
-     * not already carry a tunnel of the same [type] on the same axis.
+     * not already carry a tunnel of the same kind on the same axis.
      */
     private fun length(start: Coordinate, step: Coordinate): Int {
         var count = 0
@@ -141,14 +141,14 @@ private class RunGrowth(
     /** Whether the run may swallow the tile [count] steps past [start]. */
     private fun growsOne(start: Coordinate, step: Coordinate, count: Int): Boolean {
         val next = start + step * (count + 1)
-        val beyond = board.entityAt(next + step) ?: return false
+        val beyond = placer.entityAt(next + step) ?: return false
         if (!swallowable(next)) return false
         // a belt exit/entrance joins a surface belt, not the next run's underground end
         if (!fluid && beyond is UndergroundBeltEntity) return false
         // the new end must still join a conveyor of its own material: the feed behind a moved
         // entrance and the lane in front of a moved exit both face into the run
         if (!fluid && !continues(beyond, entrance = step == backward)) return false
-        return !board.hasTunnel(start + step * count, step, type)
+        return !placer.hasTunnel(start + step * count, step, fluid)
     }
 
     /**
@@ -168,7 +168,7 @@ private class RunGrowth(
         }
 
     private fun swallowable(tile: Coordinate) =
-        when (val entity = board.entityAt(tile)) {
+        when (val entity = placer.entityAt(tile)) {
             is BeltEntity ->
                 !fluid &&
                     tile !in protected &&
@@ -188,7 +188,7 @@ private class RunGrowth(
         val across =
             if (step.x != 0) listOf(Coordinate.north, Coordinate.south)
             else listOf(Coordinate.east, Coordinate.west)
-        return across.none { board.entityAt(tile + it) is Plumbing }
+        return across.none { placer.entityAt(tile + it) is Plumbing }
     }
 
     /**

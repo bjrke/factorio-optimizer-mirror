@@ -1,7 +1,7 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.route
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.hasReservedNeighbor
 import de.bjrke.factorio.optimizer.common.blueprint.layout.hasTunnel
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
@@ -55,15 +55,16 @@ private class RouteEntry(
 }
 
 /**
- * One weighted A* search. It only asks the [board] what a tile holds and where the layout currently
- * ends, so route costs stay independent of placement code. The search keeps its own frontier and
- * scores; [LayoutRouter] owns the belt/pipe profiles and exposes the public entry points.
+ * One weighted A* search. It only asks the [placer] what a tile holds and where the layout
+ * currently ends, so route costs stay independent of placement code. The search keeps its own
+ * frontier and scores; [LayoutRouter] owns the belt/pipe profiles and exposes the public entry
+ * points.
  *
  * Every node in the search box has one dense index, `(tile, heading, straight run)`, so the scores
  * and predecessors are plain arrays instead of hashed nodes.
  */
 internal class RouteSearch(
-    private val board: LayoutBoard,
+    private val placer: LayoutPlacer,
     request: RouteRequest,
     margin: Int = ROUTE_MARGIN,
 ) {
@@ -75,15 +76,15 @@ internal class RouteSearch(
     private val cheapestTile = profile.costs.cheapestTile
     private val start = RouteNode(from, request.heading, straight = 0)
 
-    // the board does not change while one search runs, so the region is fixed up front; the board
+    // the layout does not change while one search runs, so the region is fixed up front; the live
     // extent is half-open, so its last tile is end - 1 and the margin is added to that tile. The
-    // board's fixed rectangle is the hard wall: a route may never leave it, so the box is clipped
+    // placer's fixed rectangle is the hard wall: a route may never leave it, so the box is clipped
     // there instead of assuming the extent can always grow by another margin.
-    private val eastBound = minOf(board.endX - 1 + margin, board.bounds.endX - 1)
+    private val eastBound = minOf(placer.endX - 1 + margin, placer.bounds.endX - 1)
     // the north rows stay non-negative; the floor stops the wide fallback from placing a route
     // above row zero, so no blueprint tile ever carries a negative y
-    private val northBound = maxOf(0, board.minY - margin)
-    private val southBound = minOf(board.endY - 1 + margin, board.bounds.endY - 1)
+    private val northBound = maxOf(0, placer.minY - margin)
+    private val southBound = minOf(placer.endY - 1 + margin, placer.bounds.endY - 1)
 
     private val grid =
         RouteGrid(
@@ -156,7 +157,7 @@ internal class RouteSearch(
 
         if (current.heading != direction) cost += costs.turnCost
         if (surfaceX !in corridorX || surfaceY !in corridorY) cost += costs.detourCost
-        if (board.hasReservedNeighbor(surfaceX, surfaceY)) cost += costs.keepClearCost
+        if (placer.hasReservedNeighbor(surfaceX, surfaceY)) cost += costs.keepClearCost
 
         val next = RouteNode(surface, direction, maxOf(0, current.straight - 1))
         relax(current, next, cost, g)
@@ -172,7 +173,7 @@ internal class RouteSearch(
         var reach = 1
         while (true) {
             // a longer run crosses every tile a shorter one does, so one blocked tile ends it all
-            if (board.hasTunnel(target, step, profile.tunnels.undergroundType)) break
+            if (placer.hasTunnel(target, step, profile.tunnels.pipe)) break
 
             if (++reach > profile.tunnels.range) break
             target += step

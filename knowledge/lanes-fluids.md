@@ -125,7 +125,7 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   strip occupies `column - width until column` and the column is capped at `blocked`, keeping every
   foreign tile right of the strip; when the cap leaves no tile east of `IMPORT_FEED`, the trim falls
   back to the inline marker. Every import marker ends one tile before `IMPORT_FEED` in
-  `blueprint/layout/LayoutBoard.kt`, so its size only changes how far west
+  `blueprint/layout/LayoutPlacer.kt`, so its size only changes how far west
   it reaches and every marker design routes the same feed belt. A **fluid** source block is placed
   on that same column before routing, sharing the solid marker's east edge because a fluid marker
   is a label; `blueprint/placing/routing/FluidFeedLinker.kt` moves it when the solid connector
@@ -254,7 +254,7 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   `realCheatBlueprintsAreValid` (`assertNoLoaderOverTunnel`).
 - **The target product row is a routing wall from the placed output belt east, but the
   connector itself must not exist while the other feeds route.** `reserveTargetOutput` only
-  calls `LayoutBoard.reserveRow`, so a produced feed may still go around the row's west side
+  calls `LayoutPlacer.reserveRow`, so a produced feed may still go around the row's west side
   but must tunnel to cross it. The connector is placed after compaction — at `board.maxX + 1`, or
   on the shared output column a fluid drain set — then the product belt is routed last (with the
   half-lane load) and may tunnel under a crossing belt. Placing the connector before routing

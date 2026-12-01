@@ -1,6 +1,7 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.routing
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.BeltMerge
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowBelt
@@ -17,7 +18,7 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
  * belt into one lane and back it up, so the merge must stay two-sided.
  */
 internal class MixedTurnFeeds(
-    private val board: LayoutBoard,
+    private val placer: LayoutPlacer,
     private val produced: (Material) -> Boolean,
 ) {
 
@@ -39,7 +40,7 @@ internal class MixedTurnFeeds(
                 merge
                     ?.takeIf { sideLoadsTurn(belt) }
                     ?.let { Coordinate(it.turnColumn, it.mergeRow(belt.y)) }
-            if (feed == null || feed in claimed || !board.isFree(feed)) {
+            if (feed == null || feed in claimed || !placer.isFree(feed)) {
                 null
             } else {
                 claimed += feed

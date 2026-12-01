@@ -1,17 +1,16 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutNames
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MachineEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
+import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
 import de.bjrke.factorio.optimizer.common.blueprint.placing.route.WIDE_ROUTE_MARGIN
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BeltGroup
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.MAX_ROW_BELTS
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.fits
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.oneLaneCapacity
@@ -24,8 +23,8 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
-import de.bjrke.factorio.optimizer.common.core.model.area
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
+import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 
 /**
@@ -81,22 +80,22 @@ private const val WEST_MERGE_OFFSET = 8
 internal class RowPlacer(
     private val plan: BlueprintPlan,
     private val logistics: LogisticsCalculator,
-    private val planner: RowPlanner,
-    private val names: LayoutNames,
     private val failures: MutableList<LayoutIssue> = mutableListOf(),
 ) {
+
+    private val planner = RowPlanner(plan, logistics)
 
     /** Every row once, in placement order; a band row serves all of its productions. */
     val placedRows = mutableListOf<Row>()
 
-    private val machineInserters = MachineInserterPlacer(names, planner)
-    private val bandInterfaces = BandInterfacePlacer(names, logistics)
+    private val machineInserters = MachineInserterPlacer(planner)
+    private val bandInterfaces = BandInterfacePlacer(logistics)
 
     /**
      * Plans every row: where its machines stand and which lane rows sit around them, without a
-     * board and without a single entity. The caller sizes the board from the machine boxes, then
-     * [place] turns the same geometry into entities; a machine's top is the lanes above it, so the
-     * plan cannot drop them.
+     * placer and without a single entity. The caller sizes the rectangle from the machine boxes,
+     * then [place] turns the same geometry into entities; a machine's top is the lanes above it, so
+     * the plan cannot drop them.
      */
     fun plan(): List<Row> {
         var y = NORTH_MARGIN
@@ -109,38 +108,14 @@ internal class RowPlacer(
     }
 
     /**
-     * The board covering the machine boxes of [rows] plus [BOARD_MARGIN] east and south. It starts
-     * at the origin: every machine tile is already east of the import corridor and south of the
-     * north margin, and the lanes and merge stay inside the margin.
-     */
-    fun board(
-        rows: List<Row>,
-        undergroundRange: Int,
-        temperatureOf: (Material) -> Int,
-    ): LayoutBoard {
-        val area =
-            if (rows.isEmpty()) {
-                Area(0, 0, 0, 0)
-            } else {
-                Area(
-                    0,
-                    0,
-                    rows.maxOf { it.right } + 1 + BOARD_MARGIN,
-                    rows.maxOf { it.factoryBottom } + 1 + BOARD_MARGIN,
-                )
-            }
-        return LayoutBoard(names, undergroundRange, temperatureOf, area)
-    }
-
-    /**
-     * Writes every row's entities into [board]: the machines first, then the inserters and band
+     * Writes every row's entities into [placer]: the machines first, then the inserters and band
      * interfaces that serve them, then the lane belts and their merges. Only a merge needs a
-     * free-tile check, and the board now answers it instead of a set of planned coordinates.
+     * free-tile check, and the placer now answers it instead of a set of planned coordinates.
      */
-    fun place(rows: List<Row>, board: LayoutBoard) {
+    fun place(rows: List<Row>, placer: LayoutPlacer) {
         for (row in rows) {
             for (machine in row.machines) {
-                board.place(
+                placer.place(
                     MachineEntity(
                         machine.production.factory,
                         machine.machineArea(row),
@@ -150,9 +125,9 @@ internal class RowPlacer(
                     ),
                 )
             }
-            machineInserters.place(row, board)
-            bandInterfaces.place(row, board)
-            placeLanes(row, board)
+            machineInserters.place(row, placer)
+            bandInterfaces.place(row, placer)
+            placeLanes(row, placer)
         }
     }
 
@@ -306,29 +281,20 @@ internal class RowPlacer(
      * tiles unless the turn material is produced and can feed the merge from the outside
      * (`sideLoadsTurn`). The two feeders' last straight tiles are left to the delivery router.
      */
-    private fun placeLanes(row: Row, board: LayoutBoard) {
+    private fun placeLanes(row: Row, placer: LayoutPlacer) {
         for (belt in row.belts) {
             val merge = belt.merge
             if (merge == null) {
                 for (x in row.left..row.right) {
-                    board.place(
-                        BeltEntity(
-                            Coordinate(x, belt.y).area(),
-                            names.belt,
-                            belt.direction,
-                            belt.load,
-                        ),
-                    )
+                    placer.placeBelt(Coordinate(x, belt.y), belt.load, belt.direction)
                 }
                 continue
             }
             for (x in merge.laneColumns(row.right, row.left)) {
-                board.place(
-                    BeltEntity(Coordinate(x, belt.y).area(), names.belt, belt.direction, belt.load),
-                )
+                placer.placeBelt(Coordinate(x, belt.y), belt.load, belt.direction)
             }
             val mergeRow = merge.mergeRow(belt.y)
-            mergeBelt(Coordinate(merge.column, mergeRow), merge.load, merge.mergeDirection, board)
+            mergeBelt(Coordinate(merge.column, mergeRow), merge.load, merge.mergeDirection, placer)
             if (
                 !merge.sideLoadsTurn(
                     belt.side,
@@ -340,13 +306,13 @@ internal class RowPlacer(
                     Coordinate(merge.turnColumn, turnRow),
                     LaneLoad.full(merge.turnMaterial),
                     merge.mergeDirection,
-                    board,
+                    placer,
                 )
                 mergeBelt(
                     Coordinate(merge.turnColumn, mergeRow),
                     LaneLoad.full(merge.turnMaterial),
                     merge.approachDirection,
-                    board,
+                    placer,
                 )
             }
         }
@@ -356,22 +322,13 @@ internal class RowPlacer(
         coordinate: Coordinate,
         load: LaneLoad,
         direction: Direction,
-        board: LayoutBoard,
+        placer: LayoutPlacer,
     ) {
-        if (!board.isFree(coordinate)) {
+        if (!placer.isFree(coordinate)) {
             failures += coordinate.issue("merge tile $coordinate is already occupied")
             return
         }
-        board.place(BeltEntity(coordinate.area(), names.belt, direction, load))
-    }
-
-    /**
-     * The row that puts [material] on a belt, or null while it is not placed or when the plan
-     * imports it.
-     */
-    fun producerRow(material: Material): Row? {
-        val producer = plan.producerOf(material) ?: return null
-        return placedRows.firstOrNull { row -> row.plannedRow == producer }
+        placer.placeBelt(coordinate, load, direction)
     }
 }
 
@@ -396,13 +353,24 @@ internal fun sidePortGaps(machines: List<FactoryProduction>): Set<Int> {
 }
 
 /**
- * How far east and south of the machine boxes the board reaches. The lanes stay on the machine
- * columns except a west-fed row's merge, [WEST_MERGE_OFFSET] columns east of its last machine, and
- * the inserters sit on the machine edges. A route search then places up to [WIDE_ROUTE_MARGIN] past
- * the *live* extent of everything placed, measured from that live extent, so the extent creeps as
- * routes go in; the output connector and the fluid drain marker add a few more tiles past the last
- * one. Twice the wide margin covers the merge overhang and that creep while staying capacity only:
- * the printed layout is the entity extent, never the margin. A stage that leaves the rectangle is a
- * bug, and [LayoutBoard.place] rejects the write.
+ * How far east and south of the machine boxes the layout rectangle reaches. The lanes stay on the
+ * machine columns except a west-fed row's merge, [WEST_MERGE_OFFSET] columns east of its last
+ * machine, and the inserters sit on the machine edges. A route search then places up to
+ * [WIDE_ROUTE_MARGIN] past the *live* extent of everything placed, measured from that live extent,
+ * so the extent creeps as routes go in; the output connector and the fluid drain marker add a few
+ * more tiles past the last one. Twice the wide margin covers the merge overhang and that creep
+ * while staying capacity only: the printed layout is the entity extent, never the margin. A stage
+ * that leaves the rectangle is a bug, and [LayoutPlacer.place] rejects the write.
  */
 private const val BOARD_MARGIN = 2 * WIDE_ROUTE_MARGIN
+
+/**
+ * The placer covering the machine boxes of [rows] plus [BOARD_MARGIN] east and south. Its rectangle
+ * starts at the origin: every machine tile is already east of the import corridor and south of the
+ * north margin, and the lanes and merge stay inside the margin.
+ */
+internal fun placerArea(rows: List<Row>): Area {
+    val width = rows.maxOf { it.right } + 1 + BOARD_MARGIN
+    val height = rows.maxOf { it.factoryBottom } + 1 + BOARD_MARGIN
+    return Area(0, 0, width, height)
+}

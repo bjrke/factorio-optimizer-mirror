@@ -1,6 +1,5 @@
 package de.bjrke.factorio.optimizer.js.component
 
-import de.bjrke.factorio.optimizer.common.blueprint.RowLayout
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
@@ -25,6 +24,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlanR
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedSource
 import de.bjrke.factorio.optimizer.common.blueprint.printing.model.Blueprint
+import de.bjrke.factorio.optimizer.common.blueprint.rowLayout
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
@@ -74,7 +74,7 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
 
     private fun blueprintOf(outcome: BlueprintPlanResult) =
         (outcome as? BlueprintPlanResult.Planned)?.let {
-            RowLayout(it.plan, logistics).blueprint()
+            rowLayout(it.plan, logistics).blueprint()
         }
 
     private fun renderPanel(
@@ -518,7 +518,7 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
         val blueprint = assertNotNull(preview.blueprint)
         val planned = assertNotNull(preview.outcome as? BlueprintPlanResult.Planned)
         val placed =
-            RowLayout(planned.plan, logistics, BeltEnd.CONSTANT_COMBINATOR).layoutDump().entities
+            rowLayout(planned.plan, logistics, BeltEnd.CONSTANT_COMBINATOR).layoutDump().entities
 
         assertAll(
             { assertEquals(placed, blueprint.entities) },

@@ -1,14 +1,18 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.routing
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LoaderEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.isSingleMaterial
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isReserved
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
+import de.bjrke.factorio.optimizer.common.blueprint.layout.placeSplitter
+import de.bjrke.factorio.optimizer.common.blueprint.layout.reservedMaterialAt
 import de.bjrke.factorio.optimizer.common.blueprint.placing.route.LayoutRouter
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.pathConflicts
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.placePath
@@ -38,7 +42,7 @@ private const val SPLIT_TUNNEL_PENALTY = 12
  * sides of the belt are tried, and the routable split with the best surface-biased score wins.
  */
 internal class SplitDeliveryRouter(
-    private val board: LayoutBoard,
+    private val placer: LayoutPlacer,
     private val router: LayoutRouter,
     private val networks: DeliveryNetworks,
     private val rules: BeltRouteRules,
@@ -71,7 +75,7 @@ internal class SplitDeliveryRouter(
 
         split(candidate, material)
         val nodes = listOf(candidate.exit) + segment
-        placePath(board, material, nodes, sink.heading, candidate.load)
+        placer.placePath(material, nodes, sink.heading, candidate.load)
         networks.record(material, nodes, sink)
         return true
     }
@@ -128,10 +132,10 @@ internal class SplitDeliveryRouter(
     private fun splitCandidates(material: Material): List<SplitCandidate> {
         val tiles = networks[material]
         return tiles.flatMap { tile ->
-            val belt = board.entityAt(tile) as? BeltEntity ?: return@flatMap emptyList()
+            val belt = placer.entityAt(tile) as? BeltEntity ?: return@flatMap emptyList()
             if (!belt.isSingleMaterial(material)) return@flatMap emptyList()
             val direction = belt.direction
-            val next = board.entityAt(tile + direction.step) as? BeltEntity
+            val next = placer.entityAt(tile + direction.step) as? BeltEntity
             if (next == null || !next.isSingleMaterial(material) || next.direction != direction) {
                 return@flatMap emptyList()
             }
@@ -145,7 +149,7 @@ internal class SplitDeliveryRouter(
                     return@mapNotNull null
                 }
                 val area = splitterArea(tile, side, direction)
-                if (!area.all { it == tile || board.isFree(it) }) return@mapNotNull null
+                if (!area.all { it == tile || placer.isFree(it) }) return@mapNotNull null
                 // only the trunk's own back tile is covered by fedStraight; a belt pouring into
                 // the splitter's other tile would merge its material into the branch
                 val splitterTiles = setOf(tile, side)
@@ -162,13 +166,13 @@ internal class SplitDeliveryRouter(
      * approach.
      */
     private fun freeForSplit(tile: Coordinate, material: Material) =
-        board.isFree(tile) &&
-            !board.isReserved(tile) &&
-            (board.reservedMaterialAt(tile)?.let { it == material } ?: true)
+        placer.isFree(tile) &&
+            !placer.isReserved(tile) &&
+            (placer.reservedMaterialAt(tile)?.let { it == material } ?: true)
 
     /** Whether the tile behind [tile] feeds it straight on, the way a splitter's back expects. */
     private fun fedStraight(tile: Coordinate, direction: Direction, material: Material): Boolean {
-        val feeder = board.entityAt(tile - direction.step)
+        val feeder = placer.entityAt(tile - direction.step)
         return when (feeder) {
             is UndergroundBeltEntity ->
                 feeder.io == Io.OUTPUT &&
@@ -203,15 +207,12 @@ internal class SplitDeliveryRouter(
 
     /** Replaces the trunk belt at [candidate] with a splitter; its continuations stay in place. */
     private fun split(candidate: SplitCandidate, material: Material) {
-        board.removeAt(candidate.belt)
-        board.place(
-            SplitterEntity(
-                splitterArea(candidate.belt, candidate.side, candidate.direction),
-                board.names.splitter,
-                material,
-                candidate.direction,
-                candidate.load,
-            ),
+        placer.removeAt(candidate.belt)
+        placer.placeSplitter(
+            splitterArea(candidate.belt, candidate.side, candidate.direction),
+            material,
+            candidate.direction,
+            candidate.load,
         )
     }
 }

@@ -1,9 +1,13 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.routing
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.ConveyorEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.isSingleMaterial
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isReserved
+import de.bjrke.factorio.optimizer.common.blueprint.layout.reservedMaterialAt
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Io
@@ -23,7 +27,7 @@ import de.bjrke.factorio.optimizer.common.core.model.neighbors
  * `LayoutValidation*` uses the same rule. Its output end does surface and pour onto the next tile,
  * so only an input end is exempt.
  */
-internal class BeltRouteRules(private val board: LayoutBoard) {
+internal class BeltRouteRules(private val placer: LayoutPlacer) {
 
     fun allowed(
         material: Material,
@@ -66,7 +70,7 @@ internal class BeltRouteRules(private val board: LayoutBoard) {
     ): Boolean =
         coordinate.neighbors.any { neighbor ->
             if (neighbor in ignored) return@any false
-            val belt = board.entityAt(neighbor) as? ConveyorEntity ?: return@any false
+            val belt = placer.entityAt(neighbor) as? ConveyorEntity ?: return@any false
             if (belt is UndergroundBeltEntity && belt.io == Io.INPUT) return@any false
             belt.direction == directionBetween(neighbor, coordinate) &&
                 // a mixed belt merges both lanes into the near one, so it is always foreign
@@ -89,14 +93,14 @@ internal class BeltRouteRules(private val board: LayoutBoard) {
     ): Boolean {
         val ahead = coordinate + direction.step
         if (ahead == ownFeed) return false
-        val reserved = board.reservedMaterialAt(ahead) ?: return false
+        val reserved = placer.reservedMaterialAt(ahead) ?: return false
         // the same material may join its own feed; a foreign one would merge or block it
         return reserved != material
     }
 
     private fun routable(coordinate: Coordinate, material: Material) =
-        board.isFree(coordinate) &&
-            !board.isReserved(coordinate) &&
+        placer.isFree(coordinate) &&
+            !placer.isReserved(coordinate) &&
             // another material's feed needs this tile as its approach
-            (board.reservedMaterialAt(coordinate)?.let { it == material } ?: true)
+            (placer.reservedMaterialAt(coordinate)?.let { it == material } ?: true)
 }

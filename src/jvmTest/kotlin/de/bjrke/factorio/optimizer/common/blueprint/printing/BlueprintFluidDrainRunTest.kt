@@ -4,6 +4,8 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MarkerEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placePipe
 import de.bjrke.factorio.optimizer.common.blueprint.layout.tunnelPlan
@@ -40,31 +42,31 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
     @Test
     fun aBlockedStraightDrainRoutesAroundTheBelt() {
         val stage = FluidStage(twoFluidOutputPlan())
-        stage.feeder.placeImports()
-        stage.feeder.placeDrains()
+        stage.feeder.placeImports(stage.rows)
+        stage.feeder.placeDrains(stage.rows)
         val outlet = stage.imports.drainOutlets.single { it.material == petroleum }
         // a belt closes the tile the straight run would start on
-        assertTrue(stage.board.isFree(outlet.runStart), "${outlet.runStart} is already taken")
-        stage.board.placeBelt(outlet.runStart, ironPlate, EAST)
+        assertTrue(stage.placer.isFree(outlet.runStart), "${outlet.runStart} is already taken")
+        stage.placer.placeBelt(outlet.runStart, ironPlate, EAST)
         stage.outputColumn.place()
 
         assertAll(
             { assertEquals(emptyList(), stage.failures) },
             {
                 assertIs<BeltEntity>(
-                    stage.board.entityAt(outlet.runStart),
+                    stage.placer.entityAt(outlet.runStart),
                     "the drain overwrote the belt",
                 )
             },
             {
                 assertNotNull(
-                    stage.board.placed.filterIsInstance<MarkerEntity>().firstOrNull {
+                    stage.placer.placed.filterIsInstance<MarkerEntity>().firstOrNull {
                         it.signal.material == petroleum && it.area.y == outlet.runStart.y
                     },
                     "the drain has no marker on its row",
                 )
             },
-            { assertEquals(emptyList(), validateLayout(stage.board.placed)) },
+            { assertEquals(emptyList(), validateLayout(stage.placer.placed)) },
         )
     }
 
@@ -80,53 +82,53 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
             FluidStage(
                 twoFluidOutputPlan(Factory.ELECTROMAGNETIC_PLANT, Category.ELECTROMAGNETICS),
             )
-        stage.feeder.placeImports()
-        stage.feeder.placeDrains()
+        stage.feeder.placeImports(stage.rows)
+        stage.feeder.placeDrains(stage.rows)
         val outlet = stage.imports.drainOutlets.single { it.material == petroleum }
         val port = outlet.runStart
-        assertTrue(stage.board.isFree(port), "$port is already taken")
+        assertTrue(stage.placer.isFree(port), "$port is already taken")
         // a belt past the pipe's reach sets the east edge, so the straight run splits and has a
         // surface landing to block
-        val far = Coordinate(maxOf(stage.board.endX, port.x + 12), port.y)
-        assertTrue(stage.board.isFree(far), "$far is already taken")
-        stage.board.placeBelt(far, ironPlate, EAST)
+        val far = Coordinate(maxOf(stage.placer.endX, port.x + 12), port.y)
+        assertTrue(stage.placer.isFree(far), "$far is already taken")
+        stage.placer.placeBelt(far, ironPlate, EAST)
         val feed = Coordinate(far.x + 1, port.y)
-        val run = stage.board.tunnelPlan(petroleum, port, feed)
+        val run = stage.placer.tunnelPlan(petroleum, port, feed)
         val landing =
             assertNotNull(run.runs.firstOrNull(), "the run has no landing to block").second
-        assertTrue(stage.board.isFree(landing), "$landing is already taken")
-        stage.board.placeBelt(landing, ironPlate, EAST)
+        assertTrue(stage.placer.isFree(landing), "$landing is already taken")
+        stage.placer.placeBelt(landing, ironPlate, EAST)
         // the far belt is the eastmost entity, so the output pass picks the column just past it
-        assertEquals(far.x, stage.board.endX - 1, "the far belt is not the eastmost entity")
-        assertTrue(stage.board.isFree(feed), "$feed is already taken")
+        assertEquals(far.x, stage.placer.endX - 1, "the far belt is not the eastmost entity")
+        assertTrue(stage.placer.isFree(feed), "$feed is already taken")
 
         stage.outputColumn.place()
 
         assertAll(
             { assertEquals(emptyList(), stage.failures) },
             // a straight run would put a pipe-to-ground end here; the fallback puts a plain pipe
-            { assertIs<PipeEntity>(stage.board.entityAt(port), "the side port was not routed") },
+            { assertIs<PipeEntity>(stage.placer.entityAt(port), "the side port was not routed") },
             {
                 assertIs<BeltEntity>(
-                    stage.board.entityAt(landing),
+                    stage.placer.entityAt(landing),
                     "the drain overwrote the landing belt",
                 )
             },
             {
                 assertIs<BeltEntity>(
-                    stage.board.entityAt(far),
+                    stage.placer.entityAt(far),
                     "the drain overwrote the eastmost belt",
                 )
             },
             {
                 assertNotNull(
-                    stage.board.placed.filterIsInstance<MarkerEntity>().firstOrNull {
+                    stage.placer.placed.filterIsInstance<MarkerEntity>().firstOrNull {
                         it.signal.material == petroleum && it.area.y == port.y
                     },
                     "the drain has no marker on its row",
                 )
             },
-            { assertEquals(emptyList(), validateLayout(stage.board.placed)) },
+            { assertEquals(emptyList(), validateLayout(stage.placer.placed)) },
         )
     }
 
@@ -142,8 +144,8 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
             FluidStage(
                 twoFluidOutputPlan(Factory.ELECTROMAGNETIC_PLANT, Category.ELECTROMAGNETICS),
             )
-        stage.feeder.placeImports()
-        stage.feeder.placeDrains()
+        stage.feeder.placeImports(stage.rows)
+        stage.feeder.placeDrains(stage.rows)
         val row = stage.rowPlacer.placedRows.single()
         val machine = row.machines.single()
         val port =
@@ -152,8 +154,8 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
                 "the table assigns the byproduct no port",
             )
         val foreign = port.south()
-        assertTrue(stage.board.isFree(foreign), "$foreign is already taken")
-        stage.board.placePipe(foreign, water)
+        assertTrue(stage.placer.isFree(foreign), "$foreign is already taken")
+        stage.placer.placePipe(foreign, water)
 
         stage.outputColumn.place()
 
@@ -169,7 +171,7 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
                     stage.failures,
                 )
             },
-            { assertTrue(stage.board.isFree(port), "the port merged with the foreign fluid") },
+            { assertTrue(stage.placer.isFree(port), "the port merged with the foreign fluid") },
         )
     }
 }

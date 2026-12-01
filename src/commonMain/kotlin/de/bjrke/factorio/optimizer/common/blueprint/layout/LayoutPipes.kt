@@ -17,9 +17,9 @@ internal fun Plumbing.joinsAt(tile: Coordinate): Boolean =
 /**
  * Whether a pipe of another fluid already connects to [tile] from a side. Only pipes that are
  * placed count: a tile merely reserved is not a pipe yet, so the caller rejects those itself
- * (`LayoutBoard.pipeAllowed` in `blueprint/placing/plumbing/FluidRouting.kt` checks `isReserved`).
+ * (`LayoutPlacer.pipeAllowed` in `blueprint/placing/plumbing/FluidRouting.kt` checks `isReserved`).
  */
-internal fun LayoutBoard.touchesForeign(tile: Coordinate, material: Material): Boolean =
+internal fun LayoutPlacer.touchesForeign(tile: Coordinate, material: Material): Boolean =
     tile.neighbors.any { neighbor ->
         val plumbing = entityAt(neighbor) as? Plumbing ?: return@any false
         plumbing.material != material && plumbing.joinsAt(tile)
@@ -31,5 +31,5 @@ internal fun LayoutBoard.touchesForeign(tile: Coordinate, material: Material): B
  * two networks into one that can carry neither fluid; the lane placer and the fluid feed therefore
  * share this one rule instead of each testing `isFree` and the neighborhood itself.
  */
-internal fun LayoutBoard.canPlacePipes(coordinate: Coordinate, fluid: Material) =
+internal fun LayoutPlacer.canPlacePipes(coordinate: Coordinate, fluid: Material) =
     isFree(coordinate) && !touchesForeign(coordinate, fluid)

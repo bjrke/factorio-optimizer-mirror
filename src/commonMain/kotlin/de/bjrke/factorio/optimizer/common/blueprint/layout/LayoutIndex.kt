@@ -5,9 +5,10 @@ import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 
 /**
- * The tile-to-entity lookup and the extent of a fixed entity list: the read-only counterpart of
- * [LayoutBoard] for a list that is being checked or compacted. It lives in `layout` because both
- * the invariant checks and the compaction passes read it, and neither may depend on the other.
+ * The tile-to-entity lookup and the extent of a fixed entity list: the read-only counterpart of the
+ * grid behind [LayoutPlacer] for a list that is being checked or compacted. It lives in `layout`
+ * because both the invariant checks and the compaction passes read it, and neither may depend on
+ * the other.
  *
  * The lookup is one dense rectangle over the entities' extent: a slot is `x + y * width` counting
  * from [minX]/[minY], so a tile query is an array access instead of a hashed [Coordinate]. The grid

@@ -18,7 +18,7 @@ import de.bjrke.factorio.optimizer.common.core.model.manhattanDist
 // (a solid), so every helper here asks the material instead of assuming a fluid.
 
 /** Places a belt or a pipe, whichever [material] rides: a fluid goes through a pipe. */
-internal fun LayoutBoard.placeSurface(
+internal fun LayoutPlacer.placeSurface(
     material: Material,
     coordinate: Coordinate,
     direction: Direction,
@@ -28,7 +28,7 @@ internal fun LayoutBoard.placeSurface(
 }
 
 /** Places an underground belt or pipe-to-ground end (always one tile) for [material]. */
-internal fun LayoutBoard.placeEnd(
+internal fun LayoutPlacer.placeEnd(
     material: Material,
     coordinate: Coordinate,
     direction: Direction,
@@ -38,11 +38,11 @@ internal fun LayoutBoard.placeEnd(
 ) {
     place(
         if (material.isFluid)
-            PipeToGroundEntity(coordinate.area(), names.pipeToGround, material, direction, io)
+            PipeToGroundEntity(coordinate.area(), PIPE_TO_GROUND, material, direction, io)
         else
             UndergroundBeltEntity(
                 coordinate.area(),
-                names.undergroundBelt,
+                logistics.belt.undergroundBelt,
                 material,
                 direction,
                 io,
@@ -52,7 +52,7 @@ internal fun LayoutBoard.placeEnd(
 }
 
 /** Places one tunnel for [material]: an input end at [from] and an output end at [to]. */
-internal fun LayoutBoard.placeTunnel(
+internal fun LayoutPlacer.placeTunnel(
     material: Material,
     from: Coordinate,
     to: Coordinate,
@@ -61,7 +61,7 @@ internal fun LayoutBoard.placeTunnel(
 ) {
     placeEnd(material, from, direction, INPUT, load)
     placeEnd(material, to, direction, OUTPUT, load)
-    markTunnel(from, to, endName(material))
+    markTunnel(from, to, material.isFluid)
 }
 
 /**
@@ -93,7 +93,7 @@ internal class TunnelPlan(
  * Both tiles must share a row or a column, and [to] must lie in the travel direction from [from]; a
  * further tile is unresolvable because the runs only step along one axis.
  */
-internal fun LayoutBoard.tunnelPlan(
+internal fun LayoutPlacer.tunnelPlan(
     material: Material,
     from: Coordinate,
     to: Coordinate,
@@ -103,7 +103,7 @@ internal fun LayoutBoard.tunnelPlan(
     }
     val direction = directionBetween(from, to)
     val step = direction.step
-    val reach = range(material)
+    val reach = rangeOf(material)
     val surface = mutableListOf<Coordinate>()
     val runs = mutableListOf<Pair<Coordinate, Coordinate>>()
     when (val dist = to.manhattanDist(from)) {
@@ -125,17 +125,17 @@ internal fun LayoutBoard.tunnelPlan(
 }
 
 /** Places [plan]: its plain tiles first, then every tunnel of it. */
-internal fun LayoutBoard.placeTunnelPlan(plan: TunnelPlan) {
+internal fun LayoutPlacer.placeTunnelPlan(plan: TunnelPlan) {
     for (tile in plan.surface) placeSurface(plan.material, tile, plan.direction)
     for ((from, to) in plan.runs) placeTunnel(plan.material, from, to, plan.direction)
 }
 
 /** Plans and places the link from [from] to [to]; see [tunnelPlan]. */
-internal fun LayoutBoard.placeTunnels(material: Material, from: Coordinate, to: Coordinate) {
+internal fun LayoutPlacer.placeTunnels(material: Material, from: Coordinate, to: Coordinate) {
     placeTunnelPlan(tunnelPlan(material, from, to))
 }
 
 /** Removes every surface entity of [plan]; the buried tiles hold no entity. */
-internal fun LayoutBoard.removeTunnelPlan(plan: TunnelPlan) {
+internal fun LayoutPlacer.removeTunnelPlan(plan: TunnelPlan) {
     (plan.surface + plan.runs.flatMap { (from, to) -> listOf(from, to) }).forEach(::removeAt)
 }

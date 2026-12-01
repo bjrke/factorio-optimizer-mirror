@@ -4,6 +4,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Material
+import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 
 internal const val MARKER = "constant-combinator"
 internal const val INFINITY_CHEST = "infinity-chest"
@@ -26,43 +27,121 @@ internal const val PIPE_UNDERGROUND_RANGE = 10
  */
 internal const val IMPORT_FEED = 22
 
-/** The prototype names derived from the selected belt, inserter and the fixed pipe entities. */
-internal data class LayoutNames(
-    val belt: String,
-    val inserter: String,
-    val longInserter: String,
-    val undergroundBelt: String = belt.replace("transport-belt", "underground-belt"),
-    val splitter: String = belt.replace("transport-belt", "splitter"),
-    val loader: String = belt.replace("transport-belt", "loader"),
-    val pipe: String = PIPE,
-    val pipeToGround: String = PIPE_TO_GROUND,
-    val marker: String = MARKER,
-    val infinityChest: String = INFINITY_CHEST,
-    val infinityPipe: String = INFINITY_PIPE,
-    val pole: String = PowerPole.MEDIUM_ELECTRIC_POLE.identifier,
-)
+/**
+ * The one editing surface over a layout: the tile grid, its read/write primitives and the entity
+ * kind vocabulary that needs the selected prototypes.
+ *
+ * It knows only tiles and prototype facts: [bounds] is the fixed rectangle every placed tile must
+ * fall in, chosen once from the machine rows plus a routing margin (see `placerArea` in
+ * `RowPlacer.kt`). A write outside it is a bug and is rejected, so the layout never has to grow,
+ * move its origin or silently pad itself. Every entity name and tier fact (belt/inserter tier,
+ * underground range, fluid temperatures) comes from [logistics].
+ *
+ * A stage holds this placer and nothing else: it asks the tiles ([entityAt], [isFree],
+ * [isReserved], the live extent) and writes through [place]/[removeAt]/[replaceAll]. The mutable
+ * grid itself is private, so no stage can keep a second copy of it or bypass the rectangle check.
+ */
+internal class LayoutPlacer(
+    /** The fixed rectangle, from the origin; every tile a stage may touch lies in it. */
+    val bounds: Area,
+    val logistics: LogisticsCalculator,
+) {
+
+    private val board = LayoutBoard(bounds)
+
+    /** Everything placed so far, in placement order. */
+    val placed: List<LayoutEntity>
+        get() = board.placed
+
+    val tunnels
+        get() = board.tunnels
+
+    /**
+     * The extent of everything placed, so a route search stays near the blueprint: [minX]/[minY]
+     * are the first tile of the extent, [endX]/[endY] the first tile past it, like `Area.endX`.
+     */
+    val endX: Int
+        get() = board.endX
+
+    val minY: Int
+        get() = board.minY
+
+    val endY: Int
+        get() = board.endY
+
+    /** The tile query without building a [Coordinate], for hot route neighbors. */
+    fun entityAt(x: Int, y: Int) = board.entityAt(x, y)
+
+    /** The tile query without building a [Coordinate], for hot route neighbors. */
+    fun isReserved(x: Int, y: Int) = board.isReserved(x, y)
+
+    /** The tile query without building a [Coordinate], for hot route neighbors. */
+    fun reservedMaterialAt(x: Int, y: Int) = board.reservedMaterialAt(x, y)
+
+    /** Marks [coordinate] as needed by a feed or source of [material]. */
+    fun reserve(coordinate: Coordinate, material: Material, approach: Boolean = false) =
+        board.reserve(coordinate, material, approach)
+
+    /** Reserves [y] from [fromX] east for [material], so only a tunnel may cross it there. */
+    fun reserveRow(y: Int, fromX: Int, material: Material) =
+        board.rowReservations.reserve(y, fromX, material)
+
+    /** Releases every row section; the drain markers re-reserve what they keep. */
+    fun clearRowReservations() = board.rowReservations.clear()
+
+    /** Records [entity] and marks every tile it covers as occupied. */
+    fun place(entity: LayoutEntity) = board.place(entity)
+
+    /**
+     * Replaces the placed entity at [index] with [entity], which must cover the same tiles: the
+     * pole stage records a wire on a pole by swapping in a copy with its neighbors. The tile
+     * queries return [entity] afterwards, so the grid and [placed] cannot disagree.
+     */
+    fun replaceAt(index: Int, entity: LayoutEntity) = board.replaceAt(index, entity)
+
+    /** Removes the entity covering [tile], if any, from the placed entities and the grid. */
+    fun removeAt(tile: Coordinate) = board.removeAt(tile)
+
+    /** Replaces the whole layout and rebuilds the tile grid and tunnel marks from the entities. */
+    fun replaceAll(entities: List<LayoutEntity>) {
+        board.clear()
+        entities.forEach(board::place)
+        rebuildTunnels()
+    }
+}
+
+internal fun LayoutPlacer.isFree(coordinate: Coordinate) = entityAt(coordinate) == null
+
+internal fun LayoutPlacer.entityAt(coordinate: Coordinate) = entityAt(coordinate.x, coordinate.y)
+
+internal fun LayoutPlacer.isReserved(coordinate: Coordinate) =
+    isReserved(coordinate.x, coordinate.y)
+
+internal fun LayoutPlacer.reservedMaterialAt(coordinate: Coordinate) =
+    reservedMaterialAt(coordinate.x, coordinate.y)
 
 /**
- * The tile grid and the entities placed on it: the single mutable kernel every layout stage shares.
+ * Whether a tile beside [x]/[y] is reserved, checked north, east, south and west. Reading the four
+ * neighbors directly avoids the list and four [Coordinate]s `Coordinate.neighbors.any` allocates.
+ */
+internal fun LayoutPlacer.hasReservedNeighbor(x: Int, y: Int) =
+    isReserved(x, y - 1) or isReserved(x + 1, y) or isReserved(x, y + 1) or isReserved(x - 1, y)
+
+/**
+ * The tile grid and the entities placed on it: the single mutable kernel behind a [LayoutPlacer].
  *
- * [bounds] is the fixed rectangle every placed tile must fall in, chosen once from the machine rows
- * plus a routing margin (see `RowPlacer.board`). A write outside it is a bug and is rejected, so
- * the board never has to grow, move its origin or silently pad the layout.
- * [minX]/[endX]/[minY]/[endY] are the *live* extent of what is placed, which is narrower than
- * [bounds] and changes as stages place and compaction shifts; the route search reads the live
- * extent and clips its box at the rectangle.
+ * It knows only tiles: [bounds] is the fixed rectangle every placed tile must fall in. A write
+ * outside it is a bug and is rejected, so the grid never has to grow, move its origin or silently
+ * pad the layout. [minX]/[endX]/[minY]/[endY] are the *live* extent of what is placed, which is
+ * narrower than [bounds] and changes as stages place and compaction shifts; the route search reads
+ * the live extent and clips its box at the rectangle.
  *
  * It owns only what a tile can answer (the entity covering it, whether a feed reserved it, which
- * underground runs pass under it) and the primitives that place or remove an entity. A stage asks
- * the board instead of keeping a second copy of the grid, so a new stage cannot forget a tunnel
- * index or a route bound. The entity-kind helpers live in `LayoutPlacement.kt`, the underground
- * queries in `LayoutUnderground.kt` and the pipe-tile rule in `LayoutPipes.kt`.
+ * underground runs pass under it) and the primitives that place or remove an entity. The placer is
+ * the only caller, so the grid cannot be reached around the prototype vocabulary or the bounds
+ * check.
  */
-internal class LayoutBoard(
-    val names: LayoutNames,
-    /** Maximum length of the selected belt tier's underground run. */
-    val undergroundRange: Int,
-    internal val temperatureOf: (Material) -> Int,
+private class LayoutBoard(
     /** The fixed rectangle, from the origin; every tile a stage may touch lies in it. */
     val bounds: Area,
 ) {
@@ -70,18 +149,14 @@ internal class LayoutBoard(
     private val tiles = TileGrid(bounds.width, bounds.height)
 
     /** The underground runs under the placed tiles; see `LayoutUnderground.kt`. */
-    internal val tunnels = Tunnels(bounds.width, bounds.height)
+    val tunnels = Tunnels(bounds.width, bounds.height)
 
-    /** The row sections a feed owns; see [reserveRow]. */
-    internal val rowReservations = RowReservations(bounds.height)
+    /** The row sections a feed owns; see [LayoutPlacer.reserveRow]. */
+    val rowReservations = RowReservations(bounds.height)
 
     /** Everything placed so far, in placement order. */
     val placed = mutableListOf<LayoutEntity>()
 
-    /**
-     * The extent of everything placed, so a route search stays near the blueprint: [minX]/[minY]
-     * are the first tile of the extent, [endX]/[endY] the first tile past it, like `Area.endX`.
-     */
     var minX = Int.MAX_VALUE
         private set
 
@@ -94,16 +169,8 @@ internal class LayoutBoard(
     var endY = Int.MIN_VALUE
         private set
 
-    fun entityAt(coordinate: Coordinate) = entityAt(coordinate.x, coordinate.y)
-
-    /** The tile query without building a [Coordinate], for hot route neighbors. */
     fun entityAt(x: Int, y: Int) = tiles.entityAt(x, y)
 
-    fun isFree(coordinate: Coordinate) = entityAt(coordinate) == null
-
-    fun isReserved(coordinate: Coordinate) = isReserved(coordinate.x, coordinate.y)
-
-    /** The tile query without building a [Coordinate], for hot route neighbors. */
     fun isReserved(x: Int, y: Int) = rowReservations.isReserved(x, y) || tiles.isReserved(x, y)
 
     /** Marks [coordinate] as needed by a feed or source of [material]. */
@@ -114,9 +181,6 @@ internal class LayoutBoard(
         tiles.reserve(coordinate.x, coordinate.y, material, approach)
     }
 
-    fun reservedMaterialAt(coordinate: Coordinate) = reservedMaterialAt(coordinate.x, coordinate.y)
-
-    /** The tile query without building a [Coordinate], for hot route neighbors. */
     fun reservedMaterialAt(x: Int, y: Int) =
         tiles.reservedMaterialAt(x, y) ?: rowReservations.materialAt(x, y)
 
@@ -134,25 +198,33 @@ internal class LayoutBoard(
         endY = maxOf(endY, area.endY)
     }
 
+    /** Replaces the entity at [index]; it must cover the same tiles as the one it replaces. */
+    fun replaceAt(index: Int, entity: LayoutEntity) {
+        val previous = placed[index]
+        require(previous.area == entity.area) {
+            "replacing ${previous.name} at ${previous.area} with ${entity.name} at ${entity.area}"
+        }
+        placed[index] = entity
+        entity.area.forEachTile { x, y -> tiles.setEntity(x, y, entity) }
+    }
+
     /** Removes the entity covering [tile], if any, from [placed] and the grid. */
     fun removeAt(tile: Coordinate) {
-        val entity = entityAt(tile) ?: return
+        val entity = entityAt(tile.x, tile.y) ?: return
         placed.remove(entity)
         entity.area.forEachTile { x, y ->
             if (tiles.entityAt(x, y) === entity) tiles.clearEntity(x, y)
         }
     }
 
-    /** Replaces the whole layout and rebuilds the tile grid and tunnel marks from the entities. */
-    fun replaceAll(entities: List<LayoutEntity>) {
+    /** Drops every placed entity and tile fact; the placer re-places what it keeps. */
+    fun clear() {
         placed.clear()
         tiles.clear()
         minX = Int.MAX_VALUE
         endX = Int.MIN_VALUE
         minY = Int.MAX_VALUE
         endY = Int.MIN_VALUE
-        entities.forEach { place(it) }
-        rebuildTunnels()
     }
 }
 
@@ -164,9 +236,9 @@ internal class LayoutBoard(
  * Every tile keeps three independent facts, in parallel arrays instead of one object per tile: the
  * entity covering it (shared by every tile of a multi-tile entity), whether a feed reserved it, and
  * the material that reservation carries. A tile outside the rectangle is empty for every query;
- * writing one is a bug and [LayoutBoard.place] rejects it.
+ * writing one is a bug and the layout's [LayoutPlacer.reserve] rejects it.
  */
-internal class TileGrid(private val width: Int, private val height: Int) {
+private class TileGrid(private val width: Int, private val height: Int) {
 
     private val entities = arrayOfNulls<LayoutEntity>(width * height)
     private val reserved = BooleanArray(width * height)
@@ -179,7 +251,7 @@ internal class TileGrid(private val width: Int, private val height: Int) {
 
     fun entityAt(x: Int, y: Int): LayoutEntity? = if (contains(x, y)) entities[slot(x, y)] else null
 
-    /** Records [entity] on one tile; [LayoutBoard.place] walks the entity's area. */
+    /** Records [entity] on one tile; the board walks the entity's area. */
     fun setEntity(x: Int, y: Int, entity: LayoutEntity) {
         entities[slot(x, y)] = entity
     }
@@ -218,7 +290,7 @@ internal class TileGrid(private val width: Int, private val height: Int) {
  * west side of the row stays free for a route to go around. Rows are the board's rows, so the
  * sections are two arrays over the board height instead of a hashed row map.
  */
-internal class RowReservations(private val height: Int) {
+private class RowReservations(private val height: Int) {
     private val fromX = IntArray(height) { NO_SECTION }
     private val materials = arrayOfNulls<Material>(height)
 
@@ -233,8 +305,6 @@ internal class RowReservations(private val height: Int) {
     fun materialAt(x: Int, y: Int) =
         if (y in 0 until height && x >= fromX[y]) materials[y] else null
 
-    fun materialAt(coordinate: Coordinate) = materialAt(coordinate.x, coordinate.y)
-
     fun clear() {
         fromX.fill(NO_SECTION)
         materials.fill(null)
@@ -244,14 +314,3 @@ internal class RowReservations(private val height: Int) {
         const val NO_SECTION = Int.MAX_VALUE
     }
 }
-
-/** Reserves [y] from [fromX] east for [material], so only a tunnel may cross it there. */
-internal fun LayoutBoard.reserveRow(y: Int, fromX: Int, material: Material) =
-    rowReservations.reserve(y, fromX, material)
-
-/**
- * Whether a tile beside [x]/[y] is reserved, checked north, east, south and west. Reading the four
- * neighbors directly avoids the list and four [Coordinate]s `Coordinate.neighbors.any` allocates.
- */
-internal fun LayoutBoard.hasReservedNeighbor(x: Int, y: Int) =
-    isReserved(x, y - 1) or isReserved(x + 1, y) or isReserved(x, y + 1) or isReserved(x - 1, y)

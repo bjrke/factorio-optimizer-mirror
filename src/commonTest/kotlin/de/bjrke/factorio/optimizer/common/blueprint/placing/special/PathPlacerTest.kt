@@ -1,15 +1,14 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.special
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutNames
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
-import de.bjrke.factorio.optimizer.common.core.model.Area
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
+import de.bjrke.factorio.optimizer.common.fixtures.testPlacer
 import de.bjrke.factorio.optimizer.common.fixtures.water
 import de.bjrke.test.assertAll
 import kotlin.test.Test
@@ -25,7 +24,7 @@ class PathPlacerTest : BaseGameCtxTest() {
      */
     @Test
     fun aBeltPathThatRevisitsATileIsRejected() {
-        val board = board()
+        val placer = testPlacer()
         val nodes =
             listOf(
                 Coordinate(0, 0),
@@ -35,18 +34,18 @@ class PathPlacerTest : BaseGameCtxTest() {
                 Coordinate(2, 0),
             )
 
-        val conflicts = placePath(board, ironPlate, nodes, finalHeading = EAST)
+        val conflicts = placer.placePath(ironPlate, nodes, finalHeading = EAST)
 
         assertAll(
             { assertEquals(setOf(Coordinate(1, 0)), conflicts) },
-            { assertEquals(emptyList(), board.placed) },
+            { assertEquals(emptyList(), placer.placed) },
         )
     }
 
     /** A pipe tile is a junction, so a pipe route may revisit a tile and still be placed. */
     @Test
     fun aPipePathMayRevisitATile() {
-        val board = board()
+        val placer = testPlacer()
         val nodes =
             listOf(
                 Coordinate(0, 0),
@@ -56,30 +55,29 @@ class PathPlacerTest : BaseGameCtxTest() {
                 Coordinate(2, 0),
             )
 
-        val conflicts = placePath(board, water, nodes)
+        val conflicts = placer.placePath(water, nodes)
 
         assertAll(
             { assertEquals(emptySet(), conflicts) },
-            { assertNotNull(board.placed.firstOrNull(), "nothing was placed") },
+            { assertNotNull(placer.placed.firstOrNull(), "nothing was placed") },
         )
     }
 
     /** A half product lane keeps its filled side across an underground run. */
     @Test
     fun aHalfLoadSurvivesAnUndergroundRun() {
-        val board = board()
+        val placer = testPlacer()
         val load = LaneLoad.half(ironPlate, left = false)
 
-        placePath(
-            board,
+        placer.placePath(
             ironPlate,
             listOf(Coordinate(0, 0), Coordinate(3, 0), Coordinate(4, 0)),
             load = load,
         )
 
-        val input = board.entityAt(Coordinate(0, 0)) as UndergroundBeltEntity
-        val output = board.entityAt(Coordinate(3, 0)) as UndergroundBeltEntity
-        val surface = board.entityAt(Coordinate(4, 0)) as BeltEntity
+        val input = placer.entityAt(Coordinate(0, 0)) as UndergroundBeltEntity
+        val output = placer.entityAt(Coordinate(3, 0)) as UndergroundBeltEntity
+        val surface = placer.entityAt(Coordinate(4, 0)) as BeltEntity
 
         assertAll(
             { assertEquals(load, input.load) },
@@ -87,12 +85,4 @@ class PathPlacerTest : BaseGameCtxTest() {
             { assertEquals(load, surface.load) },
         )
     }
-
-    private fun board() =
-        LayoutBoard(
-            LayoutNames("transport-belt", "inserter", "long-handed-inserter"),
-            undergroundRange = 4,
-            temperatureOf = { 0 },
-            bounds = Area(0, 0, 256, 256),
-        )
 }

@@ -2,19 +2,18 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.special
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.ChestEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.CircuitCondition
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InfinitySettings
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InserterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.RequestFilter
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Signal
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeInfinityChest
+import de.bjrke.factorio.optimizer.common.blueprint.layout.placeInserter
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeLoader
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeMarker
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeTunnel
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
-import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
 import de.bjrke.factorio.optimizer.common.core.model.Io.INPUT
@@ -26,7 +25,7 @@ import de.bjrke.factorio.optimizer.common.core.model.area
  * Places the solid belt's end marker chosen by [beltEnd]: a constant-combinator label, an infinity
  * chest or a chest the inserters feed. A fluid belt never uses this; it always keeps a label.
  */
-internal class BeltEndConnector(private val board: LayoutBoard, private val beltEnd: BeltEnd) {
+internal class BeltEndConnector(private val placer: LayoutPlacer, private val beltEnd: BeltEnd) {
 
     /**
      * How many tiles the solid belt connector occupies: three for a label or a cheat chest, five
@@ -43,6 +42,13 @@ internal class BeltEndConnector(private val board: LayoutBoard, private val belt
             }
 
     /**
+     * Whether the selected end is a chest marker. Its inserters sit inside the import extension, so
+     * the passes that keep poles out of that extension read this instead of a second [BeltEnd].
+     */
+    val isChest
+        get() = beltEnd.isChest
+
+    /**
      * Places the selected solid belt connector for [material] on [row], ending one tile west of
      * [right]: the strip occupies `right - width until right`. An import passes [IMPORT_FEED], so
      * every marker design starts its belt on that column; the target output passes the column east
@@ -56,17 +62,17 @@ internal class BeltEndConnector(private val board: LayoutBoard, private val belt
         when (beltEnd) {
             BeltEnd.CONSTANT_COMBINATOR -> {
                 // the label sits above an underground run, so the belt can pass underneath
-                board.placeMarker(Coordinate(right - 2, row), Signal(material))
+                placer.placeMarker(Coordinate(right - 2, row), Signal(material))
 
-                board.placeTunnel(material, from, to, EAST)
+                placer.placeTunnel(material, from, to, EAST)
             }
             BeltEnd.INFINITY_CHEST -> {
                 if (input) {
-                    board.placeInfinityChest(from, InfinitySettings(item = material))
-                    board.placeLoader(Coordinate(right - 2, row), EAST, OUTPUT, material)
+                    placer.placeInfinityChest(from, InfinitySettings(item = material))
+                    placer.placeLoader(Coordinate(right - 2, row), EAST, OUTPUT, material)
                 } else {
-                    board.placeLoader(from, EAST, INPUT, material)
-                    board.placeInfinityChest(to, InfinitySettings(removeUnfiltered = true))
+                    placer.placeLoader(from, EAST, INPUT, material)
+                    placer.placeInfinityChest(to, InfinitySettings(removeUnfiltered = true))
                 }
             }
             else -> placeChestConnector(material, right, row, input)
@@ -79,7 +85,7 @@ internal class BeltEndConnector(private val board: LayoutBoard, private val belt
      * fills the chest from the belt, and the plain wooden and steel chests do both at once.
      */
     private fun placeChestConnector(material: Material, right: Int, row: Int, input: Boolean) {
-        board.placeTunnel(
+        placer.placeTunnel(
             material,
             Coordinate(right - 5, row),
             Coordinate(right - 1, row),
@@ -91,13 +97,13 @@ internal class BeltEndConnector(private val board: LayoutBoard, private val belt
         when {
             beltEnd == BeltEnd.WOODEN_CHEST || beltEnd == BeltEnd.STEEL_CHEST -> {
                 // both inserters face west, so the chest buffers a pass-through belt
-                placeConnectorInserter(material, Coordinate(right - 4, row), WEST)
-                placeConnectorInserter(material, Coordinate(right - 2, row), WEST)
+                placer.placeInserter(Coordinate(right - 4, row), WEST, material)
+                placer.placeInserter(Coordinate(right - 2, row), WEST, material)
                 placeChest(Coordinate(right - 3, row), bar = 4)
             }
             input -> {
-                placeConnectorInserter(material, Coordinate(right - 4, row), EAST)
-                placeConnectorInserter(material, Coordinate(right - 2, row), WEST, mirror = true)
+                placer.placeInserter(Coordinate(right - 4, row), EAST, material)
+                placer.placeInserter(Coordinate(right - 2, row), WEST, material, mirror = true)
                 placeChest(
                     Coordinate(right - 3, row),
                     requestFilter = RequestFilter(material.prototypeName, count, buffer),
@@ -105,16 +111,16 @@ internal class BeltEndConnector(private val board: LayoutBoard, private val belt
             }
             else -> {
                 val condition = CircuitCondition(material.prototypeName, "<", 200)
-                placeConnectorInserter(
-                    material,
+                placer.placeInserter(
                     Coordinate(right - 4, row),
                     WEST,
+                    material,
                     circuitCondition = condition,
                 )
-                placeConnectorInserter(
-                    material,
+                placer.placeInserter(
                     Coordinate(right - 2, row),
                     EAST,
+                    material,
                     circuitCondition = condition,
                 )
                 placeChest(
@@ -126,27 +132,6 @@ internal class BeltEndConnector(private val board: LayoutBoard, private val belt
         }
     }
 
-    /** Places a chest marker's inserter (always one tile) of the selected tier. */
-    private fun placeConnectorInserter(
-        material: Material,
-        coordinate: Coordinate,
-        direction: Direction,
-        mirror: Boolean = false,
-        circuitCondition: CircuitCondition? = null,
-    ) {
-        board.place(
-            InserterEntity(
-                coordinate.area(),
-                board.names.inserter,
-                material,
-                direction,
-                long = false,
-                mirror = mirror,
-                circuitCondition = circuitCondition,
-            ),
-        )
-    }
-
     /** Places a chest marker (always one tile) of the selected type. */
     private fun placeChest(
         coordinate: Coordinate,
@@ -154,7 +139,7 @@ internal class BeltEndConnector(private val board: LayoutBoard, private val belt
         bar: Int? = null,
         circuitConditionEnabled: Boolean? = null,
     ) {
-        board.place(
+        placer.place(
             ChestEntity(
                 coordinate.area(),
                 beltEnd.identifier,

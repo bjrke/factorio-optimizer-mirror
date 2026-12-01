@@ -1,7 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.compaction
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutNames
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MachineEntity
@@ -9,6 +8,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeInserter
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placePipe
@@ -23,6 +23,7 @@ import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
+import de.bjrke.factorio.optimizer.common.fixtures.testPlacer
 import de.bjrke.factorio.optimizer.common.fixtures.water
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.test.assertAll
@@ -32,16 +33,10 @@ import kotlin.test.assertIs
 
 class UndergroundStretcherTest : BaseGameCtxTest() {
 
-    private fun board() =
-        LayoutBoard(
-            names = LayoutNames("transport-belt", "inserter", "long-handed-inserter"),
-            undergroundRange = 6,
-            temperatureOf = { 0 },
-            bounds = Area(0, 0, 256, 256),
-        )
+    private fun placer() = testPlacer(undergroundRange = 6)
 
     /** A short run followed by the plain lane it may swallow. */
-    private fun LayoutBoard.tunnelWithLane() {
+    private fun LayoutPlacer.tunnelWithLane() {
         placeTunnel(ironPlate, Coordinate(0, 0), Coordinate(2, 0), EAST)
         for (x in 3..5) placeBelt(Coordinate(x, 0), ironPlate, EAST)
         placeBelt(Coordinate(6, 0), ironPlate, EAST)
@@ -49,45 +44,45 @@ class UndergroundStretcherTest : BaseGameCtxTest() {
 
     @Test
     fun aRunSwallowsAPlainLaneWhenNothingUsesIt() {
-        val board = board()
-        board.tunnelWithLane()
+        val placer = placer()
+        placer.tunnelWithLane()
 
-        UndergroundStretcher(board).stretchAll()
+        UndergroundStretcher(placer).stretchAll()
 
-        val output = assertIs<UndergroundBeltEntity>(board.entityAt(Coordinate(5, 0)))
+        val output = assertIs<UndergroundBeltEntity>(placer.entityAt(Coordinate(5, 0)))
         assertEquals(Io.OUTPUT, output.io)
     }
 
     @Test
     fun aRunLeavesAHalfBeltLane() {
-        val board = board()
-        board.placeTunnel(ironPlate, Coordinate(0, 0), Coordinate(2, 0), EAST)
+        val placer = placer()
+        placer.placeTunnel(ironPlate, Coordinate(0, 0), Coordinate(2, 0), EAST)
         // a product lane fills one lane only; a tunnel would lose that lane, so it must stay
         for (x in 3..6) {
-            board.placeBelt(Coordinate(x, 0), LaneLoad.half(ironPlate, left = false), EAST)
+            placer.placeBelt(Coordinate(x, 0), LaneLoad.half(ironPlate, left = false), EAST)
         }
 
-        UndergroundStretcher(board).stretchAll()
+        UndergroundStretcher(placer).stretchAll()
 
-        val output = assertIs<UndergroundBeltEntity>(board.entityAt(Coordinate(2, 0)))
+        val output = assertIs<UndergroundBeltEntity>(placer.entityAt(Coordinate(2, 0)))
         assertAll(
             { assertEquals(Io.OUTPUT, output.io) },
-            { assertIs<BeltEntity>(board.entityAt(Coordinate(3, 0))) },
+            { assertIs<BeltEntity>(placer.entityAt(Coordinate(3, 0))) },
         )
     }
 
     @Test
     fun aRunLeavesTheBeltUnderAnInserter() {
-        val board = board()
-        board.tunnelWithLane()
+        val placer = placer()
+        placer.tunnelWithLane()
         // the inserter takes from (3, 0); the run must not swallow that belt
-        board.placeInserter(Coordinate(3, 1), Direction.NORTH, ironPlate, long = false)
+        placer.placeInserter(Coordinate(3, 1), Direction.NORTH, ironPlate)
 
-        UndergroundStretcher(board).stretchAll()
+        UndergroundStretcher(placer).stretchAll()
 
-        val output = assertIs<UndergroundBeltEntity>(board.entityAt(Coordinate(2, 0)))
+        val output = assertIs<UndergroundBeltEntity>(placer.entityAt(Coordinate(2, 0)))
         assertAll(
-            { assertIs<BeltEntity>(board.entityAt(Coordinate(3, 0))) },
+            { assertIs<BeltEntity>(placer.entityAt(Coordinate(3, 0))) },
             { assertEquals(Io.OUTPUT, output.io) },
         )
     }
@@ -99,23 +94,23 @@ class UndergroundStretcherTest : BaseGameCtxTest() {
      */
     @Test
     fun aRunLeavesTheMachinePortPastItsOutput() {
-        val board = board()
-        board.place(
+        val placer = placer()
+        placer.place(
             MachineEntity(
                 Factory.ASSEMBLING_MACHINE_3,
                 Area(1, 5, 3, 3),
                 "assembling-machine-3",
             ),
         )
-        board.placeTunnel(water, Coordinate(0, 1), Coordinate(0, 4), SOUTH)
+        placer.placeTunnel(water, Coordinate(0, 1), Coordinate(0, 4), SOUTH)
         // the port pipe feeds the machine, and two more pipes continue the lane past it
-        for (y in 5..7) board.placePipe(Coordinate(0, y), water)
+        for (y in 5..7) placer.placePipe(Coordinate(0, y), water)
 
-        UndergroundStretcher(board).stretchAll()
+        UndergroundStretcher(placer).stretchAll()
 
-        val output = assertIs<PipeToGroundEntity>(board.entityAt(Coordinate(0, 4)))
+        val output = assertIs<PipeToGroundEntity>(placer.entityAt(Coordinate(0, 4)))
         assertAll(
-            { assertIs<PipeEntity>(board.entityAt(Coordinate(0, 5))) },
+            { assertIs<PipeEntity>(placer.entityAt(Coordinate(0, 5))) },
             { assertEquals(Io.OUTPUT, output.io) },
         )
     }
@@ -127,16 +122,16 @@ class UndergroundStretcherTest : BaseGameCtxTest() {
      */
     @Test
     fun aRunDoesNotMoveItsEntranceOntoAForeignFeed() {
-        val board = board()
-        board.placeTunnel(ironPlate, Coordinate(4, 0), Coordinate(2, 0), WEST)
-        board.placeBelt(Coordinate(5, 0), ironPlate, WEST)
-        board.placeBelt(Coordinate(6, 0), copperPlate, WEST)
+        val placer = placer()
+        placer.placeTunnel(ironPlate, Coordinate(4, 0), Coordinate(2, 0), WEST)
+        placer.placeBelt(Coordinate(5, 0), ironPlate, WEST)
+        placer.placeBelt(Coordinate(6, 0), copperPlate, WEST)
 
-        UndergroundStretcher(board).stretchAll()
+        UndergroundStretcher(placer).stretchAll()
 
         assertAll(
-            { assertIs<UndergroundBeltEntity>(board.entityAt(Coordinate(4, 0))) },
-            { assertIs<BeltEntity>(board.entityAt(Coordinate(5, 0))) },
+            { assertIs<UndergroundBeltEntity>(placer.entityAt(Coordinate(4, 0))) },
+            { assertIs<BeltEntity>(placer.entityAt(Coordinate(5, 0))) },
         )
     }
 
@@ -146,16 +141,16 @@ class UndergroundStretcherTest : BaseGameCtxTest() {
      */
     @Test
     fun aRunDoesNotGrowItsExitIntoAForeignLane() {
-        val board = board()
-        board.placeTunnel(ironPlate, Coordinate(0, 0), Coordinate(2, 0), EAST)
-        board.placeBelt(Coordinate(3, 0), ironPlate, EAST)
-        board.placeBelt(Coordinate(4, 0), copperPlate, EAST)
+        val placer = placer()
+        placer.placeTunnel(ironPlate, Coordinate(0, 0), Coordinate(2, 0), EAST)
+        placer.placeBelt(Coordinate(3, 0), ironPlate, EAST)
+        placer.placeBelt(Coordinate(4, 0), copperPlate, EAST)
 
-        UndergroundStretcher(board).stretchAll()
+        UndergroundStretcher(placer).stretchAll()
 
         assertAll(
-            { assertIs<UndergroundBeltEntity>(board.entityAt(Coordinate(2, 0))) },
-            { assertIs<BeltEntity>(board.entityAt(Coordinate(3, 0))) },
+            { assertIs<UndergroundBeltEntity>(placer.entityAt(Coordinate(2, 0))) },
+            { assertIs<BeltEntity>(placer.entityAt(Coordinate(3, 0))) },
         )
     }
 
@@ -166,10 +161,10 @@ class UndergroundStretcherTest : BaseGameCtxTest() {
      */
     @Test
     fun aRunGrowsItsExitIntoASplitter() {
-        val board = board()
-        board.placeTunnel(ironPlate, Coordinate(0, 0), Coordinate(2, 0), EAST)
-        board.placeBelt(Coordinate(3, 0), ironPlate, EAST)
-        board.place(
+        val placer = placer()
+        placer.placeTunnel(ironPlate, Coordinate(0, 0), Coordinate(2, 0), EAST)
+        placer.placeBelt(Coordinate(3, 0), ironPlate, EAST)
+        placer.place(
             SplitterEntity(
                 Area(4, 0, 1, 2),
                 "fast-splitter",
@@ -178,22 +173,22 @@ class UndergroundStretcherTest : BaseGameCtxTest() {
             ),
         )
 
-        UndergroundStretcher(board).stretchAll()
+        UndergroundStretcher(placer).stretchAll()
 
-        val output = assertIs<UndergroundBeltEntity>(board.entityAt(Coordinate(3, 0)))
+        val output = assertIs<UndergroundBeltEntity>(placer.entityAt(Coordinate(3, 0)))
         assertAll(
             { assertEquals(Io.OUTPUT, output.io) },
-            { assertIs<SplitterEntity>(board.entityAt(Coordinate(4, 0))) },
+            { assertIs<SplitterEntity>(placer.entityAt(Coordinate(4, 0))) },
         )
     }
 
     /** A splitter of another material is not a lane continuation. */
     @Test
     fun aRunDoesNotGrowItsExitIntoAForeignSplitter() {
-        val board = board()
-        board.placeTunnel(ironPlate, Coordinate(0, 0), Coordinate(2, 0), EAST)
-        board.placeBelt(Coordinate(3, 0), ironPlate, EAST)
-        board.place(
+        val placer = placer()
+        placer.placeTunnel(ironPlate, Coordinate(0, 0), Coordinate(2, 0), EAST)
+        placer.placeBelt(Coordinate(3, 0), ironPlate, EAST)
+        placer.place(
             SplitterEntity(
                 Area(4, 0, 1, 2),
                 "fast-splitter",
@@ -202,12 +197,12 @@ class UndergroundStretcherTest : BaseGameCtxTest() {
             ),
         )
 
-        UndergroundStretcher(board).stretchAll()
+        UndergroundStretcher(placer).stretchAll()
 
-        val output = assertIs<UndergroundBeltEntity>(board.entityAt(Coordinate(2, 0)))
+        val output = assertIs<UndergroundBeltEntity>(placer.entityAt(Coordinate(2, 0)))
         assertAll(
             { assertEquals(Io.OUTPUT, output.io) },
-            { assertIs<BeltEntity>(board.entityAt(Coordinate(3, 0))) },
+            { assertIs<BeltEntity>(placer.entityAt(Coordinate(3, 0))) },
         )
     }
 }

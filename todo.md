@@ -7,8 +7,6 @@ file lists open work only.
   by products
 - final product back to the bottom row
 - solve passing temperatureOf into the InfinityPipeEntity and pollute everything with lambdas or logistic calculators
-- seperate RowLayout, its its own result and builder
-- LayoutStage is hiding a bad design
 
 ## Feature findings — prompt-ready
 

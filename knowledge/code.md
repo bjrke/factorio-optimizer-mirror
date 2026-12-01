@@ -29,7 +29,9 @@ CLI (JVM) from one shared core.
   - `game/prototype` — the Factorio rulebook: `Recipe.kt` (`ParsedRecipe`,
     `MachineStats`, `Recipe`, `Subgroup`), `Factory.kt`, `Category.kt`,
     `Logistics.kt` (`BeltStats`/`InserterStats`/`PoleStats`, `Logistics` and
-    `LogisticsConfig`), `MachineFluidPorts.kt` (the one fluid-port assignment,
+    `LogisticsConfig`), `LogisticsCalculator.kt` (the layout's belt/inserter rates
+    from a selected tier, `LogisticsCalculatorSelection`, `InserterRate`,
+    `TransportCounts`, `beltStackFor`), `MachineFluidPorts.kt` (the one fluid-port assignment,
     `prototypeFluidPorts` and `fluidPortsFit`), `Surface.kt` (`Surface`,
     `SurfaceProperty/Condition`, the surface rules as `Surface.accepts*`
     extensions; the enum values are the curated fallbacks the dump overrides),
@@ -90,11 +92,15 @@ CLI (JVM) from one shared core.
   - `blueprint` — everything that picks, places and prints a blueprint, split
     into the `layout`, `planning`, `placing` and `printing` stages below. The
     optimizer (`optimize`) stays out of it.
-    - `blueprint/layout` — the grid kernel: `LayoutBoard` (one fixed dense rectangle of tiles,
-      reservations, primitives; the machine rows size it before anything is written),
-      `LayoutPlacement` (single-tile entity-kind helpers),
+    - `blueprint/layout` — the layout kernel: `LayoutPlacer` (the one editing surface: the tile
+      queries, the write primitives and the `LogisticsCalculator`, from which every entity name and
+      tier fact is derived; it also owns the tunnel index), the private `LayoutBoard` (one fixed
+      dense rectangle of tiles, reservations, primitives; the machine rows size it before anything
+      is written; no prototype facts) in the same file,
+      `LayoutPlacement` (single-tile entity-kind helpers on the placer),
       `LayoutTunnels` (the surface/end/tunnel placement and the tunnel-link
-      plan), `LayoutUnderground`, `Tunnels`, `LayoutIndex` (the read-only tile
+      plan), `LayoutUnderground` (the run output lookup, reach and tunnel rebuild),
+      `Tunnels`, `LayoutIndex` (the read-only tile
       index), `BeltEnd` (how a belt is terminated), `PowerPole` (which pole a
       selection uses; its supply radius and wire reach come from the dump's
       `electric-pole` prototype through `Logistics.poles`), `LayoutIssue` (the
@@ -111,12 +117,10 @@ CLI (JVM) from one shared core.
       concern: `plan` — the shared vocabulary (`BlueprintPlan` and its result,
       the `Planned*` types, the machine facing and port edges, the budget
       (`MAX_COPIES`), `ImportExtension` (the import
-      state the marker, trim, compaction and power stages share) and
-      `LogisticsCalculator` (the layout's belt/inserter rates)); `row` — the row
+      state the marker, trim, compaction and power stages share)); `row` — the row
       planner (`RowPlanner`, `RowTopology`, `RowPlacer`, `RowBeltPlacement`,
       `FeedSides`, `Row` and the inserter/interface placers, plus the fluid-lane
-      shape in `FluidLane`/`RowFluidLane`/`FluidLanePlacer`) with the shared
-      `LayoutStage`; `band` — the
+      shape in `FluidLane`/`RowFluidLane`/`FluidLanePlacer`); `band` — the
       direct-feed band (`DirectFeed`, `DirectFeedModel`, `BandSearch`,
       `FeedCandidates`, `FeedLink`, `RecipeFilter`) and its capacity shrink
       (`OverCapacityOutputs`). `RecipeFilter` plans smelting;
@@ -139,8 +143,9 @@ CLI (JVM) from one shared core.
       `LayoutEntity`; a leaf nothing else may import), `output`
       (`BlueprintString.kt`, `FactorioUrl.kt`, `ChestWires.kt`) and `inspection`
       (the ASCII layout and dump — `LayoutAscii*.kt`, `LayoutDump.kt`). The
-      ordered `build()` pipeline lives in `RowLayout.kt` at the `blueprint` root,
-      not in this stage (see `layout.md`).
+      ordered `rowLayout()` pipeline lives in `RowLayout.kt` and its read-back in
+      `LayoutResult.kt` at the `blueprint` root, not in this stage (see
+      `layout.md`).
   - plus the dumped `prototypes/` resources.
 - `src/jsMain` — React web UI (kotlin-wrappers: `react`, the TanStack router
   `tanstack.react.router`, `emotion-react`); entry `js/index.kt`;
@@ -238,8 +243,8 @@ blueprint.layout.entity < blueprint.printing.model <
 `blueprint.printing.model` is the planned-blueprint leaf the encoders share; `blueprint` is the
 assembly root and imports the placing stages, `blueprint.planning.plan` and
 `blueprint.planning.row`, and `blueprint.printing.{model,output,inspection}`. Only
-the entry points (UI, CLI) and the tests import `blueprint` itself, for `RowLayout`
-(which lives at the `blueprint` root). The optimizer's *results* are reached
+the entry points (UI, CLI) and the tests import `blueprint` itself, for `rowLayout` and
+`LayoutResult` (which live at the `blueprint` root). The optimizer's *results* are reached
 through the shared `model` package — planning and `optimize` never import each
 other.
 

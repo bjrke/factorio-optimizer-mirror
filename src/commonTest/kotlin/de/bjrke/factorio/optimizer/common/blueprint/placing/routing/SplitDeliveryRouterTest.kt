@@ -1,18 +1,17 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.routing
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutNames
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
 import de.bjrke.factorio.optimizer.common.blueprint.placing.route.LayoutRouter
-import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
+import de.bjrke.factorio.optimizer.common.fixtures.testPlacer
 import de.bjrke.test.assertAll
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,9 +27,9 @@ class SplitDeliveryRouterTest : BaseGameCtxTest() {
     @Test
     fun aSplitOffAHalfTrunkKeepsTheHalfLoad() {
         val half = LaneLoad.half(ironPlate, left = false)
-        val board = board()
+        val placer = testPlacer()
         // the router only runs east of the import feed column
-        for (x in 30..32) board.placeBelt(Coordinate(x, 0), half, EAST)
+        for (x in 30..32) placer.placeBelt(Coordinate(x, 0), half, EAST)
         val networks = DeliveryNetworks(setOf(ironPlate))
         networks.record(
             ironPlate,
@@ -40,30 +39,22 @@ class SplitDeliveryRouterTest : BaseGameCtxTest() {
         val failures = mutableListOf<LayoutIssue>()
         val router =
             SplitDeliveryRouter(
-                board,
-                LayoutRouter(board),
+                placer,
+                LayoutRouter(placer),
                 networks,
-                BeltRouteRules(board),
+                BeltRouteRules(placer),
                 failures,
             )
 
         val routed = router.deliver(ironPlate, Sink(Coordinate(33, 1), Coordinate(33, 1), EAST))
 
         assertTrue(routed, failures.joinToString { it.message })
-        val splitter = assertIs<SplitterEntity>(board.entityAt(Coordinate(31, 0)))
-        val branch = assertIs<BeltEntity>(board.entityAt(Coordinate(32, 1)))
+        val splitter = assertIs<SplitterEntity>(placer.entityAt(Coordinate(31, 0)))
+        val branch = assertIs<BeltEntity>(placer.entityAt(Coordinate(32, 1)))
         assertAll(
             { assertEquals(emptyList(), failures) },
             { assertEquals(half, splitter.load) },
             { assertEquals(half, branch.load) },
         )
     }
-
-    private fun board() =
-        LayoutBoard(
-            LayoutNames("transport-belt", "inserter", "long-handed-inserter"),
-            undergroundRange = 4,
-            temperatureOf = { 0 },
-            bounds = Area(0, 0, 256, 256),
-        )
 }

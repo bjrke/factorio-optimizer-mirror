@@ -13,7 +13,8 @@ whenever they apply.
   When they share helpers, export them instead: top-level `internal` values and
   functions in the fixtures package of the package they belong to
   (`common/fixtures/LogisticsFixtures.kt` holds `testLogistics`, `BeltCase` and
-  `calculator`; `common/fixtures/MaterialFixtures.kt` holds the shared materials;
+  `calculator`; `common/fixtures/LayoutFixtures.kt` builds a `LayoutPlacer` over a test-chosen
+  rectangle and underground range; `common/fixtures/MaterialFixtures.kt` holds the shared materials;
   `jvmTest/…/blueprint/printing/fixtures/` holds the recipes, plans and layout assertions),
   or an abstract base
   class for helpers that capture per-test callbacks
@@ -51,16 +52,17 @@ whenever they apply.
   assert absolute slot numbers; `optimizationResult(vararg)` re-indexes its productions
   `0 until size`, and a suite that needs its own slots mints them explicitly.
 - Prefer data that can be tested alone: `LayoutCompaction` already takes a
-  `List<LayoutEntity>` and `LayoutRouter` only reads the board, so neither needs a
+  `List<LayoutEntity>` and `LayoutRouter` only reads the placer, so neither needs a
   full `BlueprintPlan` to test.
 - Test-only code lives in the test source set, not in `commonMain`. A stage's test
   accessors go in a `fixtures/` file built on a production entry point: the layout
-  suites read entities and failures back through `RowLayout.layoutDump()` (the
+  suites read entities and failures back through `LayoutResult.layoutDump()` (the
   CLI's `--layout` also uses it) or through the `Layout` fixture that wraps both
-  read-backs. No production type widens its visibility beyond `RowLayout`'s
-  `internal` or keeps a wrapper only tests call. Do not reintroduce top-level
-  `fromPlaced`/`blueprintLayoutDump` wrappers, and do not rebuild a layout after it
-  has built (`RowLayout`'s `build()` is idempotent); a new layout fact is a property
+  read-backs. No production type widens its visibility beyond `rowLayout` and
+  `LayoutResult` being `internal` or keeps a wrapper only tests call. Do not
+  reintroduce top-level `fromPlaced`/`blueprintLayoutDump` wrappers, and do not
+  call `rowLayout` twice for one plan (it does not cache; build it once and pass
+  the `LayoutResult`); a new layout fact is a property
   on the `Layout` fixture, not a second dump function.
 
 ## Testing

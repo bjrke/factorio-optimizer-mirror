@@ -1,6 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutNames
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
@@ -37,7 +37,6 @@ import de.bjrke.factorio.optimizer.common.fixtures.transportBelt
 import de.bjrke.factorio.optimizer.common.fixtures.transportBeltRecipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
-import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.test.assertAll
 import kotlin.test.Test
@@ -59,7 +58,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "iron-gear-wheel",
             )
 
-        val row = place(plan).single()
+        val row = planRows(plan).single()
 
         assertAll(
             { assertEquals(FIRST_MACHINE_X, row.left) },
@@ -118,7 +117,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 sources = listOf(PlannedSource(ironOre, fluid = false)),
                 label = "iron-gear-wheel",
             )
-        val row = place(plan).single()
+        val row = planRows(plan).single()
         assertAll(
             { assertEquals(FIRST_MACHINE_X, row.left) },
             { assertEquals(3, row.width) },
@@ -159,7 +158,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "advanced-circuit",
             )
 
-        val row = place(plan).single()
+        val row = planRows(plan).single()
         val inputs = row.belts.filter { it.io == Io.INPUT }.map { it.material }
 
         // the electronic circuit is inserted into the advanced circuit, but the cable link only
@@ -184,7 +183,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "electronic-circuit",
             )
 
-        val row = place(plan).single()
+        val row = planRows(plan).single()
         val input = row.belts.single { it.io == Io.INPUT }
 
         assertAll(
@@ -209,7 +208,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "electronic-circuit",
             )
 
-        val product = place(plan).single().belts.single { it.io == Io.OUTPUT }
+        val product = planRows(plan).single().belts.single { it.io == Io.OUTPUT }
 
         // the product lane is south of its machines, so the inserters sit north of it and drop on
         // its south (right) lane
@@ -255,7 +254,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "productivity-ranking",
             )
 
-        val row = place(plan).single()
+        val row = planRows(plan).single()
         val inputs = row.belts.filter { it.io == Io.INPUT }
 
         assertAll(
@@ -303,7 +302,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "band",
             )
 
-        val row = place(plan).single()
+        val row = planRows(plan).single()
         val inputs = row.belts.filter { it.io == Io.INPUT }
 
         assertAll(
@@ -335,7 +334,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "flying-robot-frame",
             )
 
-        val targetRow = place(plan).single { it.plannedRow == target }
+        val targetRow = planRows(plan).single { it.plannedRow == target }
         val inputs = targetRow.belts.filter { it.io == Io.INPUT }
         val mixed = inputs.filter { it.isMixed }
 
@@ -360,18 +359,8 @@ class RowPlacerTest : BaseGameCtxTest() {
 
     /** The planned row stage: the machine geometry, before any board exists. */
     private fun planRows(plan: BlueprintPlan): List<Row> {
-        val planner = RowPlanner(plan, logistics)
-        return RowPlacer(plan, logistics, planner, names()).plan()
+        return RowPlacer(plan, logistics).plan()
     }
-
-    private fun place(plan: BlueprintPlan): List<Row> = planRows(plan)
-
-    private fun names() =
-        LayoutNames(
-            logistics.belt.identifier,
-            logistics.inserter.identifier,
-            InserterTier.LONG_HANDED_INSERTER.identifier,
-        )
 
     /**
      * The plan carries only machine geometry, so the board takes its size from the machine boxes;
@@ -386,34 +375,33 @@ class RowPlacerTest : BaseGameCtxTest() {
                 sources = listOf(PlannedSource(ironPlate, fluid = false)),
                 label = "iron-gear-wheel",
             )
-        val planner = RowPlanner(plan, logistics)
-        val placer = RowPlacer(plan, logistics, planner, names())
-        val rows = placer.plan()
+        val rowPlacer = RowPlacer(plan, logistics)
+        val rows = rowPlacer.plan()
         val row = rows.single()
-        val board = placer.board(rows, 9, logistics::fluidTemperature)
-        placer.place(rows, board)
+        val placer = LayoutPlacer(placerArea(rows), logistics)
+        rowPlacer.place(rows, placer)
 
         val laneRows =
             row.belts.map { it.y } +
                 listOf(row.inserterRow(LineSide.NORTH), row.inserterRow(LineSide.SOUTH))
         assertAll(
-            { assertEquals(0, board.bounds.x, "the board does not start at the origin") },
-            { assertEquals(0, board.bounds.y, "the board does not start at the origin") },
+            { assertEquals(0, placer.bounds.x, "the board does not start at the origin") },
+            { assertEquals(0, placer.bounds.y, "the board does not start at the origin") },
             {
                 assertTrue(
-                    board.bounds.endX > row.right && board.bounds.endY > row.factoryBottom,
+                    placer.bounds.endX > row.right && placer.bounds.endY > row.factoryBottom,
                     "the board does not reach past the machines",
                 )
             },
             {
                 assertTrue(
-                    laneRows.all { it in board.bounds.y until board.bounds.endY },
-                    "a lane or inserter row is outside ${board.bounds}: $laneRows",
+                    laneRows.all { it in placer.bounds.y until placer.bounds.endY },
+                    "a lane or inserter row is outside ${placer.bounds}: $laneRows",
                 )
             },
             {
                 assertTrue(
-                    board.placed.size > row.machines.size,
+                    placer.placed.size > row.machines.size,
                     "the board holds only machines",
                 )
             },

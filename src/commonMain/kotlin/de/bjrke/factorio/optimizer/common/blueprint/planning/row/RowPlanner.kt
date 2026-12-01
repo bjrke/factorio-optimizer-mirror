@@ -1,11 +1,11 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
+import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 
 /** One row to place, north to south, with the side its own producers sit on. */
@@ -24,7 +24,7 @@ internal class RowPlanner(
     private val topology = RowTopology(plan)
 
     /** The rows to place, north to south, in the target-centred topology order. */
-    val units: List<RowUnit> = topology.units
+    val units: List<RowUnit> = topology.build()
 
     fun isTopologyAware(unit: RowUnit) = topology.isTopologyAware(unit.index)
 

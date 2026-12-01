@@ -3,7 +3,6 @@
 
 package de.bjrke.factorio.optimizer.js.component
 
-import de.bjrke.factorio.optimizer.common.blueprint.RowLayout
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PowerPole
@@ -17,14 +16,15 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBel
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.facingDirection
 import de.bjrke.factorio.optimizer.common.blueprint.planning.blueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlanResult
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.blueprint.printing.json.toJson
 import de.bjrke.factorio.optimizer.common.blueprint.printing.model.Blueprint
 import de.bjrke.factorio.optimizer.common.blueprint.printing.output.blueprintString
+import de.bjrke.factorio.optimizer.common.blueprint.rowLayout
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.boundingBox
+import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
 import emotion.react.css
 import react.FC
@@ -263,7 +263,7 @@ internal fun blueprintPreview(
     val outcome = blueprintPlan(result, logistics, normalizeTarget)
     val layout =
         (outcome as? BlueprintPlanResult.Planned)?.let {
-            RowLayout(it.plan, logistics, beltEnd, powerPole)
+            rowLayout(it.plan, logistics, beltEnd, powerPole)
         }
     return BlueprintPreview(outcome, layout?.blueprint(), layout?.issues.orEmpty())
 }

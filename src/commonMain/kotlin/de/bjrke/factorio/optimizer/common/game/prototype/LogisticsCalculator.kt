@@ -1,11 +1,6 @@
-package de.bjrke.factorio.optimizer.common.blueprint.planning.plan
+package de.bjrke.factorio.optimizer.common.game.prototype
 
 import de.bjrke.factorio.optimizer.common.core.model.Material
-import de.bjrke.factorio.optimizer.common.game.prototype.BeltTier
-import de.bjrke.factorio.optimizer.common.game.prototype.Factory
-import de.bjrke.factorio.optimizer.common.game.prototype.InserterStats
-import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
-import de.bjrke.factorio.optimizer.common.game.prototype.Logistics
 
 private const val TICKS_PER_SECOND = 60.0
 

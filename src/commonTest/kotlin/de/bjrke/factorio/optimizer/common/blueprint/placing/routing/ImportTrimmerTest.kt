@@ -2,8 +2,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.routing
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutNames
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.ChestEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InfinityChestEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MarkerEntity
@@ -12,7 +11,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.placeTunnel
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.BeltEndConnector
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportFeed
-import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Direction.SOUTH
@@ -21,6 +19,7 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
+import de.bjrke.factorio.optimizer.common.fixtures.testPlacer
 import de.bjrke.test.assertTable
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,11 +45,12 @@ class ImportTrimmerTest : BaseGameCtxTest() {
 
     private inner class ImportFixture(
         val beltEnd: BeltEnd,
-        val board: LayoutBoard,
+        val placer: LayoutPlacer,
         val imports: ImportExtension,
         val connector: BeltEndConnector,
     ) {
-        fun trim() = ImportTrimmer(board, connector, beltEnd, imports).trim()
+
+        fun trim() = ImportTrimmer(placer, connector, beltEnd, imports).trim()
 
         /**
          * The feed tile east of the marker strip, i.e. the column the trimmer aligns every marker
@@ -60,21 +60,21 @@ class ImportTrimmerTest : BaseGameCtxTest() {
         fun column(): Int =
             when (beltEnd) {
                 BeltEnd.CONSTANT_COMBINATOR ->
-                    board.placed
+                    placer.placed
                         .filterIsInstance<MarkerEntity>()
                         .single { it.signal.material == ironPlate }
                         .area
                         .topLeft
                         .x + 2
                 BeltEnd.INFINITY_CHEST ->
-                    board.placed
+                    placer.placed
                         .filterIsInstance<InfinityChestEntity>()
                         .single { it.settings.item == ironPlate }
                         .area
                         .topLeft
                         .x + 3
                 else ->
-                    board.placed
+                    placer.placed
                         .filterIsInstance<ChestEntity>()
                         .single { it.area.y == ROW }
                         .area
@@ -95,25 +95,14 @@ class ImportTrimmerTest : BaseGameCtxTest() {
 
     /** A straight imported belt with its inline marker, ready for the trimmer. */
     private fun importFixture(beltEnd: BeltEnd = BeltEnd.CONSTANT_COMBINATOR): ImportFixture {
-        val board =
-            LayoutBoard(
-                names =
-                    LayoutNames(
-                        belt = "transport-belt",
-                        inserter = "inserter",
-                        longInserter = "long-handed-inserter",
-                    ),
-                undergroundRange = 5,
-                temperatureOf = { 0 },
-                bounds = Area(0, 0, 256, 256),
-            )
+        val placer = testPlacer(undergroundRange = 5)
         val imports = ImportExtension()
-        val connector = BeltEndConnector(board, beltEnd)
+        val connector = BeltEndConnector(placer, beltEnd)
         connector.placeSolidConnector(ironPlate, IMPORT_FEED, ROW, input = true)
         for (x in IMPORT_FEED..FEED_COLUMN) {
-            board.placeBelt(Coordinate(x, ROW), ironPlate, EAST)
+            placer.placeBelt(Coordinate(x, ROW), ironPlate, EAST)
         }
-        board.reserve(Coordinate(IMPORT_FEED, ROW), ironPlate)
+        placer.reserve(Coordinate(IMPORT_FEED, ROW), ironPlate)
         imports.markerRows += ROW
         imports.importFeeds +=
             ImportFeed(
@@ -121,7 +110,7 @@ class ImportTrimmerTest : BaseGameCtxTest() {
                 Coordinate(IMPORT_FEED, ROW),
                 Coordinate(FEED_COLUMN, ROW),
             )
-        return ImportFixture(beltEnd, board, imports, connector)
+        return ImportFixture(beltEnd, placer, imports, connector)
     }
 
     @Test
@@ -139,7 +128,7 @@ class ImportTrimmerTest : BaseGameCtxTest() {
     fun everyMarkerDesignStaysWestOfAForeignEntity() {
         assertTable(MARKER_DESIGNS) { beltEnd ->
             val fixture = importFixture(beltEnd)
-            fixture.board.placeBelt(Coordinate(FOREIGN_COLUMN, ROW + 1), ironPlate, EAST)
+            fixture.placer.placeBelt(Coordinate(FOREIGN_COLUMN, ROW + 1), ironPlate, EAST)
 
             fixture.trim()
 
@@ -150,7 +139,7 @@ class ImportTrimmerTest : BaseGameCtxTest() {
     @Test
     fun aForeignBeltOnAnotherRowInTheMarkerColumnMovesTheMarkerWest() {
         val fixture = importFixture()
-        fixture.board.placeBelt(Coordinate(FOREIGN_COLUMN, ROW + 1), ironPlate, EAST)
+        fixture.placer.placeBelt(Coordinate(FOREIGN_COLUMN, ROW + 1), ironPlate, EAST)
 
         fixture.trim()
 
@@ -161,14 +150,14 @@ class ImportTrimmerTest : BaseGameCtxTest() {
     fun aForeignTunnelCrossingTheImportRowMovesTheMarkerWestOfIt() {
         val fixture = importFixture()
         // the entries stand above and below the import row; only the buried span crosses it
-        fixture.board.placeBelt(Coordinate(FOREIGN_COLUMN, ROW - 3), ironPlate, SOUTH)
-        fixture.board.placeTunnel(
+        fixture.placer.placeBelt(Coordinate(FOREIGN_COLUMN, ROW - 3), ironPlate, SOUTH)
+        fixture.placer.placeTunnel(
             ironPlate,
             Coordinate(FOREIGN_COLUMN, ROW - 2),
             Coordinate(FOREIGN_COLUMN, ROW + 2),
             SOUTH,
         )
-        fixture.board.placeBelt(Coordinate(FOREIGN_COLUMN, ROW + 3), ironPlate, SOUTH)
+        fixture.placer.placeBelt(Coordinate(FOREIGN_COLUMN, ROW + 3), ironPlate, SOUTH)
 
         fixture.trim()
 
@@ -178,7 +167,7 @@ class ImportTrimmerTest : BaseGameCtxTest() {
     @Test
     fun aForeignBeltWestOfTheMarkerColumnMovesTheMarkerWestOfIt() {
         val fixture = importFixture()
-        fixture.board.placeBelt(Coordinate(IMPORT_FEED + 1, ROW + 1), ironPlate, EAST)
+        fixture.placer.placeBelt(Coordinate(IMPORT_FEED + 1, ROW + 1), ironPlate, EAST)
 
         fixture.trim()
 
@@ -198,7 +187,7 @@ class ImportTrimmerTest : BaseGameCtxTest() {
     fun aBeltAgainstTheImportDirectionOnAnImportRowBlocksTheTrim() {
         val fixture = importFixture()
         fixture.claimImportRow(ROW + 1)
-        fixture.board.placeBelt(Coordinate(FOREIGN_COLUMN, ROW + 1), ironPlate, WEST)
+        fixture.placer.placeBelt(Coordinate(FOREIGN_COLUMN, ROW + 1), ironPlate, WEST)
 
         fixture.trim()
 
@@ -209,7 +198,7 @@ class ImportTrimmerTest : BaseGameCtxTest() {
     fun aBeltOfAnotherMaterialOnAnImportRowBlocksTheTrim() {
         val fixture = importFixture()
         fixture.claimImportRow(ROW + 1, copperPlate)
-        fixture.board.placeBelt(Coordinate(FOREIGN_COLUMN, ROW + 1), ironPlate, EAST)
+        fixture.placer.placeBelt(Coordinate(FOREIGN_COLUMN, ROW + 1), ironPlate, EAST)
 
         fixture.trim()
 

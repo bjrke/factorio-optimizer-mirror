@@ -1,9 +1,7 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.route
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutNames
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeEnd
 import de.bjrke.factorio.optimizer.common.blueprint.placing.routing.BeltRouteRules
@@ -19,6 +17,7 @@ import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
+import de.bjrke.factorio.optimizer.common.fixtures.testPlacer
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,14 +33,6 @@ class LayoutRouterTest : BaseGameCtxTest() {
      */
     private fun tile(x: Int, y: Int) = Coordinate(IMPORT_FEED + x, y)
 
-    private fun board() =
-        LayoutBoard(
-            LayoutNames("transport-belt", "inserter", "long-handed-inserter"),
-            undergroundRange = 4,
-            temperatureOf = { 0 },
-            bounds = Area(0, 0, 256, 256),
-        )
-
     /**
      * The belt beside the goal faces the goal, not the direction it arrived from. A foreign belt
      * under the corner would catch a straight-on belt, but the corner turns west into the feed
@@ -49,17 +40,17 @@ class LayoutRouterTest : BaseGameCtxTest() {
      */
     @Test
     fun theTileBesideTheGoalFacesTheGoalNotTheArrival() {
-        val board = board()
-        board.placeBelt(tile(3, 3), copperPlate, EAST)
+        val placer = testPlacer()
+        placer.placeBelt(tile(3, 3), copperPlate, EAST)
         val sink = Sink(tile(1, 2), tile(2, 2), WEST)
 
         val route =
-            LayoutRouter(board)
+            LayoutRouter(placer)
                 .findRoute(
                     tile(3, 0),
                     SOUTH,
                     sink.feed,
-                    BeltRouteRules(board).allowed(ironPlate, sink),
+                    BeltRouteRules(placer).allowed(ironPlate, sink),
                 )
 
         assertEquals(
@@ -76,17 +67,17 @@ class LayoutRouterTest : BaseGameCtxTest() {
      */
     @Test
     fun aCornerMayTurnOverAForeignBeltItDoesNotFeed() {
-        val board = board()
-        board.placeBelt(tile(5, 3), copperPlate, EAST)
+        val placer = testPlacer()
+        placer.placeBelt(tile(5, 3), copperPlate, EAST)
         val sink = Sink(tile(2, 2), tile(3, 2), WEST)
 
         val route =
-            LayoutRouter(board)
+            LayoutRouter(placer)
                 .findRoute(
                     tile(5, 0),
                     SOUTH,
                     sink.feed,
-                    BeltRouteRules(board).allowed(ironPlate, sink),
+                    BeltRouteRules(placer).allowed(ironPlate, sink),
                 )
 
         assertEquals(
@@ -104,17 +95,17 @@ class LayoutRouterTest : BaseGameCtxTest() {
      */
     @Test
     fun aBuriedEntranceDoesNotBlockARouteOverItsRun() {
-        val board = board()
-        board.placeEnd(copperPlate, tile(3, 3), NORTH, Io.INPUT)
+        val placer = testPlacer()
+        placer.placeEnd(copperPlate, tile(3, 3), NORTH, Io.INPUT)
         val sink = Sink(tile(4, 2), tile(3, 2), EAST)
 
         val route =
-            LayoutRouter(board)
+            LayoutRouter(placer)
                 .findRoute(
                     tile(1, 2),
                     EAST,
                     sink.feed,
-                    BeltRouteRules(board).allowed(ironPlate, sink),
+                    BeltRouteRules(placer).allowed(ironPlate, sink),
                 )
 
         assertEquals(listOf(tile(2, 2), tile(3, 2)), route)
@@ -127,7 +118,7 @@ class LayoutRouterTest : BaseGameCtxTest() {
      */
     @Test
     fun aBeltTurnCostsMoreThanAStraightTile() {
-        val costs = LayoutRouter(board()).beltProfile.costs
+        val costs = LayoutRouter(testPlacer()).beltProfile.costs
 
         assertTrue(costs.turnCost > costs.surfaceCost)
     }
@@ -150,14 +141,14 @@ class LayoutRouterTest : BaseGameCtxTest() {
                     ),
                 ),
         ) { (reach, expected) ->
-            val board = board()
+            val placer = testPlacer()
             // one belt sets the extent: the compact box ends ROUTE_MARGIN rows below it
-            board.placeBelt(tile(5, 0), ironPlate, EAST)
+            placer.placeBelt(tile(5, 0), ironPlate, EAST)
             val failures = mutableListOf<LayoutIssue>()
             val goal = tile(3, reach)
 
             val route =
-                LayoutRouter(board, failures)
+                LayoutRouter(placer, failures)
                     .findRoute(
                         tile(3, 0),
                         SOUTH,
@@ -176,11 +167,11 @@ class LayoutRouterTest : BaseGameCtxTest() {
      */
     @Test
     fun aStartOutsideTheSearchRegionIsRejected() {
-        val board = board()
-        board.placeBelt(tile(5, 0), ironPlate, EAST)
+        val placer = testPlacer()
+        placer.placeBelt(tile(5, 0), ironPlate, EAST)
 
         val route =
-            LayoutRouter(board)
+            LayoutRouter(placer)
                 .findRoute(
                     tile(5, -1),
                     SOUTH,
@@ -198,12 +189,12 @@ class LayoutRouterTest : BaseGameCtxTest() {
      */
     @Test
     fun anOccupiedStartIsRejectedAndReported() {
-        val board = board()
-        board.placeBelt(tile(5, 0), ironPlate, EAST)
+        val placer = testPlacer()
+        placer.placeBelt(tile(5, 0), ironPlate, EAST)
         val failures = mutableListOf<LayoutIssue>()
 
         val route =
-            LayoutRouter(board, failures)
+            LayoutRouter(placer, failures)
                 .findRoute(
                     tile(5, 0),
                     EAST,
@@ -225,14 +216,14 @@ class LayoutRouterTest : BaseGameCtxTest() {
      */
     @Test
     fun aRouteNeverRunsNorthOfRowZero() {
-        val board = board()
+        val placer = testPlacer()
         // the extent belt sits east of the start, which the router now rejects when occupied
-        board.placeBelt(tile(6, 0), ironPlate, EAST)
+        placer.placeBelt(tile(6, 0), ironPlate, EAST)
         val goal = tile(2, 0)
 
         // the only tiles this route may use are the goal and the rows above the top
         val route =
-            LayoutRouter(board)
+            LayoutRouter(placer)
                 .findRoute(
                     tile(5, 0),
                     NORTH,
@@ -250,9 +241,9 @@ class LayoutRouterTest : BaseGameCtxTest() {
      */
     @Test
     fun aBeltMayStartWithATunnelWhenTheTileAheadIsBlocked() {
-        val board = board()
-        board.placeBelt(tile(10, 3), ironPlate, EAST)
-        board.placeBelt(tile(20, 20), ironPlate, EAST)
+        val placer = testPlacer()
+        placer.placeBelt(tile(10, 3), ironPlate, EAST)
+        placer.placeBelt(tile(20, 20), ironPlate, EAST)
         // the wall at 11 forces the eastward step to go underground
         val allowed: (Coordinate, Direction) -> Boolean = { candidate, _ ->
             candidate.y == 0 &&
@@ -261,7 +252,7 @@ class LayoutRouterTest : BaseGameCtxTest() {
         }
 
         val route =
-            LayoutRouter(board)
+            LayoutRouter(placer)
                 .findRoute(
                     tile(10, 0),
                     EAST,
@@ -279,17 +270,11 @@ class LayoutRouterTest : BaseGameCtxTest() {
      */
     @Test
     fun aPipeRouteDoesNotDoubleBackOntoItsLanding() {
-        val board =
-            LayoutBoard(
-                LayoutNames("transport-belt", "inserter", "long-handed-inserter"),
-                undergroundRange = 4,
-                temperatureOf = { 0 },
-                bounds = Area(0, 0, 256, 256),
-            )
-        val router = LayoutRouter(board)
+        val placer = testPlacer()
+        val router = LayoutRouter(placer)
         // an empty board has no extent, so the route region would be empty; these tiles only set it
-        board.placeBelt(tile(10, 3), ironPlate, EAST)
-        board.placeBelt(tile(20, 20), ironPlate, EAST)
+        placer.placeBelt(tile(10, 3), ironPlate, EAST)
+        placer.placeBelt(tile(20, 20), ironPlate, EAST)
         val allowed: (Coordinate, Direction) -> Boolean = { candidate, _ ->
             (candidate.y == 0 && candidate.x in tile(2, 0).x..tile(7, 0).x) ||
                 candidate == tile(10, 0) ||
@@ -317,11 +302,11 @@ class LayoutRouterTest : BaseGameCtxTest() {
      */
     @Test
     fun aPipeMayLeaveItsStartAgainstItsHeading() {
-        val board = board()
+        val placer = testPlacer()
         // an empty board has no extent, so the route region would be empty; these tiles only set it
-        board.placeBelt(tile(10, 3), ironPlate, EAST)
-        board.placeBelt(tile(20, 20), ironPlate, EAST)
-        val router = LayoutRouter(board)
+        placer.placeBelt(tile(10, 3), ironPlate, EAST)
+        placer.placeBelt(tile(20, 20), ironPlate, EAST)
+        val router = LayoutRouter(placer)
         val allowed: (Coordinate, Direction) -> Boolean = { candidate, _ ->
             candidate.y == 0 && candidate.x in tile(7, 0).x..tile(10, 0).x
         }
@@ -347,10 +332,10 @@ class LayoutRouterTest : BaseGameCtxTest() {
      */
     @Test
     fun aPipeDoesNotTurnBackAfterItsFirstStep() {
-        val board = board()
-        board.placeBelt(tile(10, 3), ironPlate, EAST)
-        board.placeBelt(tile(20, 20), ironPlate, EAST)
-        val router = LayoutRouter(board)
+        val placer = testPlacer()
+        placer.placeBelt(tile(10, 3), ironPlate, EAST)
+        placer.placeBelt(tile(20, 20), ironPlate, EAST)
+        val router = LayoutRouter(placer)
         // row 0 runs east to 12 and resumes at the goal; the wall at 9 leaves no surface crossing
         val allowed: (Coordinate, Direction) -> Boolean = { candidate, _ ->
             (candidate.y == 0 && candidate.x in tile(10, 0).x..tile(12, 0).x) ||

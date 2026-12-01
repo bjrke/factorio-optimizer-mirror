@@ -1,18 +1,19 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.special
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutNames
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PowerPole
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InserterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MachineEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PoleEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.area
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
+import de.bjrke.factorio.optimizer.common.fixtures.testPlacer
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.PoleStats
 import de.bjrke.test.assertAll
@@ -30,40 +31,65 @@ class PowerPlacerTest : BaseGameCtxTest() {
 
     @Test
     fun aBurnerMachineNeedsNoPole() {
-        val board = boardWith(machine(Factory.STONE_FURNACE))
+        val placer = placerWith(machine(Factory.STONE_FURNACE))
 
-        placePoles(board)
+        placePoles(placer)
 
-        assertEquals(emptyList(), poles(board))
+        assertEquals(emptyList(), poles(placer))
     }
 
     @Test
     fun anElectricMachineIsCovered() {
-        val board = boardWith(machine(Factory.ELECTRIC_FURNACE))
+        val placer = placerWith(machine(Factory.ELECTRIC_FURNACE))
 
-        placePoles(board)
+        placePoles(placer)
 
-        assertEquals(1, poles(board).size)
+        assertAll(
+            { assertEquals(1, poles(placer).size) },
+            {
+                assertEquals(
+                    PowerPole.SMALL_ELECTRIC_POLE.identifier,
+                    poles(placer).single().name,
+                )
+            },
+        )
+    }
+
+    @Test
+    fun nearbyPolesAreWiredAndTheTileQuerySeesTheWire() {
+        val left = PoleEntity(Area(4, 4, 1, 1), PowerPole.SMALL_ELECTRIC_POLE.identifier)
+        val right = PoleEntity(Area(8, 4, 1, 1), PowerPole.SMALL_ELECTRIC_POLE.identifier)
+        val placer = placerWith(left, right)
+
+        placePoles(placer)
+
+        val wired = poles(placer)
+        assertAll(
+            { assertEquals(listOf(2), wired[0].neighbors) },
+            { assertEquals(listOf(1), wired[1].neighbors) },
+            { assertEquals(wired[0], placer.entityAt(left.area.topLeft)) },
+            { assertEquals(wired[1], placer.entityAt(right.area.topLeft)) },
+        )
     }
 
     @Test
     fun aBurnerMachineRowStillPowersItsInserter() {
         val inserter = inserter(Coordinate(3, 5))
-        val board = boardWith(machine(Factory.STONE_FURNACE), inserter)
+        val placer = placerWith(machine(Factory.STONE_FURNACE), inserter)
 
-        placePoles(board)
+        placePoles(placer)
 
-        val covered = poles(board).flatMapTo(mutableSetOf()) { it.area.topLeft.area().grow(2) }
+        val covered = poles(placer).flatMapTo(mutableSetOf()) { it.area.topLeft.area().grow(2) }
         assertAll(
-            { assertTrue(poles(board).isNotEmpty(), "no pole at all") },
+            { assertTrue(poles(placer).isNotEmpty(), "no pole at all") },
             { assertTrue(inserter.area.topLeft in covered, "the inserter is outside the poles") },
         )
     }
 
-    private fun placePoles(board: LayoutBoard) =
-        PowerPlacer(board, 0, PowerPole.SMALL_ELECTRIC_POLE, smallPole).place()
+    private fun placePoles(placer: LayoutPlacer) =
+        PowerPlacer(placer, 0, PowerPole.SMALL_ELECTRIC_POLE, smallPole).place()
 
-    private fun poles(board: LayoutBoard) = board.placed.filterIsInstance<PoleEntity>()
+    private fun poles(placer: LayoutPlacer) = placer.placed.filterIsInstance<PoleEntity>()
 
     private fun machine(factory: Factory) =
         MachineEntity(factory, Area(4, 4, 3, 3), recipe = "iron-plate")
@@ -77,17 +103,6 @@ class PowerPlacerTest : BaseGameCtxTest() {
             long = false,
         )
 
-    private fun boardWith(vararg entities: LayoutEntity) =
-        LayoutBoard(
-                names =
-                    LayoutNames(
-                        belt = "transport-belt",
-                        inserter = "inserter",
-                        longInserter = "long-handed-inserter",
-                    ),
-                undergroundRange = 4,
-                temperatureOf = { 0 },
-                bounds = Area(0, 0, 256, 256),
-            )
-            .also { board -> entities.forEach(board::place) }
+    private fun placerWith(vararg entities: LayoutEntity) =
+        testPlacer().also { placer -> entities.forEach(placer::place) }
 }

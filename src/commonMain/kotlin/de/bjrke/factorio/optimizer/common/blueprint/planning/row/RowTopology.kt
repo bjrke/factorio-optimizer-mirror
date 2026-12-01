@@ -95,10 +95,7 @@ internal class RowTopology(plan: BlueprintPlan) {
     private val layoutIndex = MutableList(infos.size) { -1 }
     private var targetProductSide: LineSide = LineSide.SOUTH
 
-    /** The rows to place, north to south, with the side their own producers sit on. */
-    val units: List<RowUnit> = build()
-
-    private fun build(): List<RowUnit> {
+    fun build(): List<RowUnit> {
         val root =
             targetIndex
                 ?: return infos.mapIndexed { index, info ->

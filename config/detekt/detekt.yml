@@ -7,6 +7,13 @@ complexity:
   LargeClass:
     allowedLines: 500
 
+  # A defaulted parameter is optional at the call site, so it does not make the
+  # call hard to read. The default `ignoreDataClasses: true` stays: a data class
+  # is still the right shape for a genuine value object, but must not be used to
+  # wrap an arbitrary argument tuple just to silence the rule.
+  LongParameterList:
+    ignoreDefaultParameters: true
+
 style:
   # The optimizer is geometry- and math-heavy: tile offsets, degrees and game data
   # read better in place, and tests need the expected number next to the assertion.
@@ -23,6 +30,7 @@ style:
   # is the readable ceiling; the messier loops stay in the baseline.
   LoopWithTooManyJumpStatements:
     maxJumpCount: 3
+
 
   # Four named values in a test case (belt, lanes, stack, expected) still read as a
   # statement; five or more are a sign the table row should be a data class.
@@ -54,4 +62,4 @@ style:
   # permission, the intended edges are listed in `knowledge/decisions.md`.
   ForbiddenImport:
     active: true
-    forbiddenImports: []
+    forbiddenImports: [ ]

@@ -3,6 +3,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.plan
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Material
+import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import kotlin.math.max
 
 /** A mixed belt carries one material per lane; a row's product keeps a lane for itself. */

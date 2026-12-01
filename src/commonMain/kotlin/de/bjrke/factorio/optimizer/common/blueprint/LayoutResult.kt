@@ -1,0 +1,68 @@
+package de.bjrke.factorio.optimizer.common.blueprint
+
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
+import de.bjrke.factorio.optimizer.common.blueprint.printing.inspection.LayoutDump
+import de.bjrke.factorio.optimizer.common.blueprint.printing.model.Blueprint
+import de.bjrke.factorio.optimizer.common.blueprint.printing.model.BlueprintIcon
+import de.bjrke.factorio.optimizer.common.blueprint.printing.output.chestWires
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
+import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
+import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
+
+/**
+ * The finished layout [rowLayout] built: the placed entities, the issues found while building it
+ * and the printed artifact. It is kept apart from the builder so the ordered pipeline and the
+ * read-back cannot grow into one class.
+ */
+internal class LayoutResult(
+    private val plan: BlueprintPlan,
+    private val entities: List<LayoutEntity>,
+    private val logistics: LogisticsCalculator,
+    /** The failures the preview marks, each with the area it blames. */
+    val issues: List<LayoutIssue>,
+) {
+
+    /** The placed entities and the feed routes that failed, for the CLI's text layout. */
+    fun layoutDump(): LayoutDump = LayoutDump(entities, issues)
+
+    /** The finished blueprint of the plan. */
+    fun blueprint(): Blueprint =
+        Blueprint(
+            label = plan.label,
+            icons = blueprintIcons(),
+            entities = entities,
+            wires = chestWires(entities),
+        )
+
+    /**
+     * The icon strip: the target, the factory that builds it, and the belt and inserter the layout
+     * actually placed. A fluid-only plan therefore shows two icons, not unused logistics.
+     */
+    private fun blueprintIcons(): List<BlueprintIcon> {
+        val placedNames = entities.map { it.name }.toSet()
+        val belt = logistics.belt
+        val beltNames = setOf(belt.identifier, belt.undergroundBelt, belt.splitter, belt.loader)
+        val inserter = logistics.inserter.identifier
+        val longInserter = InserterTier.LONG_HANDED_INSERTER.identifier
+        val usedInserter =
+            when {
+                inserter in placedNames -> inserter
+                longInserter in placedNames -> longInserter
+                else -> null
+            }
+        return buildList {
+            add(BlueprintIcon(plan.target.name, fluid = plan.target.isFluid))
+            targetFactory()?.let { add(BlueprintIcon(it.identifier)) }
+            if (beltNames.any { it in placedNames }) add(BlueprintIcon(belt.identifier))
+            usedInserter?.let { add(BlueprintIcon(it)) }
+        }
+    }
+
+    /** The factory that makes the target, or null when the plan imports it. */
+    private fun targetFactory() =
+        plan.producerOf(plan.target)?.producerOf(plan.target)?.factory?.takeIf {
+            it != Factory.NO_FACTORY
+        }
+}

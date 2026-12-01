@@ -1,7 +1,7 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.band
 
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.beltStackFor
 import de.bjrke.factorio.optimizer.common.core.model.Material
+import de.bjrke.factorio.optimizer.common.game.prototype.beltStackFor
 import kotlin.math.max
 
 // Candidate ranking for direct feed. A walk only discovers links; the score decides which links are

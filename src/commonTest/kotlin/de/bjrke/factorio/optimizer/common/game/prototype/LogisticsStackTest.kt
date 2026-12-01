@@ -1,6 +1,5 @@
 package de.bjrke.factorio.optimizer.common.game.prototype
 
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.LogisticsCalculatorSelection
 import de.bjrke.factorio.optimizer.common.fixtures.calculator
 import de.bjrke.factorio.optimizer.common.fixtures.testLogisticsConfig
 import de.bjrke.test.TOLERANCE

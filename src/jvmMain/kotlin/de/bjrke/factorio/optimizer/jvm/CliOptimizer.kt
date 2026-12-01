@@ -1,16 +1,15 @@
 package de.bjrke.factorio.optimizer.jvm
 
-import de.bjrke.factorio.optimizer.common.blueprint.RowLayout
+import de.bjrke.factorio.optimizer.common.blueprint.LayoutResult
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PowerPole
 import de.bjrke.factorio.optimizer.common.blueprint.planning.blueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlanResult
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.LogisticsCalculator
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.LogisticsCalculatorSelection
 import de.bjrke.factorio.optimizer.common.blueprint.printing.inspection.layoutAscii
 import de.bjrke.factorio.optimizer.common.blueprint.printing.json.toJson
 import de.bjrke.factorio.optimizer.common.blueprint.printing.output.blueprintString
+import de.bjrke.factorio.optimizer.common.blueprint.rowLayout
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.production.ALL_SCIENCE_PACKS
 import de.bjrke.factorio.optimizer.common.game.production.DEFAULT_NORMALIZE_TARGET
@@ -21,6 +20,8 @@ import de.bjrke.factorio.optimizer.common.game.prototype.DEFAULT_INTERMEDIATE_LI
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.FactoryConfig
 import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
+import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
+import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculatorSelection
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsConfig
 import de.bjrke.factorio.optimizer.common.game.prototype.ParsedRecipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
@@ -146,7 +147,7 @@ private data class BlueprintContext(
     val out: (String) -> Unit,
 ) {
     /** Laid out once on the first blueprint output, so a run that prints none never lays it out. */
-    val layout by lazy { RowLayout(plan, logistics, beltEnd, powerPole) }
+    val layout by lazy { rowLayout(plan, logistics, beltEnd, powerPole) }
 }
 
 /** The resolved configuration and plan one CLI run prints. */
@@ -265,11 +266,11 @@ private fun blueprintGenerator(output: Output) =
         Output.LISTING -> null
     }
 
-private fun blueprint(rowLayout: RowLayout) = blueprintString(json(rowLayout))
+private fun blueprint(layoutResult: LayoutResult) = blueprintString(json(layoutResult))
 
-private fun json(rowLayout: RowLayout) = rowLayout.blueprint().toJson()
+private fun json(layoutResult: LayoutResult) = layoutResult.blueprint().toJson()
 
-private fun layout(rowLayout: RowLayout) = layoutAscii(rowLayout.layoutDump())
+private fun layout(layoutResult: LayoutResult) = layoutAscii(layoutResult.layoutDump())
 
 /** Prints the per-recipe production listing: rates, machines and how each material is moved. */
 private fun printListing(

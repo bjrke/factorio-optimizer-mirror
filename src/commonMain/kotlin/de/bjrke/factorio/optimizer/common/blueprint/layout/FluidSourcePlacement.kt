@@ -16,7 +16,7 @@ internal fun fluidSourceTiles(end: Coordinate, beltEnd: BeltEnd) =
  * input/marker/output triple two tiles further west for a real one. An [io] of [Io.OUTPUT] drains
  * its fluid, so its cheat pipe is unfiltered; the marker triple always supplies.
  */
-internal fun LayoutBoard.placeFluidSource(
+internal fun LayoutPlacer.placeFluidSource(
     beltEnd: BeltEnd,
     end: Coordinate,
     fluid: Material,
@@ -33,7 +33,7 @@ internal fun LayoutBoard.placeFluidSource(
 }
 
 /** Removes the fluid source block ending at [end]. */
-internal fun LayoutBoard.removeFluidSource(beltEnd: BeltEnd, end: Coordinate) {
+internal fun LayoutPlacer.removeFluidSource(beltEnd: BeltEnd, end: Coordinate) {
     fluidSourceTiles(end, beltEnd).forEach(::removeAt)
 }
 
@@ -50,7 +50,7 @@ internal fun LayoutBoard.removeFluidSource(beltEnd: BeltEnd, end: Coordinate) {
  * junction, because the junction joins the lane's run and shaft on other sides and a pipe-to-ground
  * end only joins on its mouth.
  */
-internal fun LayoutBoard.placeFluidOutlet(
+internal fun LayoutPlacer.placeFluidOutlet(
     start: Coordinate,
     feedColumn: Int,
     beltEnd: BeltEnd,
@@ -74,7 +74,7 @@ internal fun LayoutBoard.placeFluidOutlet(
  * starts on the tile east of the source block and ends one tile west of the head, so it can pass
  * under a belt (the mixed merge's U-turn is the common case) without moving that belt.
  */
-internal fun LayoutBoard.placeFluidSourceLink(
+internal fun LayoutPlacer.placeFluidSourceLink(
     material: Material,
     end: Coordinate,
     head: Coordinate,
@@ -85,7 +85,7 @@ internal fun LayoutBoard.placeFluidSourceLink(
 }
 
 /** Removes the link [placeFluidSourceLink] placed. */
-internal fun LayoutBoard.removeFluidSourceLink(
+internal fun LayoutPlacer.removeFluidSourceLink(
     material: Material,
     end: Coordinate,
     head: Coordinate,

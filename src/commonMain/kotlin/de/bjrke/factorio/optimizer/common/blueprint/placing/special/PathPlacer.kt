@@ -1,8 +1,8 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.special
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
-import de.bjrke.factorio.optimizer.common.blueprint.layout.endName
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.layout.markTunnels
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeEnd
@@ -36,8 +36,7 @@ internal data class TunnelOutputRole(override val direction: Direction) : PathRo
  * run's belt there (usually the belt a tunnel exit empties onto); a pipe connects on every side, so
  * a revisit is fine for a fluid.
  */
-internal fun placePath(
-    board: LayoutBoard,
+internal fun LayoutPlacer.placePath(
     material: Material,
     nodes: List<Coordinate>,
     finalHeading: Direction? = null,
@@ -46,19 +45,19 @@ internal fun placePath(
     val revisited = pathConflicts(material, nodes)
     if (revisited.isNotEmpty()) return revisited
     for ((tile, role) in roles(nodes, finalHeading)) {
-        if (!board.isFree(tile)) continue
+        if (!isFree(tile)) continue
         when (role) {
             is SurfaceRole ->
                 if (load != null && !material.isFluid) {
-                    board.placeBelt(tile, load, role.direction)
+                    placeBelt(tile, load, role.direction)
                 } else {
-                    board.placeSurface(material, tile, role.direction)
+                    placeSurface(material, tile, role.direction)
                 }
-            is TunnelInputRole -> board.placeEnd(material, tile, role.direction, Io.INPUT, load)
-            is TunnelOutputRole -> board.placeEnd(material, tile, role.direction, Io.OUTPUT, load)
+            is TunnelInputRole -> placeEnd(material, tile, role.direction, Io.INPUT, load)
+            is TunnelOutputRole -> placeEnd(material, tile, role.direction, Io.OUTPUT, load)
         }
     }
-    board.markTunnels(nodes, board.endName(material))
+    markTunnels(nodes, material.isFluid)
     return emptySet()
 }
 

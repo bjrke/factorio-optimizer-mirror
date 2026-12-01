@@ -1,23 +1,23 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.TunnelPlan
 import de.bjrke.factorio.optimizer.common.blueprint.layout.canPlacePipes
-import de.bjrke.factorio.optimizer.common.blueprint.layout.endName
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltLikeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InserterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.fluidSourceTiles
 import de.bjrke.factorio.optimizer.common.blueprint.layout.hasTunnel
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidSource
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidSourceLink
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placePipe
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeTunnel
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeTunnelPlan
-import de.bjrke.factorio.optimizer.common.blueprint.layout.reserveRow
 import de.bjrke.factorio.optimizer.common.blueprint.layout.tunnelPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.DrainOutlet
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.FluidFeed
@@ -75,7 +75,7 @@ internal sealed interface LaneOutlet {
  * and only that port is reported as missing its lane.
  */
 internal class FluidLanePlacer(
-    private val board: LayoutBoard,
+    private val placer: LayoutPlacer,
     private val imports: ImportExtension,
     private val beltEnd: BeltEnd,
 ) {
@@ -97,11 +97,11 @@ internal class FluidLanePlacer(
                 .filter { (top, bottom) -> shaftFits(top, bottom, planned.material) }
                 .toList()
 
-        for (tile in lane.surface) board.placePipe(tile, planned.material)
-        for (run in planned.runs) board.placeTunnelPlan(run)
+        for (tile in lane.surface) placer.placePipe(tile, planned.material)
+        for (run in planned.runs) placer.placeTunnelPlan(run)
 
         for ((top, bottom) in buried) {
-            board.placeTunnel(planned.material, top, bottom)
+            placer.placeTunnel(planned.material, top, bottom)
         }
         when (outlet) {
             is LaneOutlet.Import -> {
@@ -112,7 +112,7 @@ internal class FluidLanePlacer(
             LaneOutlet.Output -> {
                 // the marker waits for the shared output column; only a tunnel may cross the run
                 val tail = lane.surface.last()
-                board.reserveRow(lane.laneRow, tail.x + 1, planned.material)
+                placer.reserveRow(lane.laneRow, tail.x + 1, planned.material)
                 imports.drainOutlets += DrainOutlet(tail, tail.east(), planned.material)
             }
         }
@@ -127,7 +127,7 @@ internal class FluidLanePlacer(
         PlannedLane(
             lane,
             material,
-            lane.runs.map { (from, to) -> board.tunnelPlan(material, from, to) },
+            lane.runs.map { (from, to) -> placer.tunnelPlan(material, from, to) },
         )
 
     /**
@@ -139,11 +139,11 @@ internal class FluidLanePlacer(
     fun fits(planned: PlannedLane, outlet: LaneOutlet): Boolean {
         val lane = planned.lane
         val material = planned.material
-        if (!planned.tiles.all { board.canPlacePipes(it, material) }) {
+        if (!planned.tiles.all { placer.canPlacePipes(it, material) }) {
             return false
         }
         if (outlet !is LaneOutlet.Import) return true
-        if (!fluidSourceTiles(outlet.end, beltEnd).all { board.canPlacePipes(it, material) }) {
+        if (!fluidSourceTiles(outlet.end, beltEnd).all { placer.canPlacePipes(it, material) }) {
             return false
         }
         // ALWAYS leave room for a pair of touching pipe-to-ground ends east of the source block: a
@@ -152,14 +152,14 @@ internal class FluidLanePlacer(
         val from = outlet.end.east()
         val to = lane.head.west()
         if (from.x > to.x) return true
-        val link = board.tunnelPlan(material, from, to)
-        if (!link.tiles.all { board.canPlacePipes(it, material) }) return false
-        val buried = board.endName(material)
+        val link = placer.tunnelPlan(material, from, to)
+        if (!link.tiles.all { placer.canPlacePipes(it, material) }) return false
+        val pipe = material.isFluid
         return link.runs.all { (start, end) ->
             val step = if (end.x > start.x) Coordinate.east else Coordinate.west
             (1 until abs(end.x - start.x)).all { offset ->
                 val tile = start + step * offset
-                canBury(board.entityAt(tile)) && !board.hasTunnel(tile, step, buried)
+                canBury(placer.entityAt(tile)) && !placer.hasTunnel(tile, step, pipe)
             }
         }
     }
@@ -170,8 +170,8 @@ internal class FluidLanePlacer(
      * what reaches it.
      */
     private fun placeSource(head: Coordinate, end: Coordinate, material: Material, io: Io) {
-        board.placeFluidSource(beltEnd, end, material, io)
-        board.placeFluidSourceLink(material, end, head)
+        placer.placeFluidSource(beltEnd, end, material, io)
+        placer.placeFluidSourceLink(material, end, head)
         val westBound = if (beltEnd == BeltEnd.INFINITY_CHEST) end.x else end.x + 1
         // the lane head is where the import extension may not be compacted over
         imports.compactionWestBound = maxOf(imports.compactionWestBound, westBound)
@@ -183,11 +183,11 @@ internal class FluidLanePlacer(
      * row, the inserter row or plain ground that no other run already occupies.
      */
     private fun shaftFits(top: Coordinate, bottom: Coordinate, material: Material): Boolean {
-        if (!board.isFree(top) || !board.canPlacePipes(bottom, material)) return false
-        val buried = board.endName(material)
+        if (!placer.isFree(top) || !placer.canPlacePipes(bottom, material)) return false
+        val pipe = material.isFluid
         return (1 until abs(bottom.y - top.y)).all { offset ->
             val tile = top.south(offset)
-            canBury(board.entityAt(tile)) && !board.hasTunnel(tile, Coordinate.south, buried)
+            canBury(placer.entityAt(tile)) && !placer.hasTunnel(tile, Coordinate.south, pipe)
         }
     }
 

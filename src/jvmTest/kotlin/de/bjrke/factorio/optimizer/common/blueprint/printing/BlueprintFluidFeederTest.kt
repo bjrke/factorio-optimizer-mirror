@@ -4,6 +4,8 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
+import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.layout.joinsAt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
@@ -241,7 +243,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
             FluidStage(
                 twoFluidOutputPlan(Factory.ELECTROMAGNETIC_PLANT, Category.ELECTROMAGNETICS),
             )
-        stage.feeder.placeImports()
+        stage.feeder.placeImports(stage.rows)
         val row = stage.rowPlacer.placedRows.single()
         val machine = row.machines.single()
         val port =
@@ -249,14 +251,14 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                 RowFluidLane().assignedPort(row, machine, petroleum, Io.OUTPUT),
                 "the table assigns the byproduct no port",
             )
-        stage.feeder.placeDrains()
+        stage.feeder.placeDrains(stage.rows)
         stage.outputColumn.place()
 
         assertAll(
             { assertEquals(emptyList(), stage.failures) },
             {
                 assertIs<Plumbing>(
-                    stage.board.entityAt(port),
+                    stage.placer.entityAt(port),
                     "the byproduct's port has no drain pipe",
                 )
             },
@@ -266,7 +268,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                     stage.imports.drainOutlets.single { it.material == petroleum }.outlet,
                 )
             },
-            { assertEquals(emptyList(), validateLayout(stage.board.placed)) },
+            { assertEquals(emptyList(), validateLayout(stage.placer.placed)) },
         )
     }
 
@@ -287,10 +289,10 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                 RowFluidLane().assignedPort(row, machine, petroleum, Io.OUTPUT),
                 "the table assigns the byproduct no port",
             )
-        assertTrue(stage.board.isFree(port), "$port is already taken")
-        stage.board.placeBelt(port, ironPlate, EAST)
-        stage.feeder.placeImports()
-        stage.feeder.placeDrains()
+        assertTrue(stage.placer.isFree(port), "$port is already taken")
+        stage.placer.placeBelt(port, ironPlate, EAST)
+        stage.feeder.placeImports(stage.rows)
+        stage.feeder.placeDrains(stage.rows)
 
         assertEquals(
             listOf(
@@ -338,7 +340,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                     label = "two-fluid-inputs",
                 ),
             )
-        stage.feeder.placeImports()
+        stage.feeder.placeImports(stage.rows)
         val row = stage.rowPlacer.placedRows.single()
         val machine = row.machines.single()
 
@@ -380,11 +382,11 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
             assertNotNull(blueprintMachineOutputPort(Factory.ELECTROMAGNETIC_PLANT)).let {
                 Coordinate(machine.left + it.tile.x, row.factoryTop + it.tile.y)
             }
-        stage.feeder.placeImports()
-        stage.feeder.placeDrains()
+        stage.feeder.placeImports(stage.rows)
+        stage.feeder.placeDrains(stage.rows)
         stage.outputColumn.place()
         val pipes =
-            stage.board.placed.filterIsInstance<Plumbing>().filter { it.material == petroleum }
+            stage.placer.placed.filterIsInstance<Plumbing>().filter { it.material == petroleum }
 
         assertAll(
             { assertEquals(emptyList(), stage.failures) },
@@ -436,8 +438,8 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         val stage = FluidStage(fluidRowPlan(Factory.CHEMICAL_PLANT))
         assertEquals(emptyList(), stage.failures)
         // the north lane row of the single chemical plant, where its only port lane would run
-        stage.board.placeBelt(Coordinate(FIRST_MACHINE_X, NORTH_MARGIN - 3), ironPlate, EAST)
-        stage.feeder.placeImports()
+        stage.placer.placeBelt(Coordinate(FIRST_MACHINE_X, NORTH_MARGIN - 3), ironPlate, EAST)
+        stage.feeder.placeImports(stage.rows)
         val row = stage.rowPlacer.placedRows.single()
 
         assertEquals(
@@ -462,9 +464,9 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         val machine = row.machines.single()
         // petroleum gas is the second fluid result, so it drains through the second south port
         val port = Coordinate(machine.left + 2, row.factoryTop + 3)
-        assertTrue(stage.board.isFree(port), "$port is already taken")
-        stage.board.placeBelt(port, ironPlate, EAST)
-        stage.feeder.placeImports()
+        assertTrue(stage.placer.isFree(port), "$port is already taken")
+        stage.placer.placeBelt(port, ironPlate, EAST)
+        stage.feeder.placeImports(stage.rows)
 
         assertEquals(
             listOf(
@@ -490,9 +492,9 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         // the petroleum lane is the second south lane, one junction at its port's column
         val junction =
             Coordinate(machine.left + 2, RowFluidLane().laneRow(row, LineSide.SOUTH, depth = 1))
-        assertTrue(stage.board.isFree(junction), "$junction is already taken")
-        stage.board.placeBelt(junction, ironPlate, EAST)
-        stage.feeder.placeImports()
+        assertTrue(stage.placer.isFree(junction), "$junction is already taken")
+        stage.placer.placeBelt(junction, ironPlate, EAST)
+        stage.feeder.placeImports(stage.rows)
 
         assertEquals(
             listOf(
@@ -513,7 +515,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
     @Test
     fun aDrainLinkLeavesFromTheFarSideWhenTheEastTileIsTaken() {
         val stage = FluidStage(coalLiquefactionPlan())
-        stage.feeder.placeImports()
+        stage.feeder.placeImports(stage.rows)
         assertEquals(emptyList(), stage.failures)
         val row = stage.rowPlacer.placedRows.single()
         // the heavy oil drains through the south lane, the row's only output lane for it
@@ -522,13 +524,13 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         // a belt closes the direct east exit, so the link must start below the tail; its other
         // surface exits go too, so the first step down has to dive under them
         for (exit in listOf(tail.east(), start.west(), start.east(), start.south())) {
-            assertTrue(stage.board.isFree(exit), "$exit is already taken")
-            stage.board.placeBelt(exit, ironPlate, EAST)
+            assertTrue(stage.placer.isFree(exit), "$exit is already taken")
+            stage.placer.placeBelt(exit, ironPlate, EAST)
         }
         stage.feeder.connectLanes()
         val link =
             assertIs<PipeToGroundEntity>(
-                stage.board.entityAt(start),
+                stage.placer.entityAt(start),
                 "the link did not dive from the far-side start",
             )
 
@@ -546,13 +548,13 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
     @Test
     fun aDrainTailWithEveryStartTakenReportsItsFluid() {
         val stage = FluidStage(coalLiquefactionPlan())
-        stage.feeder.placeImports()
+        stage.feeder.placeImports(stage.rows)
         assertEquals(emptyList(), stage.failures)
         val row = stage.rowPlacer.placedRows.single()
         val tail = heavyOilDrainTail(stage, row)
         for (exit in listOf(tail.east(), tail.south())) {
-            assertTrue(stage.board.isFree(exit), "$exit is already taken")
-            stage.board.placeBelt(exit, ironPlate, EAST)
+            assertTrue(stage.placer.isFree(exit), "$exit is already taken")
+            stage.placer.placeBelt(exit, ironPlate, EAST)
         }
         stage.feeder.connectLanes()
 
@@ -570,7 +572,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
     /** The eastmost pipe of [heavyOil] south of [row]: the end of its drain lane. */
     private fun heavyOilDrainTail(stage: FluidStage, row: Row): Coordinate =
         assertNotNull(
-                stage.board.placed
+                stage.placer.placed
                     .filterIsInstance<PipeEntity>()
                     .filter { it.material == heavyOil && it.area.y > row.factoryBottom }
                     .maxByOrNull { it.area.x },
@@ -595,17 +597,17 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                 RowFluidLane().assignedPort(row, machine, electrolyte, Io.OUTPUT),
                 "the table assigns the target no port",
             )
-        stage.feeder.placeImports()
-        stage.feeder.placeDrains()
+        stage.feeder.placeImports(stage.rows)
+        stage.feeder.placeDrains(stage.rows)
         // the drain waits for the shared column, so the port is still free here
-        assertTrue(stage.board.isFree(portTile), "the port pipe was placed too early")
+        assertTrue(stage.placer.isFree(portTile), "the port pipe was placed too early")
         stage.outputColumn.place()
 
         assertAll(
             { assertEquals(emptyList(), stage.failures) },
             {
                 assertIs<Plumbing>(
-                    stage.board.entityAt(portTile),
+                    stage.placer.entityAt(portTile),
                     "no pipe on the output port",
                 )
             },
@@ -615,7 +617,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                     stage.imports.drainOutlets.single { it.material == electrolyte }.outlet,
                 )
             },
-            { assertEquals(emptyList(), validateLayout(stage.board.placed)) },
+            { assertEquals(emptyList(), validateLayout(stage.placer.placed)) },
         )
     }
 }

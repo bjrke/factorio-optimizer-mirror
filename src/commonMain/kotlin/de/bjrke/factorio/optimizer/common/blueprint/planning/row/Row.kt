@@ -1,6 +1,7 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineDirection
@@ -202,4 +203,14 @@ internal class Row(
             LineSide.NORTH -> factoryTop - 1
             LineSide.SOUTH -> factoryBottom + 1
         }
+}
+
+/**
+ * The row that puts [material] on a belt, or null while it is not placed or when the plan imports
+ * it. The query belongs to the placed rows, so a stage that receives them does not need the
+ * `RowPlacer` that produced them.
+ */
+internal fun List<Row>.producerRow(plan: BlueprintPlan, material: Material): Row? {
+    val producer = plan.producerOf(material) ?: return null
+    return firstOrNull { row -> row.plannedRow == producer }
 }

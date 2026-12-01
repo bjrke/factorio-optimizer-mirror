@@ -8,16 +8,17 @@ lanes and fluid lanes are in `lanes-fluids.md`.
 ## Pipeline
 
 `blueprint/planning/blueprintPlan` (`BlueprintPlan.kt`) builds the plan from the
-optimizer's `OptimizationResult`; `blueprint/RowLayout.kt` turns a
-`BlueprintPlan` plus a `LogisticsCalculator` into a `Blueprint`
-(`blueprint/printing/model/Blueprint.kt`). `RowLayout(plan, logistics, beltEnd).blueprint()`
+optimizer's `OptimizationResult`; `blueprint/RowLayout.kt` builds a
+`BlueprintPlan` plus a `LogisticsCalculator` into a `LayoutResult`
+(`blueprint/LayoutResult.kt`), whose `blueprint()` is a
+`Blueprint` (`blueprint/printing/model/Blueprint.kt`). `rowLayout(plan, logistics, beltEnd)`
 runs the ordered passes — recipe rows, the product-row reservation, import preparation,
 fluid lanes and source markers, solid import deliveries, produced solid deliveries,
 the drain/feed lane link, the fluid drain markers, trim import prefixes, stretch underground runs,
 the shared drain output column, compaction, the solid
 target output connector, poles (which place their wires) — and returns a
-`Blueprint` whose `entities` are the placed `LayoutEntity`s in insertion order (the list position
-plus one is the `entity_number`) and whose `wires` are the chest-connector wires from
+`LayoutResult`; its `blueprint()` carries the placed `LayoutEntity`s in insertion order (the list
+position plus one is the `entity_number`) and the chest-connector wires from
 `blueprint/printing/output/ChestWires.kt`. The order is load-bearing: fluid lanes go
 before solid belts, solid imports go before produced deliveries, the lane link
 after the other routes so it can go around them, the import trim before the
@@ -28,34 +29,42 @@ splitter to be fed on its back face, and no belt to circle back into itself
 (`LayoutValidationFlow.kt`); compaction rejects a corridor that would leave an
 entrance or exit orphaned (connector ends are recognized by their 2/4-tile partner
 pattern).
-`RowLayout.layoutDump()` is the one read-back of a finished layout
+`LayoutResult.layoutDump()` is the one read-back of a finished layout
 (`LayoutDump`: placed `LayoutEntity`s plus `LayoutIssue`s, each a message with the `Area` it
 blames); row-budget and target-output
 failures, route failures and any `validateLayout` errors of the finished layout share that list,
 so a pre-existing error that switches compaction off is reported instead of silently shipping an
-uncompacted layout. `RowLayout.issues` exposes the same list to the web preview, which draws a red
+uncompacted layout. `LayoutResult.issues` exposes the same list to the web preview, which draws a red
 box over every issue's area and shows the message on hover. The CLI's `--layout` renders the dump
 and the `jvmTest` suites assert
 on it through the `Layout` fixture in
-`jvmTest/…/common/blueprint/printing/fixtures/BlueprintIntegrationFixtures.kt`, so `RowLayout`
-is `internal` and keeps its accessors private.
+`jvmTest/…/common/blueprint/printing/fixtures/BlueprintIntegrationFixtures.kt`, so `rowLayout`
+and `LayoutResult` are `internal` and keep their accessors private.
 
-The layout is split into a small mutable kernel plus stages, and every stage takes
-one `blueprint/planning/row/LayoutStage.kt` context (`board`, `plan`, `planner`,
-`rowPlacer`, `router`) instead of repeating those collaborators. The
-belt-row and fluid-lane stages are in `lanes-fluids.md`.
+The layout is split into a small mutable kernel plus stages. The kernel is
+private: `LayoutPlacer(bounds, logistics)` is the one surface a stage holds — the
+tile queries, the write primitives and the entity vocabulary — so no stage can
+reach the grid or keep a second copy of it. The machine rows are plain data
+passed to the method that needs them (`placeImports(rows)`,
+`prepareDeliveries(rows)`, `reserveTargetOutput(rows)`), so no stage holds the
+`RowPlacer`. The `rowLayout` function only builds and returns a `LayoutResult`. The belt-row
+and fluid-lane stages are in `lanes-fluids.md`.
 
-- `blueprint/layout/LayoutBoard.kt` — the tile storage (`TileGrid`: parallel dense arrays over the
-  board's fixed `Area`, indexed `x + y * width`), the placed entities, the live extent and the
-  reserve/place/remove primitives, including the `reserveRow` section that makes a product row a
-  wall for surface routes (a crossing tunnels under it). The board is one fixed rectangle: the
-  row stage plans the machine rows first (`RowPlacer.plan`, machines and their lane rows, no
-  entities), `RowPlacer.board` sizes the rectangle from the machine boxes plus `BOARD_MARGIN`
-  (twice `WIDE_ROUTE_MARGIN`), and `RowPlacer.place` writes the machines, inserters, band
-  interfaces and lanes into it. A merge asks the board whether its tile is free instead of keeping
-  a set of planned coordinates. A write outside the rectangle is a bug, so no stage can silently
-  pad the layout or move its origin; the printed layout is the entity extent, never the margin.
-  Single-tile entity placement lives in
+- `blueprint/layout/LayoutPlacer.kt` — the one editing surface over a layout and the private
+  kernel behind it. The `LayoutBoard` in the same file (with `TileGrid`, parallel dense arrays over
+  the fixed `Area`, indexed `x + y * width`, and `RowReservations`) holds the placed entities, the
+  live extent, the reserve/place/remove primitives and the tunnel index; it is `private`, so the
+  only way to a tile is the placer. The placer's `reserveRow` makes a product row a wall for
+  surface routes (a crossing tunnels under it). The rectangle is fixed: the row stage plans the
+  machine rows first (`RowPlacer.plan`, machines and their lane rows, no entities),
+  `placerArea(rows)` sizes it from the machine boxes plus `BOARD_MARGIN` (twice
+  `WIDE_ROUTE_MARGIN`), and `RowPlacer.place` writes the machines, inserters, band interfaces and
+  lanes into it. A merge asks the placer whether its tile is free instead of keeping a set of
+  planned coordinates. A write outside the rectangle is a bug, so no stage can silently pad the
+  layout or move its origin; the printed layout is the entity extent, never the margin.
+  The placer holds the prototype facts: every entity kind is named from
+  `game.prototype.LogisticsCalculator` (belt/inserter tier, underground range,
+  fluid temperatures). Single-tile entity placement lives in
   `LayoutPlacement.kt`; `LayoutTunnels.kt` owns the surface tile, the underground
   end and the tunnel, plus `tunnelPlan(material, from, to)` — the one calculation
   of a link's tiles (surface tiles and run ends, at the material's reach) — which
@@ -63,8 +72,10 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   never computed twice.
   Runs meet end to end: an output end may feed the next run's input directly (pipes
   and belts alike), and the validator accepts that.
-  The tunnel index is a dense `ByteArray` in `Tunnels.kt` (four axis/kind bits per tile) and the
-  underground queries are board extensions in `LayoutUnderground.kt`. `LayoutPipes.kt` holds the
+  The tunnel index is a dense `ByteArray` in `Tunnels.kt` (four axis/kind bits per tile);
+  `hasTunnel`/`markTunnel`/`markTunnels`/`clearTunnels` are placer members, and
+  `LayoutUnderground.kt` holds the run output lookup, the reach and `rebuildTunnels`. Marking and
+  checking take a `pipe` boolean, never a prototype name. `LayoutPipes.kt` holds the
   one pipe-tile rule, `canPlacePipes` (the tile is free and no placed pipe beside
   it carries another fluid — touching pipes merge in Factorio), which the lane
   placer and the routed target-output feed share; `touchesForeign` is its neighbor test and
@@ -73,7 +84,7 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   not count as a merge. `FluidSourcePlacement.kt` owns the fluid marker block
   (`fluidSourceTiles`, `placeFluidSource`) and its link; a tile merely
   *reserved* is not a pipe yet; the routed feed
-  rejects any reserved tile itself (`LayoutBoard.pipeAllowed` in
+  rejects any reserved tile itself (`LayoutPlacer.pipeAllowed` in
   `blueprint/placing/plumbing/FluidRouting.kt`). `reserve(…, approach =
   true)` marks the tile a solid feed's belt takes from (`feed - heading.step`) for that
   feed's material without blocking its own route; `reservedMaterialAt` reads it, and
@@ -87,9 +98,9 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   (`RouteCosts.turnCost`/`tunnelEntry`), so a route runs straight and rounds a belt row instead of
   tunneling under it; a long crossing still tunnels. The search region is everything placed plus
   `ROUTE_MARGIN` (3) tiles on the north, south and east side and the fixed `ROUTE_WEST_BOUND` on the
-  west — the import feed column (`IMPORT_FEED` in `blueprint/layout/LayoutBoard.kt`), which bounds
+  west — the import feed column (`IMPORT_FEED` in `blueprint/layout/LayoutPlacer.kt`), which bounds
   belts and pipes alike; the north bound is floored at row 0, so even the wide retry never places a
-  route above the top row. The east and south bounds are clipped at the board's fixed rectangle, so
+  route above the top row. The east and south bounds are clipped at the placer's fixed rectangle, so
   a route can never leave it even after the live extent has grown. A start outside that region is
   rejected rather than allowed to widen the box: it means the caller handed over a tile the layout
   never placed. Every route starts on a
@@ -164,14 +175,14 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   lane (a crossing belt is tunneled under). It first pulls the product belt back out of the
   connector's column, because compaction may splice its last tile there. A belt still east of the
   finished connector is a failure; `blueprint/placing/plumbing/FluidOutputColumn.kt` runs after
-  the routes and before compaction, putting every fluid drain marker on one shared column that starts at the board's
+  the routes and before compaction, putting every fluid drain marker on one shared column that starts at the layout's
   last tile and is free on every drain row, and routing a drain whose straight run is blocked;
   `DeliveryPreparation` reserves the sinks and sources (imports first) and each sink's approach
   tile for its material; a mixed input belt contributes two sinks (its straight feeder and its
   turn feeder: a produced feeder on an outer lane feeds the merge from its open side, while an
   import or an inner lane U-turns and enters the turn head-on from beyond it) and pins
   the U-turn group. Every import marker ends one tile before `IMPORT_FEED` in
-  `blueprint/layout/LayoutBoard.kt` (10 tiles west of `FIRST_MACHINE_X`, the first machine column)
+  `blueprint/layout/LayoutPlacer.kt` (10 tiles west of `FIRST_MACHINE_X`, the first machine column)
   and reaches west by its own size, so the marker design only changes the west extent and the belt
   always starts on the same feed column. A belt route may not use a tile west of that feed column,
   so a route never enters a marker. A delivery is re-searched with the tiles blocked when its path uses a
@@ -181,10 +192,10 @@ belt-row and fluid-lane stages are in `lanes-fluids.md`.
   half-lane belt and keeps foreign belts off another feed's approach tile.
   `blueprint/placing/routing/FluidFeedLinker.kt` links a trimmed
   fluid marker to its lane head.
-- `RowLayout` keeps the ordered `build()` pipeline (idempotent, so `blueprint()`
-  and `layoutDump()` can share one instance); the `RowPlacer`,
-  `ImportExtension`, `FluidFeeder`, `FluidOutputColumn`, `ImportTrimmer` and `CompactionPass`
-  stages own the rest.
+- `rowLayout` keeps the ordered pipeline and returns one `LayoutResult`, whose `blueprint()` and
+  `layoutDump()` read the same entity list; the
+  `RowPlacer`, `ImportExtension`, `FluidFeeder`, `FluidOutputColumn`, `ImportTrimmer` and
+  `CompactionPass` stages own the rest.
 
 `common/util/Graph.kt` holds `connectedComponents`, used by pole wiring and the layout
 test fixtures instead of a per-suite breadth-first walk. `common/util/MathUtils.kt`
@@ -229,7 +240,13 @@ trusting this paragraph. The `./gradlew check` gate is described in
 
 ## Traps
 
-- **One failure skips the import trim and compaction.** `RowLayout` keeps a failing layout in the
+- **Do not expose the tile grid again.** `LayoutBoard` is private in `LayoutPlacer.kt`, and the
+  placer is the only way in: new stages take the placer, never a board, a `TileGrid` or a second
+  grid copy. The placer also owns the prototype facts — the selected belt/inserter, its underground
+  range and fluid temperatures from `LogisticsCalculator` — so a placement helper takes the placer,
+  not a board-level config value. The tunnel index stores the belt/pipe kind as a boolean; pass
+  `material.isFluid`, never a prototype name, to `hasTunnel`/`markTunnel`.
+- **One failure skips the import trim and compaction.** `rowLayout` keeps a failing layout in the
   coordinates its issues were found in (`canOptimize = failures.isEmpty()`), because the trim and
   the compaction move the tiles the issue areas name. A report-only fluid failure (a missing lane, a
   blocked fluid output) therefore ships an untrimmed, uncompacted blueprint even though the rest of
@@ -261,7 +278,7 @@ trusting this paragraph. The `./gradlew check` gate is described in
   non-negative rows instead of at `-3`; `RouteSearch` clamps its north bound at row zero for the
   same reason, and compaction only removes corridors inside the placed bounds, so it preserves the
   origin. `FIRST_MACHINE_X` (32) keeps the machine rows east of the import corridor, so the
-  markers, their five-tile chest reach included, stay east of column zero. `LayoutBoard`'s fixed
+  markers, their five-tile chest reach included, stay east of column zero. The placer's fixed
   rectangle starts at the origin, so a tile with a negative column or row is outside it and a write
   there is rejected; a unit test that needs negative coordinates declares its own `Area` around
   them. `assertNonNegativeOrigin` runs on the real plans, the cheat plans and every chest marker
@@ -420,7 +437,7 @@ trusting this paragraph. The `./gradlew check` gate is described in
   error anywhere rejects every candidate and the pass returns after its first
   iteration, leaving the layout uncompacted. The two reported URLs had exactly that:
   the fusion plan's false entrance side-load and the utility plan's dangling pipe
-  left them at 78x184 and 72x131. `RowLayout` now appends `validateLayout` errors to
+  left them at 78x184 and 72x131. `rowLayout` now appends `validateLayout` errors to
   the layout's failures, so a silently disabled compaction is visible instead of
   looking like "the layout is just big". Fix the pre-existing error; do not relax
   the gate to an error-count or error-kind comparison. Evidence:
@@ -483,7 +500,7 @@ trusting this paragraph. The `./gradlew check` gate is described in
   `Area` it was found on, so the preview can paint it over the final blueprint. `ImportTrimmer`
   moves the import markers and removes their prefix, and each `CompactionPass` seam shifts only
   the tiles beyond its corridor, so the recorded area would no longer name the same machines or
-  belt. `RowLayout` therefore skips both passes once `failures` is non-empty; only already-failing
+  belt. `rowLayout` therefore skips both passes once `failures` is non-empty; only already-failing
   layouts stay uncompacted. Translating the areas is not equivalent: a corridor can straddle an
   area or delete the tile it names. Evidence:
   `aRowThatCannotFitReportsTheMissingMaterials` checks that the row issue still contains its

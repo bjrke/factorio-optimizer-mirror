@@ -1,8 +1,7 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutBoard
-import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutNames
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InserterEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
+import de.bjrke.factorio.optimizer.common.blueprint.layout.placeInserter
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineEdge
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.usesFluid
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
@@ -11,7 +10,6 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction.NORTH
 import de.bjrke.factorio.optimizer.common.core.model.Direction.SOUTH
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
-import de.bjrke.factorio.optimizer.common.core.model.area
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.PortFlow
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
@@ -24,19 +22,16 @@ import kotlin.math.abs
  * following the whole placement in one method. Every inserter stays on the machine edge, outside
  * the lane rows, so the row plan only needs the machine boxes to size the board.
  */
-internal class MachineInserterPlacer(
-    private val names: LayoutNames,
-    private val planner: RowPlanner,
-) {
+internal class MachineInserterPlacer(private val planner: RowPlanner) {
 
-    fun place(row: Row, board: LayoutBoard) {
-        for (machine in row.machines) placeMachine(row, machine, board)
+    fun place(row: Row, placer: LayoutPlacer) {
+        for (machine in row.machines) placeMachine(row, machine, placer)
     }
 
-    private fun placeMachine(row: Row, machine: PlacedMachine, board: LayoutBoard) {
+    private fun placeMachine(row: Row, machine: PlacedMachine, placer: LayoutPlacer) {
         val ports = portColumns(machine)
-        placeBeltInserters(row, machine, LineSide.NORTH, ports, board)
-        placeBeltInserters(row, machine, LineSide.SOUTH, ports, board)
+        placeBeltInserters(row, machine, LineSide.NORTH, ports, placer)
+        placeBeltInserters(row, machine, LineSide.SOUTH, ports, placer)
     }
 
     /**
@@ -67,7 +62,7 @@ internal class MachineInserterPlacer(
         machine: PlacedMachine,
         side: LineSide,
         ports: PortColumns,
-        board: LayoutBoard,
+        placer: LayoutPlacer,
     ) {
         val production = machine.production
         val ingredients = production.recipe.ingredients
@@ -118,14 +113,11 @@ internal class MachineInserterPlacer(
                     Io.INPUT -> sideDirection
                 }
 
-            board.place(
-                InserterEntity(
-                    coordinate.area(),
-                    if (long) names.longInserter else names.inserter,
-                    materialByBelt.getValue(belt),
-                    ioDirection,
-                    long,
-                ),
+            placer.placeInserter(
+                coordinate,
+                ioDirection,
+                materialByBelt.getValue(belt),
+                long,
             )
         }
     }
