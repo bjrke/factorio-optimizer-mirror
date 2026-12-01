@@ -4,7 +4,6 @@ import de.bjrke.factorio.optimizer.BuildInfo
 import de.bjrke.factorio.optimizer.buildInfoLine
 import react.FC
 import react.Props
-import react.dom.aria.AriaRole
 import react.dom.html.ReactHTML.a
 import react.dom.html.ReactHTML.button
 import react.dom.html.ReactHTML.div
@@ -12,6 +11,8 @@ import react.dom.html.ReactHTML.img
 import react.dom.html.ReactHTML.pre
 import react.dom.html.ReactHTML.span
 import react.useState
+import web.aria.AriaRole
+import web.aria.dialog
 import web.cssom.ClassName
 import web.window.WindowTarget
 import web.window._blank

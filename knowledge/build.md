@@ -1,8 +1,8 @@
 # Build and environment
 
-The Gradle build, generated game data, profiling and the JDK. Load this file when
-a build or test task misbehaves, when regenerating prototypes or icons, or when
-profiling.
+The Gradle build, the web UI dev loop, generated game data, profiling and the JDK.
+Load this file when a build or test task misbehaves, when running the web UI
+locally, when regenerating prototypes or icons, or when profiling.
 
 ## Web UI dev loop
 
@@ -100,7 +100,7 @@ frames, so pass `--stack-depth 40`.
   exist or the build fails with a cryptic error (only the installed version
   string). CI image: `$CI_REGISTRY_IMAGE:latest`
   (`registry.gitlab.com/bjrke/factorio-optimizer:latest`), built from
-  `ci/Dockerfile` on `gradle:9.8.1-jdk25` plus Google Chrome for `jsBrowserTest`.
+  `ci/Dockerfile` on `gradle:9.9.3-jdk25` plus Google Chrome for `jsBrowserTest`.
 
 ## Related tooling
 
@@ -180,7 +180,7 @@ opt-out; the traps below record the failures that layout causes when it drifts.
   `buildSrc/templates/**` (non-Kotlin) did not. The reason is a
   `ConfigurationCacheFingerprint$WorkInputs` fingerprint written by
   `fileCollectionObserved` (`ConfigurationCacheFingerprintChecker` in
-  `gradle-configuration-cache-9.8.1.jar`, template `an input to %s has changed`;
+  `gradle-configuration-cache-9.9.3.jar`, template `an input to %s has changed`;
   `%s` is `PropertyTrace.Unknown`). An added non-Kotlin file under the same
   `buildSrc/templates/` directory did *not* discard it, so the trigger is the
   glob, not a buildSrc rebuild. `target(String)` builds

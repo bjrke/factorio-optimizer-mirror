@@ -6,13 +6,13 @@
 # would overwrite the archive without `.gradle/configuration-cache`, discarding the
 # entry for everyone on that key. `ci/Dockerfile` gave up its slot for it, because
 # two is the maximum: the Gradle version that image pins is already named by the
-# `.gradle/caches/9.8.1/transforms` path in `cache.paths`, and any other toolchain
+# `.gradle/caches/9.9.3/transforms` path in `cache.paths`, and any other toolchain
 # change needs a manual image build either way. `build.gradle.kts` and
 # `buildSrc/build.gradle.kts` are not listed: they do not change the resolved
 # artifacts unless the catalog does.
 #
 # CI keeps every task executing: `-PCI` makes build.gradle.kts opt the application
-# build out of the build cache, and `.gradle/9.8.1` (the task history that drives
+# build out of the build cache, and `.gradle/9.9.3` (the task history that drives
 # up-to-date checks) is deliberately not cached. Only `buildSrc` - build logic,
 # never part of the product - and the configuration cache are reused, so the cache
 # carries `buildSrc/build` with its own `.gradle` (task history) and
@@ -21,27 +21,27 @@
 # configuration cache entry even when the jar is byte-identical.
 #
 # `.gradle/configuration-cache` alone is not the configuration cache: Gradle 9
-# encrypts every entry with a key it generates into `.gradle/caches/9.8.1/cc-keystore`
+# encrypts every entry with a key it generates into `.gradle/caches/9.9.3/cc-keystore`
 # (`Encryption key source: default Gradle keystore (pkcs12)`), and a hash of that
 # key is one component of the configuration cache key. A checkout without the
 # keystore therefore gets a fresh key, computes a key no entry was stored under,
 # and logs `no cached configuration is available` - not a `cannot be reused`
 # reason - while the restored entry sits unused. The generated state the entry
 # fingerprints has to be restored too, or the entry is rejected: the instrumented
-# Kotlin DSL script classes in `.gradle/caches/9.8.1/kotlin-dsl`, and the version
-# catalog accessor classes in `.gradle/caches/9.8.1/dependencies-accessors`. Each
+# Kotlin DSL script classes in `.gradle/caches/9.9.3/kotlin-dsl`, and the version
+# catalog accessor classes in `.gradle/caches/9.9.3/dependencies-accessors`. Each
 # is reported as `cannot be reused because file '.../classes' has been removed`,
-# one per pipeline until it is cached. Nothing else under `caches/9.8.1` is
+# one per pipeline until it is cached. Nothing else under `caches/9.9.3` is
 # fingerprinted: a checkout with the three restored reuses the entry while
 # `generated-gradle-jars`, `file-hashes` and `fileContent` are all still absent.
 #
-# The paths stay enumerated rather than caching `caches/9.8.1` whole: that would
-# add `generated-gradle-jars` (185 MiB on 9.8.1, three jars rebuilt from the
-# distribution on first use and identical everywhere) to every archive upload,
-# plus the observation caches a checkout invalidates on arrival (`fileHashes`,
-# `fileContent`, `file-changes`) and `jvms`, which records another machine's
-# toolchain probes. The fingerprinted state above is a few hundred KiB; the rest
-# is derived and buys no build time.
+# The paths stay enumerated rather than caching `caches/9.9.3` whole: that would
+# add `generated-gradle-jars` (173 MiB on 9.9.3: one `gradle-api` jar, rebuilt
+# from the distribution on first use and identical everywhere) to every archive
+# upload, plus the observation caches a checkout invalidates on arrival
+# (`fileHashes`, `fileContent`, `file-changes`) and `jvms`, which records another
+# machine's toolchain probes. The fingerprinted state above is a few hundred KiB;
+# the rest is derived and buys no build time.
 #
 # `build/js/node_modules` is cached so the Yarn install only has to validate the
 # restored tree; the zip cache keeps its symlinks. There is no `cache:archive`
@@ -68,10 +68,10 @@ test:
     paths:
       - .gradle/caches/modules-2
       - .gradle/caches/jars-9
-      - .gradle/caches/9.8.1/transforms
-      - .gradle/caches/9.8.1/cc-keystore
-      - .gradle/caches/9.8.1/kotlin-dsl
-      - .gradle/caches/9.8.1/dependencies-accessors
+      - .gradle/caches/9.9.3/transforms
+      - .gradle/caches/9.9.3/cc-keystore
+      - .gradle/caches/9.9.3/kotlin-dsl
+      - .gradle/caches/9.9.3/dependencies-accessors
       - .gradle/caches/build-cache-1
       - .gradle/configuration-cache
       - .gradle/nodejs

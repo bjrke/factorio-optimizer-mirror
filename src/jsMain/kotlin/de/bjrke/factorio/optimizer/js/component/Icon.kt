@@ -49,7 +49,7 @@ external interface IconProps : Props {
 private fun iconTransform(rotation: Int?, flipHorizontal: Boolean?): Transform? =
     when {
         rotation != null -> rotate(rotation.deg)
-        flipHorizontal == true -> scalex(-1)
+        flipHorizontal == true -> scalex(-1.0)
         else -> null
     }
 

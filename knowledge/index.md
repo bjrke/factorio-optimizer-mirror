@@ -29,7 +29,8 @@ area.
 - `layout.md` — the pipeline, the grid, routing, compaction and the output.
 - `lanes-fluids.md` — how a row's belts and fluid lanes are shaped.
 - `planning.md` — how the optimizer chooses recipes and builds bands.
-- `build.md` — the Gradle build, generated data, profiling and the JDK.
+- `build.md` — the Gradle build, the web UI dev loop, generated data, profiling
+  and the JDK.
 - `testing.md` — how tests are placed, built and asserted.
 - `conventions.md` — how the work is done: code shape, Detekt rules, naming,
   refactors, Git.
