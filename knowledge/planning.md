@@ -63,7 +63,7 @@ them as whole-machine `FactoryProduction` values, plans them at scale 1, and rep
 with the finished bands. A recipe may therefore sit in the main band and in a belted band as two
 independent productions, but each value belongs to one row.
 
-A solid row's product belt carries **one lane** (`RowPlacer.productLoad` fills the lane away from
+A solid row's product belt carries **one lane** (`productLoad` in `RowPlanner.kt` fills the lane away from
 the inserters). `DirectFeed.beltRates` therefore reports the rate each solid output must deliver at
 the drawn scale — the target's external rate plus every consumer outside a direct link — and
 `blueprintPlan` shrinks the whole plan when that rate exceeds the producer's lane capacity. A
@@ -79,7 +79,7 @@ otherwise fall back onto a belt and that belt's lane would scale the plan from a
 A shared product cannot be internalized (`FeedCandidates.internalizesSharedOutput`), so it shrinks
 instead. `planLabel` reports the covered share and how many copies reach the requested rate.
 
-`RowPlacer.plan` builds every row through one `planRow`: a plain row repeats its production with
+`planRows` builds every row through one `planRow`: a plain row repeats its production with
 touching machines, while a row with links leaves a gap column after each machine that has a
 `PlannedLink` and touches everywhere else. `assignRowBelts` gives every belt group its side: a
 product faces the consumer that placed the row, an input faces its producer, and a full side pairs
@@ -93,7 +93,7 @@ machine that takes or gives a fluid while its solid link comes from a neighbor; 
 material must be solid. `plannedSources` covers a solid only when a row exports it (`beltMaterials`)
 or a link reaches the consuming machine (`PlannedRow.internalInputs`); a link that reaches only some
 machines leaves the others importing the material, an internal-only recipe result is not a source
-for another row, and a sink with no producer row is a layout failure. `RowPlacer` uses the same
+for another row, and a sink with no producer row is a layout failure. `planRows` uses the same
 `internalInputs` through `fullyInternalInputs` to decide whether a link material still needs an
 input lane.
 
@@ -255,7 +255,7 @@ nutrients per second at its dump energy usage.
   and the group also has another factory or more than one plant recipe; the machine count comes from
   `groupNeeds`, so one recipe with several machines counts as several plants. A fluid-free plant
   never uses the boxes and may mix freely. A lone plant may share a band with another factory;
-  `RowPlacer` then reserves a gap column on each side that has a neighbour (`sidePortGaps`). Evidence:
+  `planRows` then reserves a gap column on each side that has a neighbour (`sidePortGaps`). Evidence:
   `theReportedQuantumProcessorLayoutsPlumbEveryPlant`,
   `aBandDoesNotMixFluidUsingElectromagneticRecipes`,
   `theFluidPlantPolicyCountsMachinesAndOtherFactories`, `aLonePlantReservesBothSideColumns`.

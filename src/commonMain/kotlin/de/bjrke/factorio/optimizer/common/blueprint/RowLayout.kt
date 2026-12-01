@@ -16,7 +16,8 @@ import de.bjrke.factorio.optimizer.common.blueprint.placing.special.BeltEndConne
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.PowerPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlacer
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlanner
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.placeRows
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.placerArea
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 
@@ -46,12 +47,11 @@ internal fun rowLayout(
     if (plan.rows.isEmpty()) return LayoutResult(plan, emptyList(), logistics, emptyList())
 
     val failures = mutableListOf<LayoutIssue>()
-    val rowPlacer = RowPlacer(plan, logistics, failures)
     // the machine geometry is pure, so the rows can be planned before the placer exists: its
     // fixed rectangle is their machine boxes plus the routing margin
-    val rows = rowPlacer.plan()
+    val rows = RowPlanner(plan, logistics).planRows(failures)
     val placer = LayoutPlacer(placerArea(rows), logistics)
-    rowPlacer.place(rows, placer)
+    placeRows(placer, rows, failures)
 
     val router = LayoutRouter(placer, failures)
     val connector = BeltEndConnector(placer, beltEnd)

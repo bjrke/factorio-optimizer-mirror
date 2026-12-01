@@ -82,7 +82,7 @@ decides availability.
 
 ## 2026-11-13 — A product lane bounds the delivered rate, so the plan thins itself
 
-**Decision.** A row's product belt fills one lane (`RowPlacer.productLoad`), so `blueprintPlan`
+**Decision.** A row's product belt fills one lane (`productLoad` in `RowPlanner.kt`), so `blueprintPlan`
 compares each solid delivery (`DirectFeed.beltRates`: the target's requested rate plus its
 non-linked consumers' demand) against the producer's one-lane capacity (`oneLaneCapacity()` for an
 inserter-loaded belt, the requested stack for a direct-output machine). A material with one
@@ -96,7 +96,7 @@ budget shrinks as well, so the same recipe pair keeps its baseline whether the b
 the limit. `plannedSources` sums whole machines and must not multiply by `scale` a second time.
 
 **See.** `blueprint/planning/BlueprintPlan.kt`, `blueprint/planning/band/DirectFeed.kt`,
-`blueprint/planning/BlueprintSelection.kt`, `blueprint/planning/row/RowPlacer.kt`.
+`blueprint/planning/BlueprintSelection.kt`, `blueprint/planning/row/RowPlanner.kt`.
 
 ## 2026-11-12 — Excluded materials are imported, never built
 
@@ -219,5 +219,5 @@ a fully inserted recipe gets no belt row, so its surplus cannot leave the row; t
 covers every outside consumer.
 
 **See.** `blueprint/planning/band/DirectFeed.kt` (`belted`),
-`blueprint/planning/row/RowPlacer.kt` (`rowShape`),
+`blueprint/planning/row/RowPlanner.kt` (`rowShape`),
 `blueprint/planning/plan/BlueprintPlan.kt` (`producerOf`).

@@ -244,7 +244,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                 twoFluidOutputPlan(Factory.ELECTROMAGNETIC_PLANT, Category.ELECTROMAGNETICS),
             )
         stage.feeder.placeImports(stage.rows)
-        val row = stage.rowPlacer.placedRows.single()
+        val row = stage.rows.single()
         val machine = row.machines.single()
         val port =
             assertNotNull(
@@ -282,7 +282,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
             FluidStage(
                 twoFluidOutputPlan(Factory.ELECTROMAGNETIC_PLANT, Category.ELECTROMAGNETICS),
             )
-        val row = stage.rowPlacer.placedRows.single()
+        val row = stage.rows.single()
         val machine = row.machines.single()
         val port =
             assertNotNull(
@@ -341,7 +341,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                 ),
             )
         stage.feeder.placeImports(stage.rows)
-        val row = stage.rowPlacer.placedRows.single()
+        val row = stage.rows.single()
         val machine = row.machines.single()
 
         assertEquals(
@@ -371,7 +371,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                 ),
             )
         assertEquals(emptyList(), stage.failures)
-        val row = stage.rowPlacer.placedRows.single()
+        val row = stage.rows.single()
         val machine = row.machines.single()
         val own =
             assertNotNull(
@@ -440,7 +440,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         // the north lane row of the single chemical plant, where its only port lane would run
         stage.placer.placeBelt(Coordinate(FIRST_MACHINE_X, NORTH_MARGIN - 3), ironPlate, EAST)
         stage.feeder.placeImports(stage.rows)
-        val row = stage.rowPlacer.placedRows.single()
+        val row = stage.rows.single()
 
         assertEquals(
             listOf(
@@ -460,7 +460,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
     @Test
     fun aSkippedDrainLaneReportsItsFluid() {
         val stage = FluidStage(twoFluidOutputPlan())
-        val row = stage.rowPlacer.placedRows.single()
+        val row = stage.rows.single()
         val machine = row.machines.single()
         // petroleum gas is the second fluid result, so it drains through the second south port
         val port = Coordinate(machine.left + 2, row.factoryTop + 3)
@@ -487,7 +487,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
     @Test
     fun aDrainLaneThatFindsNoRoomReportsItsFluid() {
         val stage = FluidStage(twoFluidOutputPlan())
-        val row = stage.rowPlacer.placedRows.single()
+        val row = stage.rows.single()
         val machine = row.machines.single()
         // the petroleum lane is the second south lane, one junction at its port's column
         val junction =
@@ -517,7 +517,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         val stage = FluidStage(coalLiquefactionPlan())
         stage.feeder.placeImports(stage.rows)
         assertEquals(emptyList(), stage.failures)
-        val row = stage.rowPlacer.placedRows.single()
+        val row = stage.rows.single()
         // the heavy oil drains through the south lane, the row's only output lane for it
         val tail = heavyOilDrainTail(stage, row)
         val start = tail.south()
@@ -550,7 +550,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         val stage = FluidStage(coalLiquefactionPlan())
         stage.feeder.placeImports(stage.rows)
         assertEquals(emptyList(), stage.failures)
-        val row = stage.rowPlacer.placedRows.single()
+        val row = stage.rows.single()
         val tail = heavyOilDrainTail(stage, row)
         for (exit in listOf(tail.east(), tail.south())) {
             assertTrue(stage.placer.isFree(exit), "$exit is already taken")
@@ -590,7 +590,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
     fun aSidePortDrainJoinsTheSharedOutputColumn() {
         val stage = FluidStage(electrolytePlan())
         assertEquals(emptyList(), stage.failures)
-        val row = stage.rowPlacer.placedRows.single()
+        val row = stage.rows.single()
         val machine = row.machines.single()
         val portTile =
             assertNotNull(

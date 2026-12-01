@@ -34,8 +34,8 @@ internal fun DirectFeedContext.arrange(
 /**
  * Whether the group would put multiple electromagnetic plants in one row where their side boxes
  * cannot chain. The plant gives a fluid through boxes on its west/east edges; only the same recipe
- * repeatedly can chain them, because [RowPlacer] turns every second plant 180° and mirrors it so
- * the neighbour's matching box meets it. A different fluid recipe buries the box, so several
+ * repeatedly can chain them, because `planRows` turns every second plant 180° and mirrors it so the
+ * neighbour's matching box meets it. A different fluid recipe buries the box, so several
  * fluid-using plants must share one recipe. A group with another factory is rejected when its
  * plants use a fluid, because that factory would sit on one plant's side box. A fluid-free plant
  * never uses the boxes, so it may mix freely; a lone plant may also mix, but its row reserves the

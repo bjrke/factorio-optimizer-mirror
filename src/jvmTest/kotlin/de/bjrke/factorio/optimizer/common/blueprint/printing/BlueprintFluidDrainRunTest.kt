@@ -146,7 +146,7 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
             )
         stage.feeder.placeImports(stage.rows)
         stage.feeder.placeDrains(stage.rows)
-        val row = stage.rowPlacer.placedRows.single()
+        val row = stage.rows.single()
         val machine = row.machines.single()
         val port =
             assertNotNull(

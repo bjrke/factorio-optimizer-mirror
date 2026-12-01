@@ -2,11 +2,10 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BeltGroup
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.MAX_ROW_BELTS
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlacer.FixedBeltLocation
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlacer.FixedBeltLocation.FAR_BOTTOM
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlacer.FixedBeltLocation.FAR_TOP
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlacer.FixedBeltLocation.NEAR_BOTTOM
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlacer.FixedBeltLocation.NEAR_TOP
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FixedBeltLocation.FAR_BOTTOM
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FixedBeltLocation.FAR_TOP
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FixedBeltLocation.NEAR_BOTTOM
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FixedBeltLocation.NEAR_TOP
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 

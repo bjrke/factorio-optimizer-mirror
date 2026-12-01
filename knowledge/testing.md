@@ -163,14 +163,14 @@ whenever they apply.
   (`BlueprintLayout*`, `BlueprintFluid*`, `BlueprintImportTest`,
   `BlueprintBeltEndTest`, `BlueprintLayoutSnapshotTest`, `blueprint/planning/band/`,
   the ascii and blueprint-string/output suites, and the `planning` row/lane suites
-  `FluidLaneTest`, `RowPlacerTest`, `RowPlannerTest` and
+  `FluidLaneTest`, `RowGeometryTest`, `RowPlannerTest` and
   `blueprint/placing/routing/DeliveryPreparationTest`) therefore
   live in `src/jvmTest`; the light `BlueprintJsonTest` beside its `json` encoder
   stays in `commonTest`. Check a suite's source set before moving it rather than
   trusting this list. The light kernel and unit suites still run in `commonTest`
-  (`LayoutCompactionTest`, `LayoutPipesTest`, `LayoutEntityTest`,
-  `MaterialSearchTest`, plus the model, prototype, production and optimizer
-  suites) and appear in `jsBrowserTest` too. Move a suite to `jvmTest` rather than
+  (`MachineInserterPlacerTest`, `LayoutCompactionTest`, `LayoutPipesTest`,
+  `LayoutEntityTest`, `MaterialSearchTest`, plus the model, prototype, production and
+  optimizer suites) and appear in `jsBrowserTest` too. Move a suite to `jvmTest` rather than
   filtering it out in CI — the Kotlin/JS runner cannot express a multi-suite exclude,
   and a filter hides the same cost from local runs too.
   `common/fixtures` stays in `commonTest` because the `jsTest`

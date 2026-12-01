@@ -13,6 +13,7 @@ import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.PortFlow
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
+import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.factorio.optimizer.common.util.snapToWhole
 import kotlin.math.abs
 
@@ -22,16 +23,16 @@ import kotlin.math.abs
  * following the whole placement in one method. Every inserter stays on the machine edge, outside
  * the lane rows, so the row plan only needs the machine boxes to size the board.
  */
-internal class MachineInserterPlacer(private val planner: RowPlanner) {
+internal class MachineInserterPlacer(private val placer: LayoutPlacer) {
 
-    fun place(row: Row, placer: LayoutPlacer) {
-        for (machine in row.machines) placeMachine(row, machine, placer)
+    fun place(row: Row) {
+        for (machine in row.machines) placeMachine(row, machine)
     }
 
-    private fun placeMachine(row: Row, machine: PlacedMachine, placer: LayoutPlacer) {
+    private fun placeMachine(row: Row, machine: PlacedMachine) {
         val ports = portColumns(machine)
-        placeBeltInserters(row, machine, LineSide.NORTH, ports, placer)
-        placeBeltInserters(row, machine, LineSide.SOUTH, ports, placer)
+        placeBeltInserters(row, machine, LineSide.NORTH, ports)
+        placeBeltInserters(row, machine, LineSide.SOUTH, ports)
     }
 
     /**
@@ -62,7 +63,6 @@ internal class MachineInserterPlacer(private val planner: RowPlanner) {
         machine: PlacedMachine,
         side: LineSide,
         ports: PortColumns,
-        placer: LayoutPlacer,
     ) {
         val production = machine.production
         val ingredients = production.recipe.ingredients
@@ -96,13 +96,13 @@ internal class MachineInserterPlacer(private val planner: RowPlanner) {
                     }
                 }
         val amounts = usedByBelt.mapValues { (belt, used) ->
-            snapToWhole(planner.insertersFor(production, belt.io, used.sumOf { it.second }))
+            snapToWhole(insertersFor(production, belt.io, used.sumOf { it.second }))
         }
         val materialByBelt = usedByBelt.mapValues { (belt, used) ->
             used.maxByOrNull { it.second }?.first ?: belt.material
         }
 
-        val pattern = planner.inserterPattern(amounts, freeColumns.size)
+        val pattern = inserterPattern(amounts, freeColumns.size)
 
         freeColumns.asSequence().zip(pattern).forEach { (column, belt) ->
             val long = abs(inserterRow - belt.y) > 1
@@ -121,7 +121,53 @@ internal class MachineInserterPlacer(private val planner: RowPlanner) {
             )
         }
     }
+
+    /** How many inserters one machine needs to pull [items] out of its lane. */
+    fun insertersFor(production: FactoryProduction, io: Io, items: Double) =
+        placer.logistics.beltInserterCount(
+            when (io) {
+                Io.INPUT -> production.inputPerMachine(items)
+                Io.OUTPUT -> production.outputPerMachine(items)
+            },
+        )
 }
+
+/**
+ * A list of inserters per machine edge: one entry per inserter, `true` for a long one (the far
+ * lane). [width] is how many columns the edge leaves free for inserters. The two lanes are
+ * interleaved; when they do not fit, the counts are scaled down fairly.
+ */
+internal fun <T> inserterPattern(amounts: Map<T, Number>, width: Int) = sequence {
+    if (width <= 0) return@sequence
+    val sum =
+        amounts.values.sumOf {
+            val v = it.toDouble()
+            if (v > 0) v else 0.0
+        }
+    if (sum <= 0) return@sequence
+    val ratio = (width / sum).coerceAtMost(1.0)
+
+    val queue =
+        amounts.entries.mapNotNullTo(ArrayDeque()) { (k, v) ->
+            val v = v.toDouble()
+            if (v > 0) k to v * ratio else null
+        }
+    queue.sortByDescending { (_, v) -> v }
+
+    while (true) {
+        val (k, v) = queue.removeFirstOrNull() ?: return@sequence
+        when {
+            v > 1 -> {
+                yield(k)
+                queue += k to v - 1
+            }
+            v > 0 -> {
+                yield(k)
+            }
+        }
+    }
+}
+    .take(width)
 
 /**
  * The fluid-port columns of one machine: [PortColumns.top] keeps the ports on the north edge free,

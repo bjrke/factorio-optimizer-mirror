@@ -76,7 +76,7 @@ internal class DeliveryPreparation(
     private val failures: MutableList<LayoutIssue> = mutableListOf(),
 ) {
 
-    private val turnFeeds = MixedTurnFeeds(placer) { material -> plan.producerOf(material) != null }
+    private val turnFeeds = MixedTurnFeeds(placer)
 
     /**
      * Places every solid source up front and returns the deliveries to route, imports first. The
@@ -153,8 +153,8 @@ internal class DeliveryPreparation(
         return inputBelts.flatMapIndexed { index, (row, belt) ->
             val merge = belt.merge
             val sideLoad = sideLoadFeeds[index]
-            if (merge != null && sideLoad == null && turnFeeds.sideLoadsTurn(belt)) {
-                // RowPlacer left the U-turn tiles out, so without an upstream tile there is no
+            if (merge != null && sideLoad == null && belt.sideLoadsTurn) {
+                // the row plan left the U-turn tiles out, so without an upstream tile there is no
                 // feed. Keep the straight half and report the lost turn material.
                 failures +=
                     Coordinate(merge.column, belt.y)

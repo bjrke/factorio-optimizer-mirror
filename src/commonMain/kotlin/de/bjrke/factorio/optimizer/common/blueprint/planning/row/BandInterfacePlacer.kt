@@ -7,7 +7,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.usesFluid
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
-import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.util.epsilonCeil
 
@@ -17,18 +16,18 @@ import de.bjrke.factorio.optimizer.common.util.epsilonCeil
  * neither neighbor needs for a fluid port, as many as fit. The gap column lies between the machine
  * boxes, so the row plan only needs the machine boxes to size the board.
  */
-internal class BandInterfacePlacer(private val logistics: LogisticsCalculator) {
+internal class BandInterfacePlacer(private val placer: LayoutPlacer) {
 
-    fun place(row: Row, placer: LayoutPlacer) {
-        for (link in row.interfaces) placeInterface(row, link, placer)
+    fun place(row: Row) {
+        for (link in row.interfaces) placeInterface(row, link)
     }
 
-    private fun placeInterface(row: Row, link: PlannedLink, placer: LayoutPlacer) {
+    private fun placeInterface(row: Row, link: PlannedLink) {
         val left = row.machines[link.gap]
         val right = row.machines[link.gap + 1]
         val blocked = portRows(row, left, east = true) + portRows(row, right, east = false)
         val free = (row.factoryTop..row.factoryBottom).filterNot(blocked::contains)
-        val needed = maxOf(1, epsilonCeil(logistics.directInserterCount(link.flow)))
+        val needed = maxOf(1, epsilonCeil(placer.logistics.directInserterCount(link.flow)))
         val x = left.left + row.width
         for (y in free.take(needed)) {
             placer.placeInserter(

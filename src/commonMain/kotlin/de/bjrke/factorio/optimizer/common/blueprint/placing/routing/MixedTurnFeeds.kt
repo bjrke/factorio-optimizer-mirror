@@ -6,7 +6,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.row.BeltMerge
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowBelt
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
-import de.bjrke.factorio.optimizer.common.core.model.Material
 
 /**
  * The turn-feed geometry of a row's mixed belts: a produced turn feeder on an outer lane feeds the
@@ -17,16 +16,7 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
  * its turn into the lane keeps the slots. Feeding the lane directly instead would side-load a full
  * belt into one lane and back it up, so the merge must stay two-sided.
  */
-internal class MixedTurnFeeds(
-    private val placer: LayoutPlacer,
-    private val produced: (Material) -> Boolean,
-) {
-
-    /** Whether [belt]'s turn feeder is produced and feeds the merge instead of U-turning. */
-    fun sideLoadsTurn(belt: RowBelt): Boolean =
-        belt.merge?.let { merge ->
-            merge.sideLoadsTurn(belt.side, produced = produced(merge.turnMaterial))
-        } ?: false
+internal class MixedTurnFeeds(private val placer: LayoutPlacer) {
 
     /**
      * The merge-side feed of every mixed belt that side-loads, or null for the belts that keep the
@@ -35,10 +25,9 @@ internal class MixedTurnFeeds(
     fun sideLoadFeeds(inputBelts: List<Pair<Row, RowBelt>>): List<Coordinate?> {
         val claimed = mutableSetOf<Coordinate>()
         return inputBelts.map { (_, belt) ->
-            val merge = belt.merge
             val feed =
-                merge
-                    ?.takeIf { sideLoadsTurn(belt) }
+                belt.merge
+                    ?.takeIf { belt.sideLoadsTurn }
                     ?.let { Coordinate(it.turnColumn, it.mergeRow(belt.y)) }
             if (feed == null || feed in claimed || !placer.isFree(feed)) {
                 null

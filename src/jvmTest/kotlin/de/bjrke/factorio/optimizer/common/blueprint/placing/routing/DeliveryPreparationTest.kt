@@ -9,7 +9,9 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlacer
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlanner
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.placeRows
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.placerArea
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.logistics
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
@@ -40,8 +42,8 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
     @Test
     fun everyProductStartsOnItsOwnOutputBelt() {
         val plan = twoProductPlan()
-        val (placer, rowPlacer) = place(plan)
-        val producer = rowPlacer.placedRows.first()
+        val (placer, rows) = place(plan)
+        val producer = rows.first()
         val expected =
             producer.belts
                 .filter { it.io == Io.OUTPUT }
@@ -54,7 +56,7 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
                     BeltEndConnector(placer, BeltEnd.CONSTANT_COMBINATOR),
                     ImportExtension(),
                 )
-                .prepareDeliveries(rowPlacer.placedRows)
+                .prepareDeliveries(rows)
 
         assertEquals(
             expected,
@@ -97,7 +99,7 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
 
     /** Runs [DeliveryPreparation] on [plan] and returns the failures it reported. */
     private fun preparedFailures(plan: BlueprintPlan): MutableList<LayoutIssue> {
-        val (placer, rowPlacer) = place(plan)
+        val (placer, rows) = place(plan)
         val failures = mutableListOf<LayoutIssue>()
         DeliveryPreparation(
                 placer,
@@ -106,14 +108,14 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
                 ImportExtension(),
                 failures,
             )
-            .prepareDeliveries(rowPlacer.placedRows)
+            .prepareDeliveries(rows)
         return failures
     }
 
     @Test
     fun aForeignRouteMayNotTakeTheApproachTileOfAFeed() {
         val plan = twoProductPlan()
-        val (placer, rowPlacer) = place(plan)
+        val (placer, rows) = place(plan)
         val delivery =
             DeliveryPreparation(
                     placer,
@@ -121,7 +123,7 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
                     BeltEndConnector(placer, BeltEnd.CONSTANT_COMBINATOR),
                     ImportExtension(),
                 )
-                .prepareDeliveries(rowPlacer.placedRows)
+                .prepareDeliveries(rows)
                 .produced
                 .first()
         val heading = assertNotNull(delivery.sink.heading)
@@ -153,11 +155,10 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
     }
 
     /** The placer a plan's rows need, with the rows already placed into it. */
-    private fun place(plan: BlueprintPlan): Pair<LayoutPlacer, RowPlacer> {
-        val rowPlacer = RowPlacer(plan, logistics)
-        val rows = rowPlacer.plan()
+    private fun place(plan: BlueprintPlan): Pair<LayoutPlacer, List<Row>> {
+        val rows = RowPlanner(plan, logistics).planRows(mutableListOf())
         val placer = LayoutPlacer(placerArea(rows), logistics)
-        rowPlacer.place(rows, placer)
-        return placer to rowPlacer
+        placeRows(placer, rows, mutableListOf())
+        return placer to rows
     }
 }

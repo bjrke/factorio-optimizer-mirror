@@ -47,7 +47,7 @@ tile queries, the write primitives and the entity vocabulary — so no stage can
 reach the grid or keep a second copy of it. The machine rows are plain data
 passed to the method that needs them (`placeImports(rows)`,
 `prepareDeliveries(rows)`, `reserveTargetOutput(rows)`), so no stage holds the
-`RowPlacer`. The `rowLayout` function only builds and returns a `LayoutResult`. The belt-row
+row plan. The `rowLayout` function only builds and returns a `LayoutResult`. The belt-row
 and fluid-lane stages are in `lanes-fluids.md`.
 
 - `blueprint/layout/LayoutPlacer.kt` — the one editing surface over a layout and the private
@@ -56,9 +56,9 @@ and fluid-lane stages are in `lanes-fluids.md`.
   live extent, the reserve/place/remove primitives and the tunnel index; it is `private`, so the
   only way to a tile is the placer. The placer's `reserveRow` makes a product row a wall for
   surface routes (a crossing tunnels under it). The rectangle is fixed: the row stage plans the
-  machine rows first (`RowPlacer.plan`, machines and their lane rows, no entities),
+  machine rows first (`planRows`, machines and their lane rows, no entities),
   `placerArea(rows)` sizes it from the machine boxes plus `BOARD_MARGIN` (twice
-  `WIDE_ROUTE_MARGIN`), and `RowPlacer.place` writes the machines, inserters, band interfaces and
+  `WIDE_ROUTE_MARGIN`), and `placeRows` writes the machines, inserters, band interfaces and
   lanes into it. A merge asks the placer whether its tile is free instead of keeping a set of
   planned coordinates. A write outside the rectangle is a bug, so no stage can silently pad the
   layout or move its origin; the printed layout is the entity extent, never the margin.
@@ -137,8 +137,8 @@ and fluid-lane stages are in `lanes-fluids.md`.
   (`lanes-fluids.md`). Graph nodes are plan-row positions, so structurally equal rows stay distinct
   occurrences.
 - `blueprint/planning/row/RowPlanner.kt` — delegates to `RowTopology`, exposes the `RowUnit` order,
-  the side queries, `feedDirection`/`productDirection`, and keeps the pure sizing helpers
-  (`inserterPattern`).
+  the side queries and `feedDirection`/`productDirection`, and owns `planRows` plus the pure row
+  geometry (`FixedBeltLocation`, `placerArea`, the row constants).
 - `blueprint/placing/compaction/CompactionPass.kt` — the seam-compaction loop; it re-stretches the
   underground runs after each corridor and shifts the import pins and bounds. A
   candidate that fails only after the stretch is ruled out by its seam path and the
@@ -194,7 +194,7 @@ and fluid-lane stages are in `lanes-fluids.md`.
   fluid marker to its lane head.
 - `rowLayout` keeps the ordered pipeline and returns one `LayoutResult`, whose `blueprint()` and
   `layoutDump()` read the same entity list; the
-  `RowPlacer`, `ImportExtension`, `FluidFeeder`, `FluidOutputColumn`, `ImportTrimmer` and
+  `planRows`/`placeRows`, `ImportExtension`, `FluidFeeder`, `FluidOutputColumn`, `ImportTrimmer` and
   `CompactionPass` stages own the rest.
 
 `common/util/Graph.kt` holds `connectedComponents`, used by pole wiring and the layout
@@ -273,7 +273,7 @@ trusting this paragraph. The `./gradlew check` gate is described in
   so a marker design changes only the west extent of the blueprint; the routed belt starts on the
   same feed column and has the same length for every design. Because `RouteSearch` never steps west
   of `IMPORT_FEED`, a generic routing test places its tiles from that column on.
-- **Every placed tile keeps a non-negative column and row.** `RowPlacer.plan` starts
+- **Every placed tile keeps a non-negative column and row.** `planRows` starts
   `NORTH_MARGIN` rows south, so the north lanes, the fluid lanes and the route margin stay on
   non-negative rows instead of at `-3`; `RouteSearch` clamps its north bound at row zero for the
   same reason, and compaction only removes corridors inside the placed bounds, so it preserves the
@@ -505,7 +505,7 @@ trusting this paragraph. The `./gradlew check` gate is described in
   area or delete the tile it names. Evidence:
   `aRowThatCannotFitReportsTheMissingMaterials` checks that the row issue still contains its
   machine and that the import markers are still at the untrimmed column.
-- **Scaled belt rates drive the strips, not the row topology.** `RowPlacer`/`rowBeltPacking`
+- **Scaled belt rates drive the strips, not the row topology.** `planRows`/`rowBeltPacking`
   size a row with `BlueprintPlan.machineRate`, but `RowTopology` must keep the whole-machine
   `rowInputs`/`rowOutputs`: scaling them changed the producer order and side, moved the
   logistic-science transport-belt row between branches and left an 11-tile gap that split the

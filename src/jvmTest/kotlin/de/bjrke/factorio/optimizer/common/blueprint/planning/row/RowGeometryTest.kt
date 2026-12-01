@@ -46,7 +46,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class RowPlacerTest : BaseGameCtxTest() {
+class RowGeometryTest : BaseGameCtxTest() {
 
     @Test
     fun aPlainRowKeepsItsMachinesTouching() {
@@ -58,7 +58,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "iron-gear-wheel",
             )
 
-        val row = planRows(plan).single()
+        val row = plannedRows(plan).single()
 
         assertAll(
             { assertEquals(FIRST_MACHINE_X, row.left) },
@@ -117,7 +117,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 sources = listOf(PlannedSource(ironOre, fluid = false)),
                 label = "iron-gear-wheel",
             )
-        val row = planRows(plan).single()
+        val row = plannedRows(plan).single()
         assertAll(
             { assertEquals(FIRST_MACHINE_X, row.left) },
             { assertEquals(3, row.width) },
@@ -158,7 +158,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "advanced-circuit",
             )
 
-        val row = planRows(plan).single()
+        val row = plannedRows(plan).single()
         val inputs = row.belts.filter { it.io == Io.INPUT }.map { it.material }
 
         // the electronic circuit is inserted into the advanced circuit, but the cable link only
@@ -183,7 +183,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "electronic-circuit",
             )
 
-        val row = planRows(plan).single()
+        val row = plannedRows(plan).single()
         val input = row.belts.single { it.io == Io.INPUT }
 
         assertAll(
@@ -208,7 +208,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "electronic-circuit",
             )
 
-        val product = planRows(plan).single().belts.single { it.io == Io.OUTPUT }
+        val product = plannedRows(plan).single().belts.single { it.io == Io.OUTPUT }
 
         // the product lane is south of its machines, so the inserters sit north of it and drop on
         // its south (right) lane
@@ -254,7 +254,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "productivity-ranking",
             )
 
-        val row = planRows(plan).single()
+        val row = plannedRows(plan).single()
         val inputs = row.belts.filter { it.io == Io.INPUT }
 
         assertAll(
@@ -302,7 +302,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "band",
             )
 
-        val row = planRows(plan).single()
+        val row = plannedRows(plan).single()
         val inputs = row.belts.filter { it.io == Io.INPUT }
 
         assertAll(
@@ -334,7 +334,7 @@ class RowPlacerTest : BaseGameCtxTest() {
                 label = "flying-robot-frame",
             )
 
-        val targetRow = planRows(plan).single { it.plannedRow == target }
+        val targetRow = plannedRows(plan).single { it.plannedRow == target }
         val inputs = targetRow.belts.filter { it.io == Io.INPUT }
         val mixed = inputs.filter { it.isMixed }
 
@@ -358,8 +358,8 @@ class RowPlacerTest : BaseGameCtxTest() {
     }
 
     /** The planned row stage: the machine geometry, before any board exists. */
-    private fun planRows(plan: BlueprintPlan): List<Row> {
-        return RowPlacer(plan, logistics).plan()
+    private fun plannedRows(plan: BlueprintPlan): List<Row> {
+        return RowPlanner(plan, logistics).planRows(mutableListOf())
     }
 
     /**
@@ -375,11 +375,11 @@ class RowPlacerTest : BaseGameCtxTest() {
                 sources = listOf(PlannedSource(ironPlate, fluid = false)),
                 label = "iron-gear-wheel",
             )
-        val rowPlacer = RowPlacer(plan, logistics)
-        val rows = rowPlacer.plan()
-        val row = rows.single()
+        val rows = RowPlanner(plan, logistics).planRows(mutableListOf())
         val placer = LayoutPlacer(placerArea(rows), logistics)
-        rowPlacer.place(rows, placer)
+        placeRows(placer, rows, mutableListOf())
+
+        val row = rows.single()
 
         val laneRows =
             row.belts.map { it.y } +

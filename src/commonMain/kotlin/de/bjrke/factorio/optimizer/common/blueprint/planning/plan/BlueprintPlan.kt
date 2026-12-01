@@ -13,7 +13,7 @@ internal const val MAX_COPIES = 9
  * carries two materials, one per lane, so a row can feed up to six imported inputs plus its
  * product. The row planner pairs only as many inputs as are needed to get back to this limit; a row
  * that still needs more rows reports a failure instead of losing a lane. Must match the belt
- * locations `RowPlacer.FixedBeltLocation` offers.
+ * locations `FixedBeltLocation` offers.
  */
 internal const val MAX_ROW_BELTS = 4
 

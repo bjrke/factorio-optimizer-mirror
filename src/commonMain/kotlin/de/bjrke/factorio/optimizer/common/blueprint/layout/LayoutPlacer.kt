@@ -21,9 +21,9 @@ internal const val PIPE_UNDERGROUND_RANGE = 10
  * column, whatever marker a layout selects.
  *
  * It sits ten columns (the west corridor) west of the first machine column (`FIRST_MACHINE_X` in
- * `RowPlacer`), which keeps the whole layout on non-negative columns: a chest marker reaches five
- * tiles further west, still east of zero. Tests that pin the column read this constant instead of a
- * literal.
+ * `RowPlanner.kt`), which keeps the whole layout on non-negative columns: a chest marker reaches
+ * five tiles further west, still east of zero. Tests that pin the column read this constant instead
+ * of a literal.
  */
 internal const val IMPORT_FEED = 22
 
@@ -33,7 +33,7 @@ internal const val IMPORT_FEED = 22
  *
  * It knows only tiles and prototype facts: [bounds] is the fixed rectangle every placed tile must
  * fall in, chosen once from the machine rows plus a routing margin (see `placerArea` in
- * `RowPlacer.kt`). A write outside it is a bug and is rejected, so the layout never has to grow,
+ * `RowPlanner.kt`). A write outside it is a bug and is rejected, so the layout never has to grow,
  * move its origin or silently pad itself. Every entity name and tier fact (belt/inserter tier,
  * underground range, fluid temperatures) comes from [logistics].
  *

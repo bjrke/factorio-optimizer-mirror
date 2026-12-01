@@ -10,7 +10,8 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedSource
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlacer
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlanner
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.placeRows
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.placerArea
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.fixtures.GameCtxTestMixin
@@ -29,9 +30,11 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 internal class FluidStage(plan: BlueprintPlan) {
     val failures = mutableListOf<LayoutIssue>()
     val imports = ImportExtension()
-    val rowPlacer = RowPlacer(plan, logistics, failures)
-    val rows = rowPlacer.plan()
-    val placer = LayoutPlacer(placerArea(rows), logistics)
+    val rows = RowPlanner(plan, logistics).planRows(failures)
+    val placer =
+        LayoutPlacer(placerArea(rows), logistics).also {
+            placeRows(it, rows, failures)
+        }
     private val router = LayoutRouter(placer, failures)
     val feeder =
         FluidFeeder(
@@ -44,10 +47,6 @@ internal class FluidStage(plan: BlueprintPlan) {
         )
     val outputColumn =
         FluidOutputColumn(placer, router, BeltEnd.CONSTANT_COMBINATOR, imports, failures)
-
-    init {
-        rowPlacer.place(rows, placer)
-    }
 }
 
 /**

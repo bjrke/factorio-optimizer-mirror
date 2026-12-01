@@ -5,11 +5,11 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineEdge
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
-import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
+import de.bjrke.factorio.optimizer.common.core.model.Direction.NORTH
+import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
-import de.bjrke.factorio.optimizer.common.core.model.LineSide.NORTH
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.batteryRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.coal
@@ -67,14 +67,15 @@ class RowFluidLaneTest : BaseGameCtxTest() {
                                     io = Io.INPUT,
                                     side = LineSide.NORTH,
                                     merge = merge,
+                                    sideLoadsTurn = false,
                                 ),
                             ),
                     ),
             )
         val lane = RowFluidLane()
-        val laneRow = lane.laneRow(row, NORTH)
-        val acid = lane.fluids(row, NORTH).single { it.material == sulfuricAcid }
-        val head = FluidLane.of(laneRow, acid.ports, NORTH).head
+        val laneRow = lane.laneRow(row, LineSide.NORTH)
+        val acid = lane.fluids(row, LineSide.NORTH).single { it.material == sulfuricAcid }
+        val head = FluidLane.of(laneRow, acid.ports, LineSide.NORTH).head
 
         assertAll(
             // two rows beyond the belt, i.e. the turn row, not two rows beyond the turn
@@ -97,7 +98,7 @@ class RowFluidLaneTest : BaseGameCtxTest() {
             PlacedMachine(
                 production,
                 FIRST_MACHINE_X + 4,
-                direction = Direction.WEST,
+                direction = WEST,
                 mirror = true,
             )
         val row =
@@ -112,9 +113,9 @@ class RowFluidLaneTest : BaseGameCtxTest() {
         val alternatePort =
             assertNotNull(model.assignedPort(row, alternate, electrolyte, Io.OUTPUT))
         val alternateWest =
-            prototypeFluidPorts(Factory.ELECTROMAGNETIC_PLANT, Direction.WEST, mirror = true)
+            prototypeFluidPorts(Factory.ELECTROMAGNETIC_PLANT, WEST, mirror = true)
                 .filter { Io.OUTPUT in it.flow.io }
-                .first { blueprintMachineEdge(Factory.ELECTROMAGNETIC_PLANT, it) == Direction.WEST }
+                .first { blueprintMachineEdge(Factory.ELECTROMAGNETIC_PLANT, it) == WEST }
                 .let { alternate.machineArea(row).topLeft + it.tile }
 
         assertAll(
@@ -135,7 +136,7 @@ class RowFluidLaneTest : BaseGameCtxTest() {
     @Test
     fun aSingleIngredientUsesTheWestPortAndASideInputHasNoLane() {
         val production = electrolyteProduction()
-        val machine = PlacedMachine(production, FIRST_MACHINE_X, direction = Direction.NORTH)
+        val machine = PlacedMachine(production, FIRST_MACHINE_X, direction = NORTH)
         val row =
             Row(
                 plannedRow = PlannedRow.copies(production, 1),
@@ -167,9 +168,9 @@ class RowFluidLaneTest : BaseGameCtxTest() {
         val alternate = PlacedMachine(production, FIRST_MACHINE_X, alternate = true)
 
         assertAll(
-            { assertEquals(Direction.EAST, base.direction) },
+            { assertEquals(EAST, base.direction) },
             { assertFalse(base.mirror) },
-            { assertEquals(Direction.WEST, alternate.direction) },
+            { assertEquals(WEST, alternate.direction) },
             { assertTrue(alternate.mirror) },
         )
     }

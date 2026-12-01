@@ -2,7 +2,7 @@
 
 How a row's belts and pipes are shaped: the lane frame, mixed rows, import
 trimming, fluid ports, lane shape and the feeders. Load this file when you change
-`RowBeltPlacement`, `RowPlacer`, `RowFluidLane`, `FluidLanePlacer`, `FluidFeeder` or
+`RowBeltPlacement`, `planRows`, `placeRows`, `RowFluidLane`, `FluidLanePlacer`, `FluidFeeder` or
 `FluidOutputColumn`; the pipeline and the routing machinery are in `layout.md`.
 
 ## Map
@@ -14,22 +14,24 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   west corridor. The networks sort by order and the prefix whose cumulative weight is closest to
   half the total runs `EAST` (fed from the west), the rest `WEST`; ties keep the smaller prefix. A
   producer has one output side, so every material gets one feed side for all its consumer belts and
-  its own product exits on the opposite side. `RowTopology` builds the networks; `RowPlacer` uses
+  its own product exits on the opposite side. `RowTopology` builds the networks; `planRows` uses
   the feed side for inputs and the product side for outputs, and `packRowBelts` only pairs feeds
   from the same side (an import may pair across and makes the pair `EAST`).
 - `blueprint/planning/row/RowBeltPlacement.kt` — assigns every `BeltGroup` to the fixed belt rows:
   a product faces its consumer, an input faces its producer, each side takes at most two rows, and
   an overflowing input shares a capacity-safe mixed belt on its preferred side before moving across.
   A row without a producer/consumer row keeps the legacy rate-ranked layout.
-- `blueprint/planning/row/RowPlacer.kt` — places the machine rows (`Row` = `PlannedRow` +
-  `Area` + `RowLanes` + machines, declared in `Row.kt`) and the bands, and owns
-  the ordered `placedRows` list and the lane direction. It consumes `planner.units` (already
-  north to south) and `assignRowBelts`; the lane direction comes from `FeedSides`, which gives
-  every material network one feed side for its whole layout, so a producer placed after its
-  consumer still has a defined outlet. `RowLanes` holds at most
+- `blueprint/planning/row/RowPlanner.kt` — plans the machine rows (`Row` = `PlannedRow` +
+  `Area` + `RowLanes` + machines, declared in `Row.kt`) and the bands: `planRows(failures)`
+  returns the ordered rows and records capacity issues in the caller's list, and the lane
+  direction. It consumes
+  `planner.units` (already north to south) and `assignRowBelts`; the lane direction comes from
+  `FeedSides`, which gives every material network one feed side for its whole layout, so a
+  producer placed after its consumer still has a defined outlet. `RowLanes` holds at most
   `MAX_ROW_BELTS` fixed belt locations as `RowBelt` values (y, `LaneLoad`, direction,
   io and side), including the product; a mixed input belt also carries its `BeltMerge`
-  (merge column, above/below, the two feeder materials and the lane direction).
+  (merge column, above/below, the two feeder materials and the lane direction) and the
+  `sideLoadsTurn` decision, made while planning so placement and routing share it.
   `LaneLoad` (in `layout/entity`) is the belt's two lanes in its own left/right
   frame: both lanes for a plain input, one material per lane for a mix, and only the
   inserter lane for a product. A product belt therefore delivers at most one lane, so
@@ -46,7 +48,7 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   produced feeds from opposite directions stay separate. An over-capacity input only pairs for a
   single-recipe row that would otherwise drop a belt row (or its product), and then accepts the
   smaller lane rate. A `PlacedMachine`
-  carries its own `production`; `producerRow(material)` scans `placedRows` for the row whose
+  carries its own `production`; `producerRow(material)` scans the planned rows for the row whose
   `plannedRow` equals `BlueprintPlan.producerOf(material)`.
   `MachineInserterPlacer` places the machine-edge inserters and
   `BandInterfacePlacer` the gap inserters.
@@ -110,7 +112,7 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   east of a lane tail — so it may begin with an underground run. The marker sits one tile west of
   the port and searches its row **outward from the port's edge** (`portEdge`: north for a north
   port, south for a south or side port), so it moves away from the row instead of across it. The
-  pass runs after the rows are placed (`RowPlacer.place`), so the belts and inserters a shaft buries itself under
+  pass runs after the rows are placed (`placeRows`), so the belts and inserters a shaft buries itself under
   already stand. The electromagnetic side-port chaining and the full column contract are traps
   below.
 - `blueprint/placing/routing/ImportTrimmer.kt` — moves every import marker to one common column and
@@ -224,9 +226,10 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
 - **A produced turn feeder on an outer lane feeds the merge from its open side; only an import or
   an inner lane U-turns.** The reported chemical-science URL paired an iron import with a produced
   plastic feed: the import anchored the lane east, so plastic became the turn feeder and the
-  U-turn added a turn tile and a west-facing approach. `RowPlacer` now leaves both out when
-  `BeltMerge.sideLoadsTurn` is true (an outer row and a produced turn material), and
-  `DeliveryPreparation` routes the trunk to the turn column on the merge row, facing the merge.
+  U-turn added a turn tile and a west-facing approach. `planRows` records the decision on
+  `RowBelt.sideLoadsTurn` (an outer row and a produced turn material); `placeRows` leaves both
+  tiles out and `DeliveryPreparation` routes the trunk to the turn column on the merge row,
+  facing the merge, both reading that one field.
   The merge tile stays the **straight belt fed from both sides**: one feeder fills each lane, and
   its turn into the lane keeps the slots. Do not feed the lane directly with the turn trunk: a
   full belt side-loads only one lane, backs up, and the two materials fight for the same lane.
@@ -410,7 +413,7 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   reach a source. Evidence: `realBlueprintsHaveValidPlumbingAndConnectedNetworks`
   (`utility-science-pack`).
 - **A row has four solid belt locations, so a fifth solid lane only fits as a mixed belt.**
-  `RowPlacer.rowShape` ranks inputs and outputs together and zips them onto two top
+  `rowShape` in `RowPlanner.kt` ranks inputs and outputs together and zips them onto two top
   and two bottom locations (near/far each), at most `MAX_ROW_BELTS`; every input
   belt is end-fed by `DeliveryPreparation.sinkOf`, so the old below-row
   side-load into the row's product columns is gone. A row that needs more pairs

@@ -16,7 +16,7 @@ Each block below is self-contained: copy one as the task prompt.
 
 Allow a direct-feed band to pair machines with different footprints.
 
-`BandSearch.arrange` bails out with `footPrintsHaveDifferentSize`, and `RowPlacer.placeRow`
+`BandSearch.arrange` bails out with `footPrintsHaveDifferentSize`, and `RowPlanner.planRow`
 advances every machine by one shared `size`, so a 3×3 assembler cannot feed a 5×5 foundry
 machine-to-machine and gets a belt row instead. The row geometry (machine width, band top,
 machine-edge inserters, the near belt reach) must be derived per machine: advance `left` by each

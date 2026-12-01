@@ -133,6 +133,13 @@ internal data class RowBelt(
     val side: LineSide,
     /** Set only for a mixed input belt. */
     val merge: BeltMerge? = null,
+    /**
+     * Whether [merge]'s turn feeder feeds the merge from its open side instead of making the
+     * U-turn. The plan decides it while planning, so placement and the delivery router read the
+     * same answer. Always `false` without a [merge]; every constructor states it so no hand-built
+     * mixed belt can silently fall back to the wrong turn shape.
+     */
+    val sideLoadsTurn: Boolean,
 ) {
     val material: Material
         get() = load.material
@@ -207,8 +214,8 @@ internal class Row(
 
 /**
  * The row that puts [material] on a belt, or null while it is not placed or when the plan imports
- * it. The query belongs to the placed rows, so a stage that receives them does not need the
- * `RowPlacer` that produced them.
+ * it. The query belongs to the planned rows, so a stage that receives them does not need the
+ * planner that produced them.
  */
 internal fun List<Row>.producerRow(plan: BlueprintPlan, material: Material): Row? {
     val producer = plan.producerOf(material) ?: return null

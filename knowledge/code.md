@@ -118,7 +118,7 @@ CLI (JVM) from one shared core.
       the `Planned*` types, the machine facing and port edges, the budget
       (`MAX_COPIES`), `ImportExtension` (the import
       state the marker, trim, compaction and power stages share)); `row` — the row
-      planner (`RowPlanner`, `RowTopology`, `RowPlacer`, `RowBeltPlacement`,
+      planner (`RowPlanner`, `RowTopology`, `RowPlacement`, `RowBeltPlacement`,
       `FeedSides`, `Row` and the inserter/interface placers, plus the fluid-lane
       shape in `FluidLane`/`RowFluidLane`/`FluidLanePlacer`); `band` — the
       direct-feed band (`DirectFeed`, `DirectFeedModel`, `BandSearch`,

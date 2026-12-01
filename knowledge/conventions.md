@@ -128,7 +128,8 @@ area-specific facts are in the other knowledge files.
   plain data) and the shared state they own in their constructor; there is no
   stage interface and no DI container, because the pass order is
   load-bearing. A stage owns its state and exposes it to later stages
-  (`RowPlacer.placedRows`). State that several stages must mutate goes
+  (`RowPlanner.planRows(failures)` returns the ordered rows and records capacity issues in the
+  caller's list). State that several stages must mutate goes
   in one small holder passed to each (`ImportExtension`), not a lambda or a
   copied value; a scalar several stages update (`poleWestBound`) is a property of
   that holder, not a `var` on `LayoutResult`.
