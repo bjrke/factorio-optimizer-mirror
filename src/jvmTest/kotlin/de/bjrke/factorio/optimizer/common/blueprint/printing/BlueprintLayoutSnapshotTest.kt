@@ -37,7 +37,7 @@ class BlueprintLayoutSnapshotTest : BaseGameCtxTest() {
         val layout = Layout(basePlan)
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
-            { layout.assertSignature("9456cba0c247449d") },
+            { layout.assertSignature("0a3f55047448973d") },
         )
     }
 
@@ -46,7 +46,7 @@ class BlueprintLayoutSnapshotTest : BaseGameCtxTest() {
         val layout = Layout(basePlan, beltEnd = BeltEnd.BUFFER_CHEST)
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
-            { layout.assertSignature("cd842fe93f9167d2") },
+            { layout.assertSignature("3deec8c2237f1d1b") },
         )
     }
 

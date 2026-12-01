@@ -43,8 +43,8 @@ class BlueprintLayoutFeedSideTest : BaseGameCtxTest() {
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(entities)) },
-            { assertMixedLane(belts, scienceTop - 2, Direction.WEST) },
-            { assertProductRow(belts, transportBelt, foundry.area.y - 2, EAST) },
+            { assertMixedLane(belts, scienceTop - 3, Direction.WEST) },
+            { assertProductRow(belts, transportBelt, foundry.area.endY + 1, EAST) },
             { assertProductRow(belts, electronicCircuit, circuit.area.endY + 1, EAST) },
         )
     }

@@ -5,8 +5,6 @@ file lists open work only.
 
 - https://bjrke.gitlab.io/factorio-optimizer/#/2.4/bioflux/CFSbgmr/1/1/10/- doesn't contain yumako-mash because it has
   by products
-- final product back to the bottom row
-- solve passing temperatureOf into the InfinityPipeEntity and pollute everything with lambdas or logistic calculators
 
 ## Feature findings — prompt-ready
 

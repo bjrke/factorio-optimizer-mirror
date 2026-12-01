@@ -69,13 +69,7 @@ private fun topologyPlacements(
                 },
         )
     for (group in ordered) {
-        val output = group.materials.firstOrNull { it in rates.outputs }
-        val preferred =
-            if (output != null) planner.preferredOutputSide(unit, output)
-            else
-                group.materials
-                    .maxByOrNull { rates.inputs[it] ?: 0.0 }
-                    ?.let { planner.preferredInputSide(unit, it) }
+        val preferred = preferredSide(planner, unit, group, rates)
         if (preferred != null && bySide.getValue(preferred).size < MAX_BELT_ROWS_PER_SIDE) {
             bySide.getValue(preferred) += group
             continue
@@ -90,15 +84,44 @@ private fun topologyPlacements(
         val side = available.minByOrNull { bySide.getValue(it).size } ?: LineSide.SOUTH
         bySide.getValue(side) += group
     }
-    return placementsBySide(bySide)
+    return placementsBySide(
+        bySide,
+        if (planner.isTargetRow(unit)) planner.targetMaterial else null,
+    )
 }
 
-private fun placementsBySide(bySide: Map<LineSide, List<BeltGroup>>): List<BeltPlacement> =
+/** A product follows its consumer, an input its producer; the largest input wins a mixed group. */
+private fun preferredSide(
+    planner: RowPlanner,
+    unit: RowUnit,
+    group: BeltGroup,
+    rates: RowRates,
+): LineSide? {
+    val output = group.materials.firstOrNull { it in rates.outputs }
+    return if (output != null) planner.preferredOutputSide(unit, output)
+    else
+        group.materials
+            .maxByOrNull { rates.inputs[it] ?: 0.0 }
+            ?.let { planner.preferredInputSide(unit, it) }
+}
+
+/**
+ * A target row's product must be the southmost belt, so a mirrored copy's product row meets it.
+ * When an input also sits south of the machines, the product takes the far row and the input the
+ * near one; with no other south group the product already is the southmost belt.
+ */
+private fun placementsBySide(bySide: Map<LineSide, List<BeltGroup>>, targetMaterial: Material?) =
     buildList {
         bySide.getValue(LineSide.NORTH).forEachIndexed { index, group ->
             add(BeltPlacement(if (index == 0) NEAR_TOP else FAR_TOP, group))
         }
-        bySide.getValue(LineSide.SOUTH).forEachIndexed { index, group ->
+        val south =
+            if (targetMaterial == null) bySide.getValue(LineSide.SOUTH)
+            else
+                bySide.getValue(LineSide.SOUTH).sortedBy { group ->
+                    group.materials.any { it == targetMaterial }
+                }
+        south.forEachIndexed { index, group ->
             add(BeltPlacement(if (index == 0) NEAR_BOTTOM else FAR_BOTTOM, group))
         }
     }

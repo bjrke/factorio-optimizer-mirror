@@ -67,30 +67,27 @@ class BlueprintLayoutMergeTest : BaseGameCtxTest() {
     }
 
     /**
-     * The same two-sided merge below the chemical-science row: sulfur enters from the west and the
+     * The same two-sided merge above the chemical-science row: sulfur enters from the west and the
      * produced engine-unit trunk from the east, so neither known-full belt has to side-load the
      * lane directly.
      */
     @Test
-    fun theReportedChemicalScienceUrlFeedsItsLowerMergeFromBothSides() {
+    fun theReportedChemicalScienceUrlFeedsItsUpperMergeFromBothSides() {
         val layout = layoutFromUrl("http://localhost:8080/#/1/chemical-science-pack/CFSbmr/1/1/10/")
         val belts = layout.entities.filterIsInstance<BeltEntity>()
         val machines = layout.entities.filterIsInstance<MachineEntity>()
-        val chemBottom =
-            machines.filter { it.recipe == "chemical-science-pack" }.maxOf { it.area.endY }
+        val chemTop = machines.filter { it.recipe == "chemical-science-pack" }.minOf { it.area.y }
         val lane =
             assertNotNull(
-                belts
-                    .filter { it.area.y >= chemBottom && it.load.isMixed }
-                    .minByOrNull { it.area.y },
-                "no mixed lane below the chemical-science row",
+                belts.filter { it.area.y < chemTop && it.load.isMixed }.maxByOrNull { it.area.y },
+                "no mixed lane above the chemical-science row",
             )
         val merge =
             assertNotNull(
                 belts.firstOrNull {
-                    it.area.y == lane.area.y + 1 && it.load.isMixed
+                    it.area.y == lane.area.y - 1 && it.load.isMixed
                 },
-                "no mixed merge below the lane",
+                "no mixed merge above the lane",
             )
         val feed =
             assertNotNull(

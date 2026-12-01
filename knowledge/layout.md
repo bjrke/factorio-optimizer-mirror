@@ -123,19 +123,16 @@ and fluid-lane stages are in `lanes-fluids.md`.
   not kept as coordinates, so a corridor shift cannot leave a stale tile; it grows only where a
   same-material full belt (or, at an exit, a splitter) still faces into the run past the swallowed
   tile, so a moved entrance or exit keeps its feeder or lane.
-- `blueprint/planning/row/RowTopology.kt` — the target-centred row topology. It builds the
+- `blueprint/planning/row/RowTopology.kt` — the target-last row topology. It builds the
   producer graph from each row's external solid inputs (`rowInputs` minus
-  `fullyInternalInputs`) and `BlueprintPlan.producerOf`, roots it at the target, sends a direct
-  producer north when the plan lists it before the target and south when after, and keeps every
-  branch contiguous outward. A target with three or more direct producers distributes them across
-  both sides when the largest branch is 3-4 rows (largest north, next south, next north, product
-  south); a two-branch target keeps the plan-order split. Every other target keeps the compact
-  one-sided order: the target sits at the opposite end, the product moves to the empty side and the
-  branches are ordered largest-first, so the largest branch is nearest the target. It owns the
-  `RowUnit(index, row, side)` order, the preferred input and output sides and the topology-aware
-  test; its `FeedSides` gives every material one feed side and the product side opposite it
-  (`lanes-fluids.md`). Graph nodes are plan-row positions, so structurally equal rows stay distinct
-  occurrences.
+  `fullyInternalInputs`) and `BlueprintPlan.producerOf`, roots it at the target, keeps every branch
+  contiguous and puts all of them north of the target, largest branch nearest it. The target is
+  always the southmost row and its product always exits south; rows disconnected from the target go
+  above it too. That shape lets a vertically mirrored copy meet the original product row at the
+  layout's southern edge. It owns the `RowUnit(index, row, side)` order, the preferred input and
+  output sides and the topology-aware test; its `FeedSides` gives every material one feed side and
+  the product side opposite it (`lanes-fluids.md`). Graph nodes are plan-row positions, so
+  structurally equal rows stay distinct occurrences.
 - `blueprint/planning/row/RowPlanner.kt` — delegates to `RowTopology`, exposes the `RowUnit` order,
   the side queries and `feedDirection`/`productDirection`, and owns `planRows` plus the pure row
   geometry (`FixedBeltLocation`, `placerArea`, the row constants).
@@ -512,3 +509,13 @@ trusting this paragraph. The `./gradlew check` gate is described in
   poles into two networks. Use the scaled rates for capacity and mixing, and the unscaled ones
   for ranking producers. Evidence: `realBlueprintsPowerEveryMachine`
   (`logistic-science-pack`).
+- **The target row stays southmost so a mirrored copy can share its product belt.** Every
+  target branch sits above the target, and the target material always exits south, even when
+  another row consumes it. Do not reintroduce the target-centred branch distribution: it puts the
+  product row in the middle and breaks the adjacency a vertically mirrored layout needs.
+  `RowBeltPlacement` puts the target product on the far south row when an input also sits south,
+  and `DeliveryRouter.placeTargetOutput` anchors on the southernmost target belt, not the eastmost
+  one, so a consumed target's north feed lane cannot take the output connector. Evidence:
+  `theTargetSitsBelowEveryProducerBranch`, `aConsumedTargetStillExportsSouth`,
+  `aConsumedTargetKeepsItsProductRowAtTheBottom`,
+  `theReportedUtilityScienceUrlPutsTheTargetProductSouth`.

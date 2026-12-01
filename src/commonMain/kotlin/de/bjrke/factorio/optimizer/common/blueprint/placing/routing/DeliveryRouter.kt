@@ -166,11 +166,13 @@ internal class DeliveryRouter(
         // a fluid target leaves through the pipe outlet the feeder hands to the output pass
         if (targetMaterial.isFluid) return
         val row = rows.producerRow(plan, targetMaterial)
+        // the southernmost target belt is the target row's product: another row that consumes the
+        // target has its feed lane north of it, and must not take the output connector
         val endBelt =
             placer.placed
                 .filterIsInstance<BeltEntity>()
                 .filter { it.material == targetMaterial }
-                .maxByOrNull { it.area.endX }
+                .maxWithOrNull(compareBy<BeltEntity> { it.area.y }.thenBy { it.area.endX })
                 ?: run {
                     val area =
                         row?.box ?: placer.placed.map { it.area }.boundingBox() ?: Area(0, 0, 1, 1)

@@ -91,8 +91,13 @@ internal class RowPlanner(
 
     private val topology = RowTopology(plan)
 
-    /** The rows to place, north to south, in the target-centred topology order. */
+    /** The rows to place, north to south, in the target-last topology order. */
     val units: List<RowUnit> = topology.build()
+
+    /** The material this plan builds; its row owns the layout's southern product belt. */
+    internal val targetMaterial: Material = plan.target
+
+    fun isTargetRow(unit: RowUnit) = topology.isTargetRow(unit.index)
 
     fun isTopologyAware(unit: RowUnit) = topology.isTopologyAware(unit.index)
 

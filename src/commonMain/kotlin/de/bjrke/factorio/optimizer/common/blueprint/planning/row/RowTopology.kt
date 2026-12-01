@@ -7,31 +7,29 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowOutputs
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 
-/** A target branch in this size range is small enough to distribute across both sides. */
-private const val MIN_DISTRIBUTED_BRANCH_ROWS = 3
-private const val MAX_DISTRIBUTED_BRANCH_ROWS = 4
-
 /**
- * The row shape for a target-centred layout: every row's producers sit on one side of it, and the
- * target sits between its own branches.
+ * The row shape for a target-last layout: every producer branch sits above the target, so the
+ * target row is the southmost row and its product leaves on the south side.
  *
- * A producer is placed on the side of its consumer that matches the producer's position in
- * `BlueprintPlan.rows`: rows the plan lists before the target go north, rows after it go south. The
- * producer's own producers continue outward on the same side, so a branch stays contiguous. The
- * result is the north-to-south [units] order plus the preferred side of every belt: an input faces
- * its producer and a product faces the consumer that placed the row.
+ * That shape is what makes the layout mirrorable north to south: a mirrored copy placed below has
+ * its product row at its own northern edge, directly against the original's southern product row,
+ * so the two half-lanes can be merged into one full belt. Never distribute the target's branches
+ * around it again; a target in the middle breaks that adjacency.
  *
- * The target's direct producers are split in plan order when it has exactly two branches. Three or
- * more branches are distributed across both sides, largest first and alternating, only when the
- * largest branch is [MIN_DISTRIBUTED_BRANCH_ROWS] to [MAX_DISTRIBUTED_BRANCH_ROWS] rows deep; every
- * other target stays compact and one-sided, largest branch nearest. A larger branch set is never
- * distributed: it strands the producers the branches share, disables compaction and doubles the
- * layout.
+ * The target's direct producer branches are ordered largest first, so the largest branch sits
+ * nearest the target, and every branch stays contiguous outward. Rows disconnected from the target
+ * have no feed side; they go above the target too, so the target stays last. The result is the
+ * north-to-south [units] order plus the preferred side of every belt: an input faces its producer
+ * and a product faces the consumer that placed the row. The target material always exits south,
+ * because it is the final product; another row that consumes it still takes its feed from the
+ * target's south side.
  *
  * Nodes are the row **positions** in `BlueprintPlan.rows`, never row values: two structurally equal
  * rows are two occurrences and must not collapse into one graph node.
  */
 internal class RowTopology(plan: BlueprintPlan) {
+
+    private val targetMaterial = plan.target
 
     /** One plan row and the belt facts the graph needs, indexed by its plan position. */
     private class RowInfo(
@@ -62,10 +60,10 @@ internal class RowTopology(plan: BlueprintPlan) {
         }
 
     private val targetIndex: Int? =
-        infos.indexOfFirst { plan.target in it.beltMaterials }.takeIf { it >= 0 }
+        infos.indexOfFirst { targetMaterial in it.beltMaterials }.takeIf { it >= 0 }
             ?: infos
                 .indexOfFirst { info ->
-                    info.row.productions.any { it.recipe.name == plan.target.name }
+                    info.row.productions.any { it.recipe.name == targetMaterial.name }
                 }
                 .takeIf { it >= 0 }
             ?: infos.lastIndex.takeIf { it >= 0 }
@@ -86,14 +84,13 @@ internal class RowTopology(plan: BlueprintPlan) {
             rowRights = infos.map { it.right },
             producerIndex = producerIndex,
             beltMaterials = plan.beltMaterials,
-            target = plan.target,
+            target = targetMaterial,
         )
 
     private val parent = MutableList<Int?>(infos.size) { null }
     private val children = List(infos.size) { mutableListOf<Int>() }
     private val branchSide = MutableList<LineSide?>(infos.size) { null }
     private val layoutIndex = MutableList(infos.size) { -1 }
-    private var targetProductSide: LineSide = LineSide.SOUTH
 
     fun build(): List<RowUnit> {
         val root =
@@ -138,75 +135,41 @@ internal class RowTopology(plan: BlueprintPlan) {
 
         assignSides(root)
 
-        val ordered = mutableListOf<Pair<Int, LineSide?>>()
+        val targetLast = mutableListOf<Pair<Int, LineSide?>>()
         val emitted = BooleanArray(infos.size)
-        emit(root, ordered, emitted)
-        infos.indices
-            .filter { !emitted[it] }
-            .sortedBy {
-                infos[it].row.productions.map { p -> p.recipe.name }.sorted().joinToString("+")
-            }
-            .forEach { index ->
-                branchSide[index] = null
-                ordered += index to null
-            }
+        emit(root, targetLast, emitted)
+        // rows with no path to the target have no feed relation to it; they still go above it so
+        // the target stays the southmost row
+        val disconnected =
+            infos.indices
+                .filter { !emitted[it] }
+                .sortedBy {
+                    infos[it].row.productions.map { p -> p.recipe.name }.sorted().joinToString("+")
+                }
+                .map { it to null }
+        val ordered = disconnected + targetLast
         ordered.forEachIndexed { position, (index, _) -> layoutIndex[index] = position }
         return ordered.map { (index, side) -> RowUnit(index, infos[index].row, side) }
     }
 
     /**
-     * Distributes the target's producer branches across both sides when the largest branch is small
-     * enough to fit the free side; otherwise keeps the compact one-sided order. A two-branch target
-     * keeps the plan-order split. Every deeper branch stays contiguous on its side.
+     * Puts every branch above the target, largest branch nearest it. Every row keeps its producers
+     * on its north side, so the target is emitted last and its product can exit south.
      */
     private fun assignSides(root: Int) {
-        chooseTargetSides(root)
+        val ordered = children[root].sortedByDescending { subtreeSize(it) }
+        children[root].clear()
+        children[root] += ordered
         val queue = ArrayDeque<Int>()
-        children[root].forEach { queue += it }
+        ordered.forEach { child ->
+            branchSide[child] = LineSide.NORTH
+            queue += child
+        }
         while (queue.isNotEmpty()) {
             val row = queue.removeFirst()
-            val side = branchSide[row] ?: LineSide.SOUTH
             for (child in children[row]) {
-                branchSide[child] = side
+                branchSide[child] = LineSide.NORTH
                 queue += child
-            }
-        }
-    }
-
-    /** Chooses the target's branch sides and product side, and orders a one-sided branch set. */
-    private fun chooseTargetSides(root: Int) {
-        val targetChildren = children[root]
-        val planSides =
-            targetChildren.mapTo(mutableSetOf()) { child ->
-                if (child < root) LineSide.NORTH else LineSide.SOUTH
-            }
-        val largest = targetChildren.maxOfOrNull { subtreeSize(it) } ?: 0
-        val distribute =
-            targetChildren.size >= 3 &&
-                largest in MIN_DISTRIBUTED_BRANCH_ROWS..MAX_DISTRIBUTED_BRANCH_ROWS
-        when {
-            distribute -> {
-                val ordered = targetChildren.sortedByDescending { subtreeSize(it) }
-                targetChildren.clear()
-                targetChildren += ordered
-                ordered.forEachIndexed { index, child ->
-                    branchSide[child] = if (index % 2 == 0) LineSide.NORTH else LineSide.SOUTH
-                }
-                targetProductSide = LineSide.SOUTH
-            }
-            planSides.size == 2 -> {
-                targetChildren.forEach { child ->
-                    branchSide[child] = if (child < root) LineSide.NORTH else LineSide.SOUTH
-                }
-                targetProductSide = LineSide.SOUTH
-            }
-            else -> {
-                val side = planSides.singleOrNull() ?: LineSide.SOUTH
-                val ordered = targetChildren.sortedByDescending { subtreeSize(it) }
-                targetChildren.clear()
-                targetChildren += ordered
-                ordered.forEach { branchSide[it] = side }
-                targetProductSide = if (side == LineSide.NORTH) LineSide.SOUTH else LineSide.NORTH
             }
         }
     }
@@ -232,6 +195,9 @@ internal class RowTopology(plan: BlueprintPlan) {
     /** How many rows the branch rooted at [row] contains, for nearest-first branch ordering. */
     private fun subtreeSize(row: Int): Int = 1 + children[row].sumOf { subtreeSize(it) }
 
+    /** Whether [index] is the row that builds the target. */
+    fun isTargetRow(index: Int): Boolean = index == targetIndex
+
     /** Whether the row at [index] has a producer or consumer row, so its belts have a side. */
     fun isTopologyAware(index: Int): Boolean =
         parent[index] != null ||
@@ -248,8 +214,13 @@ internal class RowTopology(plan: BlueprintPlan) {
         return if (producerPosition < rowPosition) LineSide.NORTH else LineSide.SOUTH
     }
 
-    /** The side [material]'s consumer sits on; a target product defaults south. */
+    /**
+     * The side [material]'s consumer sits on. The target material always exits south, whether or
+     * not another row consumes it: it is the final product and must stay on the layout's south edge
+     * so a mirrored copy can merge its product belt.
+     */
     fun preferredOutputSide(index: Int, material: Material): LineSide? {
+        if (index == targetIndex && material == targetMaterial) return LineSide.SOUTH
         val consumers = consumersOf(material, index)
         val rowPosition = layoutIndex[index]
         if (rowPosition < 0) return null
@@ -271,7 +242,7 @@ internal class RowTopology(plan: BlueprintPlan) {
                 .sumOf { (consumer, _) -> infos[consumer].inputs[material] ?: 0.0 }
         return placingSide
             ?: when {
-                consumers.isEmpty() -> if (index == targetIndex) targetProductSide else null
+                consumers.isEmpty() -> null
                 south >= north -> LineSide.SOUTH
                 else -> LineSide.NORTH
             }

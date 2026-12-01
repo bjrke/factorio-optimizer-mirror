@@ -209,12 +209,11 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
     }
 
     /**
-     * The reported fusion-reactor layout was invalid before compaction: an underground entrance was
-     * treated as feeding the belt above its tunnel span. Every corridor was then rejected, so the
-     * plan kept its uncompacted 78x184 shape.
+     * Every producer branch now sits above the target, so the module and electric-furnace branches
+     * are both north of the production-science row instead of being split around it.
      */
     @Test
-    fun theReportedProductionScienceUrlDistributesItsBranches() {
+    fun theReportedProductionScienceUrlStacksItsBranchesAboveTheTarget() {
         val layout =
             layoutFromUrl(
                 "http://localhost:8080/#/0.892857142857/production-science-pack/CFSXbmr/1/1",
@@ -229,20 +228,25 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
             { assertEquals(emptyList(), layout.failures) },
             {
                 assertTrue(
-                    (moduleTop < targetTop) != (furnaceTop < targetTop),
-                    "the module and electric-furnace branches are on the same side of the target",
+                    moduleTop < targetTop,
+                    "the module branch is not north of the target",
+                )
+            },
+            {
+                assertTrue(
+                    furnaceTop < targetTop,
+                    "the electric-furnace branch is not north of the target",
                 )
             },
         )
     }
 
     /**
-     * The reported utility-science layout puts the robot-frame branch first below the target, so
-     * the frames and their requirements stay in the north instead of running up the east side from
-     * the bottom. The target product moves above the target to leave the producer side free.
+     * The target row is southmost, so the utility-science product leaves below the target and every
+     * producer branch, the robot frames included, stays north of it.
      */
     @Test
-    fun theReportedUtilityScienceUrlPutsRobotFramesNorth() {
+    fun theReportedUtilityScienceUrlPutsTheTargetProductSouth() {
         val layout = layoutFromUrl("http://localhost:8080/#/2.5/utility-science-pack/CFSXbmr/1/1")
         val entities = layout.entities
         val machines = entities.filterIsInstance<MachineEntity>()
@@ -251,7 +255,7 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
         val processingTop = machines.filter { it.recipe == "processing-unit" }.minOf { it.area.y }
         val lowDensityTop =
             machines.filter { it.recipe == "low-density-structure" }.minOf { it.area.y }
-        val productRow =
+        val productTop =
             entities
                 .filterIsInstance<BeltEntity>()
                 .filter { it.material == utilitySciencePack }
@@ -260,18 +264,21 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             {
+                assertTrue(robotTop < targetTop, "robot frames are not north of the target")
+            },
+            {
                 assertTrue(
-                    robotTop < processingTop,
-                    "robot frames are not north of the processing-unit branch",
+                    processingTop < targetTop,
+                    "the processing-unit branch is not north of the target",
                 )
             },
             {
                 assertTrue(
-                    robotTop < lowDensityTop,
-                    "robot frames are not north of the low-density branch",
+                    lowDensityTop < targetTop,
+                    "the low-density branch is not north of the target",
                 )
             },
-            { assertTrue(productRow < targetTop, "the target product is not north of the target") },
+            { assertTrue(productTop > targetTop, "the target product is not south of the target") },
         )
     }
 
@@ -340,11 +347,8 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
      * markers to one column close to the factory edge. (Uranium-238 is produced by the planned
      * centrifuging row now, so it is no longer an import.)
      *
-     * The copper plate now shares a mixed lane with iron plate. The mixed merge's straight feeder
-     * sets the common column: its run ends one tile west of the merge at `FIRST_MACHINE_X -
-     * EAST_MERGE_OFFSET`, which is the westmost feed end. Moving the merge a column west (for the
-     * compact fluid lane) therefore moves the column and this prefix with it; the markers still
-     * share one column.
+     * The target-last row order gives the copper plate its own full lane instead of pairing it with
+     * iron plate, so its import stays a straight run. The markers still share one column.
      */
     @Test
     fun reportedUraniumRoundsUrlKeepsItsCopperImportTrimmed() {
@@ -373,9 +377,10 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
             { assertEquals(emptyList(), tunnels, "the copper plate import tunnels") },
             { assertTrue(belts.isNotEmpty(), "no copper plate belt was placed") },
             {
-                assertTrue(
-                    belts.any { it.load.isMixed },
-                    "the copper plate import shares no mixed lane",
+                assertEquals(
+                    emptyList(),
+                    belts.filter { it.load.isMixed },
+                    "the copper plate import shares a mixed lane",
                 )
             },
             {
@@ -625,7 +630,7 @@ class BlueprintLayoutUrlCompactionTest : BaseGameCtxTest() {
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(entities)) },
             // smelting is planned now, so the plate rows make the layout taller than before
-            { assertTrue(width <= 48, "layout is still $width tiles wide") },
+            { assertTrue(width <= 49, "layout is still $width tiles wide") },
             { assertTrue(height <= 68, "layout is still $height rows tall") },
         )
     }
@@ -648,11 +653,6 @@ class BlueprintLayoutUrlCompactionTest : BaseGameCtxTest() {
             { assertTrue(height <= 62, "layout is still $height rows tall") },
         )
     }
-
-    /**
-     * The reported production-science layout distributes the target's three producer branches
-     * across both sides of the target instead of stacking them on one side.
-     */
 }
 
 /** A plan must never import a material one of its own rows builds. */

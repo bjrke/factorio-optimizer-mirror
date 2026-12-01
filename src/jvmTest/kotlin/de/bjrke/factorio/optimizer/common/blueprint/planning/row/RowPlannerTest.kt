@@ -13,6 +13,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.copperCableRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuit
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuitRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.gear
 import de.bjrke.factorio.optimizer.common.fixtures.ironGearWheelRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.plasticBar
@@ -45,7 +46,7 @@ private fun testRow(recipe: Recipe) = PlannedRow.copies(production(recipe), 1)
 class RowPlannerTest : BaseGameCtxTest() {
 
     @Test
-    fun aTargetSitsBetweenItsProducerBranches() {
+    fun theTargetSitsBelowEveryProducerBranch() {
         val circuit = PlannedRow.copies(production(electronicCircuitRecipe), 1)
         val cable = PlannedRow.copies(production(copperCableRecipe), 1)
         val target = PlannedRow.copies(production(splitterRecipe), 1)
@@ -63,14 +64,16 @@ class RowPlannerTest : BaseGameCtxTest() {
                 label = "splitter",
             )
 
-        val units = plannerFor(plan).units
+        val planner = plannerFor(plan)
+        val units = planner.units
+        val targetUnit = units.single { it.row == target }
 
         assertAll(
             {
                 assertEquals(
-                    listOf(cable, circuit, target, belt, gearRow),
+                    listOf(gearRow, belt, cable, circuit, target),
                     units.map { it.row },
-                    "the target's north branch stays above it and the south branch below it",
+                    "both branches stay above the target",
                 )
             },
             {
@@ -78,11 +81,18 @@ class RowPlannerTest : BaseGameCtxTest() {
                     listOf(
                         LineSide.NORTH,
                         LineSide.NORTH,
+                        LineSide.NORTH,
+                        LineSide.NORTH,
                         null,
-                        LineSide.SOUTH,
-                        LineSide.SOUTH,
                     ),
                     units.map { it.side },
+                )
+            },
+            {
+                assertEquals(
+                    LineSide.SOUTH,
+                    planner.preferredOutputSide(targetUnit, splitter),
+                    "the target product exits on the south side",
                 )
             },
         )
@@ -121,14 +131,14 @@ class RowPlannerTest : BaseGameCtxTest() {
         assertAll(
             {
                 assertEquals(
-                    listOf(target, circuit, cable, plastic),
+                    listOf(plastic, cable, circuit, target),
                     units.map { it.row },
                     "the larger circuit branch is nearest the target",
                 )
             },
             {
                 assertEquals(
-                    listOf(null, LineSide.SOUTH, LineSide.SOUTH, LineSide.SOUTH),
+                    listOf(LineSide.NORTH, LineSide.NORTH, LineSide.NORTH, null),
                     units.map { it.side },
                 )
             },
@@ -136,7 +146,7 @@ class RowPlannerTest : BaseGameCtxTest() {
     }
 
     @Test
-    fun aTargetDistributesSmallProducerBranchesAcrossBothSides() {
+    fun everyProducerBranchOfTheTargetSitsNorth() {
         val input1 = Material("input-1")
         val input2 = Material("input-2")
         val input3 = Material("input-3")
@@ -172,23 +182,59 @@ class RowPlannerTest : BaseGameCtxTest() {
         assertAll(
             {
                 assertEquals(
-                    LineSide.NORTH,
-                    planner.preferredInputSide(targetUnit, input1),
-                    "the largest branch goes north",
+                    listOf(
+                        LineSide.NORTH,
+                        LineSide.NORTH,
+                        LineSide.NORTH,
+                    ),
+                    listOf(
+                        planner.preferredInputSide(targetUnit, input1),
+                        planner.preferredInputSide(targetUnit, input2),
+                        planner.preferredInputSide(targetUnit, input3),
+                    ),
+                    "every producer branch is above the target",
+                )
+            },
+            { assertEquals(target, planner.units.last().row) },
+            {
+                assertEquals(
+                    LineSide.SOUTH,
+                    planner.preferredOutputSide(targetUnit, targetMaterial),
+                )
+            },
+        )
+    }
+
+    @Test
+    fun aConsumedTargetStillExportsSouth() {
+        val target = PlannedRow.copies(production(ironGearWheelRecipe), 1)
+        val consumer = PlannedRow.copies(production(transportBeltRecipe), 1)
+        val plan =
+            BlueprintPlan(
+                target = gear,
+                rows = listOf(target, consumer),
+                sources = listOf(PlannedSource(ironPlate, fluid = false)),
+                label = "iron-gear-wheel",
+            )
+
+        val planner = plannerFor(plan)
+        val targetUnit = planner.units.single { it.row == target }
+        val consumerUnit = planner.units.single { it.row == consumer }
+
+        assertAll(
+            { assertEquals(target, planner.units.last().row) },
+            {
+                assertEquals(
+                    LineSide.SOUTH,
+                    planner.preferredOutputSide(targetUnit, gear),
+                    "the final product stays on the south edge",
                 )
             },
             {
                 assertEquals(
                     LineSide.SOUTH,
-                    planner.preferredInputSide(targetUnit, input2),
-                    "the second branch goes south",
-                )
-            },
-            {
-                assertEquals(
-                    LineSide.NORTH,
-                    planner.preferredInputSide(targetUnit, input3),
-                    "the third branch goes north",
+                    planner.preferredInputSide(consumerUnit, gear),
+                    "the consumer takes the target from below",
                 )
             },
         )

@@ -20,7 +20,9 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
 - `blueprint/planning/row/RowBeltPlacement.kt` — assigns every `BeltGroup` to the fixed belt rows:
   a product faces its consumer, an input faces its producer, each side takes at most two rows, and
   an overflowing input shares a capacity-safe mixed belt on its preferred side before moving across.
-  A row without a producer/consumer row keeps the legacy rate-ranked layout.
+  The target row's product takes the far south row when an input also sits south, so it stays the
+  layout's southmost belt. A row without a producer/consumer row keeps the legacy rate-ranked
+  layout.
 - `blueprint/planning/row/RowPlanner.kt` — plans the machine rows (`Row` = `PlannedRow` +
   `Area` + `RowLanes` + machines, declared in `Row.kt`) and the bands: `planRows(failures)`
   returns the ordered rows and records capacity issues in the caller's list, and the lane

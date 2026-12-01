@@ -13,6 +13,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlanner
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.placeRows
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.placerArea
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.producerRow
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.logistics
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Io
@@ -43,12 +44,6 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
     fun everyProductStartsOnItsOwnOutputBelt() {
         val plan = twoProductPlan()
         val (placer, rows) = place(plan)
-        val producer = rows.first()
-        val expected =
-            producer.belts
-                .filter { it.io == Io.OUTPUT }
-                .associate { it.material to Coordinate(producer.right + 1, it.y) }
-
         val deliveries =
             DeliveryPreparation(
                     placer,
@@ -57,6 +52,15 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
                     ImportExtension(),
                 )
                 .prepareDeliveries(rows)
+        val expected =
+            deliveries.produced.associate { delivery ->
+                val producer = assertNotNull(rows.producerRow(plan, delivery.material))
+                val outlet =
+                    producer.belts.single {
+                        it.io == Io.OUTPUT && it.material == delivery.material
+                    }
+                delivery.material to Coordinate(producer.right + 1, outlet.y)
+            }
 
         assertEquals(
             expected,
