@@ -12,7 +12,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedSource
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FIRST_MACHINE_X
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.NORTH_MARGIN
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidNetworkProblems
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.layoutFromUrl
@@ -149,9 +148,9 @@ class BlueprintFluidLaneLinkTest : BaseGameCtxTest() {
                 !it.signal.fluid && it.signal.material == coal
             }
         val belts = layout.entities.filterIsInstance<BeltEntity>()
-        // the mixed merge at (FIRST_MACHINE_X - 3, NORTH_MARGIN + 8) is fed from the side by its
+        // the mixed merge sits one row south of the gas lane and is fed from the side by its
         // produced feeder one column east
-        val sideLoad = Coordinate(FIRST_MACHINE_X - 2, NORTH_MARGIN + 8)
+        val sideLoad = Coordinate(FIRST_MACHINE_X - 2, gasMarker.area.y + 1)
         val plastic =
             layout.entities.filterIsInstance<MachineEntity>().filter {
                 it.recipe == "plastic-bar"
@@ -181,6 +180,34 @@ class BlueprintFluidLaneLinkTest : BaseGameCtxTest() {
                     emptyList(),
                     belts.filter { it.area.x < gasMarker.area.x },
                     "a belt runs west of the import markers",
+                )
+            },
+        )
+    }
+
+    /**
+     * The rocket-fuel row's water lane and the mixed jelly/bioflux merge share the turn row. When
+     * the water source block was placed beside the lane head before routing, its connection run
+     * surfaced on the merge's turn tile and the bioflux trunk could not route at all; the failed
+     * layout then skipped the trim, leaving the water marker off the solid markers' column. The
+     * block belongs on the shared import column before routing.
+     */
+    @Test
+    fun theReportedRocketFuelUrlSharesOneMarkerColumn() {
+        val layout = layoutFromUrl("http://localhost:8080/#/2.0/rocket-fuel/CFLSbgmr/1/1/50/-")
+        val markers = layout.entities.filterIsInstance<MarkerEntity>()
+        val fluidMarker = markers.single { it.signal.fluid }
+        val solidMarkers = markers.filter { !it.signal.fluid && it.area.x < FIRST_MACHINE_X }
+
+        assertAll(
+            { assertEquals(emptyList(), layout.failures) },
+            { assertEquals(emptyList(), validateLayout(layout.entities)) },
+            { assertEquals(emptyList(), fluidNetworkProblems(layout.entities)) },
+            {
+                assertEquals(
+                    solidMarkers.map { it.area.x }.distinct(),
+                    listOf(fluidMarker.area.x),
+                    "the fluid marker is not on the solid markers' column",
                 )
             },
         )

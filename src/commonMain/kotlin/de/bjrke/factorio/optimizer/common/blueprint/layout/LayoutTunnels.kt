@@ -92,11 +92,18 @@ internal class TunnelPlan(
  *
  * Both tiles must share a row or a column, and [to] must lie in the travel direction from [from]; a
  * further tile is unresolvable because the runs only step along one axis.
+ *
+ * With [freeSplit] the split of a run longer than the reach lands on two free tiles instead of
+ * dividing the distance evenly. A pipe link that crosses a belt row would otherwise put one of its
+ * surfaced ends on a belt and the link could not be built; moving the split keeps the two ends next
+ * to the obstacle buried. It needs the board, so a link planned for removal must be found by its
+ * placed tiles instead of re-planned.
  */
 internal fun LayoutPlacer.tunnelPlan(
     material: Material,
     from: Coordinate,
     to: Coordinate,
+    freeSplit: Boolean = false,
 ): TunnelPlan {
     require(from.x == to.x || from.y == to.y) {
         "a tunnel link runs along one row or column: $from to $to"
@@ -111,10 +118,18 @@ internal fun LayoutPlacer.tunnelPlan(
         in 1..reach -> runs += from to to
         else -> {
             val segments = (dist + reach - 1) / reach
+            val split =
+                if (freeSplit) SplitRun(material, from, step, dist, reach, segments) else null
             var current = 0
             for (i in 1..segments) {
-                // Distribute remainder evenly across the first few segments
-                val tunnelEnd = dist * i / segments
+                // distribute the remainder evenly, unless a split has to avoid a placed tile
+                val ideal = dist * i / segments
+                val tunnelEnd =
+                    if (split != null && i < segments) {
+                        freeSplitEnd(split, current, ideal, segments - i)
+                    } else {
+                        ideal
+                    }
                 runs += from + step * current to from + step * tunnelEnd
                 current = tunnelEnd + 1
             }
@@ -122,6 +137,42 @@ internal fun LayoutPlacer.tunnelPlan(
     }
 
     return TunnelPlan(material, direction, surface, runs)
+}
+
+/** One link to split: its material, start and spacing, and how far every run may reach. */
+private class SplitRun(
+    val material: Material,
+    val from: Coordinate,
+    val step: Coordinate,
+    val dist: Int,
+    val reach: Int,
+    val segments: Int,
+)
+
+/**
+ * The split nearest [ideal] whose two surfaced ends are free for the link's material, still leaving
+ * [remainingRuns] runs within the reach. Falls back to [ideal] when no split is free; the
+ * surrounding tile check then rejects the link where it stands.
+ */
+private fun LayoutPlacer.freeSplitEnd(
+    split: SplitRun,
+    current: Int,
+    ideal: Int,
+    remainingRuns: Int,
+): Int {
+    for (delta in 0..split.reach) {
+        for (candidate in listOf(ideal - delta, ideal + delta)) {
+            if (candidate <= current || candidate - current > split.reach) continue
+            val remaining = split.dist - candidate - 1
+            if (remaining < 1 || remaining > remainingRuns * split.reach) continue
+            val end = split.from + split.step * candidate
+            val next = split.from + split.step * (candidate + 1)
+            if (canPlacePipes(end, split.material) && canPlacePipes(next, split.material)) {
+                return candidate
+            }
+        }
+    }
+    return ideal
 }
 
 /** Places [plan]: its plain tiles first, then every tunnel of it. */

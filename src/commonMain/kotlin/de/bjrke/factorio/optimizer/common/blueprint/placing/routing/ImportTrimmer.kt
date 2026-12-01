@@ -5,11 +5,14 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltLikeEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.fluidSourceTiles
 import de.bjrke.factorio.optimizer.common.blueprint.layout.rebuildTunnels
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.BeltEndConnector
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.FluidFeed
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportFeed
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
@@ -49,29 +52,82 @@ internal class ImportTrimmer(
             }
 
         val trimmable = straight.map { (feed, _) -> feed }
-
-        val trimmedColumn =
-            listOfNotNull(
-                    straight.minOfOrNull { (_, end) -> end },
-                    // the fluid marker and the solid marker share their east edge; its west edge
-                    // is the same common column for the solid connector, so one trim aligns both
-                    imports.fluidMarkerEast?.plus(1),
-                )
-                .minOrNull()
-                ?.let { start -> blockedColumns()?.let { start.coerceAtMost(it) } ?: start }
-                ?.takeIf { it > IMPORT_FEED }
-                ?.takeIf { trimSolid(trimmable, it) }
-        val column = trimmedColumn ?: fallbackColumn()
+        val before = snapshot()
+        val trimmedColumn = trimTogether(trimmable, wantedColumn(straight), before)
+        val column =
+            if (trimmedColumn != null) trimmedColumn
+            else {
+                restore(before)
+                fallbackColumn()
+            }
         // a chest marker is powered, so its poles may sit in the import extension
         if (!beltEnd.isChest && column > imports.poleWestBound) imports.poleWestBound = column
 
-        fluidLinker.link(column - 1)
         pinSolidConnectors(
             trimmedColumn,
             if (trimmedColumn == null) emptySet() else trimmable.toSet(),
         )
         // the old connector marks are gone; re-index the tunnels before stretching
         placer.rebuildTunnels()
+    }
+
+    /**
+     * The column the solid feeds and the fluid blocks would share, capped by the westmost foreign
+     * entity and by every lane head: a block sits three tiles west of its head so its connection
+     * run still has two ends.
+     */
+    private fun wantedColumn(straight: List<Pair<ImportFeed, Int>>): Int? =
+        listOfNotNull(
+                straight.minOfOrNull { (_, end) -> end },
+                imports.fluidFeeds.minOfOrNull { it.head.x - 2 },
+            )
+            .minOrNull()
+            ?.let { start -> blockedColumns()?.let { start.coerceAtMost(it) } ?: start }
+            ?.takeIf { it > IMPORT_FEED }
+
+    /**
+     * Moves the solids and the fluid blocks together to the highest column the fluids can follow. A
+     * routed belt may stand above the pre-routing link where the chosen column would put a surfaced
+     * end, so a failed attempt is rolled back and the next column west is tried.
+     */
+    private fun trimTogether(
+        trimmable: List<ImportFeed>,
+        wanted: Int?,
+        before: Snapshot,
+    ): Int? {
+        var attempt = wanted ?: 0
+        while (attempt > IMPORT_FEED) {
+            if (trimSolid(trimmable, attempt) && fluidLinker.link(attempt - 1)) return attempt
+            restore(before)
+            attempt--
+        }
+        return null
+    }
+
+    /**
+     * The board, fluid source positions and pins the trim restores when it cannot move together.
+     */
+    private class Snapshot(
+        val placed: List<LayoutEntity>,
+        val sources: List<Pair<FluidFeed, Coordinate>>,
+        val compactionWestBound: Int,
+        val pinned: Set<Coordinate>,
+    )
+
+    private fun snapshot() =
+        Snapshot(
+            placer.placed.toList(),
+            imports.fluidFeeds.map { it to it.source },
+            imports.compactionWestBound,
+            imports.pinnedImportTiles.toSet(),
+        )
+
+    private fun restore(before: Snapshot) {
+        placer.replaceAll(before.placed)
+        for ((feed, source) in before.sources) feed.source = source
+        imports.compactionWestBound = before.compactionWestBound
+        imports.pinnedImportTiles.clear()
+        imports.pinnedImportTiles += before.pinned
     }
 
     /**
@@ -103,14 +159,22 @@ internal class ImportTrimmer(
      */
     private fun blockedColumns(): Int? {
         val materialsByRow = imports.importFeeds.groupBy({ it.start.y }, { it.material })
+        // a fluid feed owns its source block and the connection run from it to the lane head, so
+        // the whole link may stay west of the trimmed column
         val fluidTiles = buildSet {
             for (feed in imports.fluidFeeds) addAll(fluidSourceTiles(feed.source, beltEnd))
+        }
+        val fluidLinks = buildSet {
+            for (feed in imports.fluidFeeds) {
+                for (x in feed.source.x + 1 until feed.head.x) add(Coordinate(x, feed.row))
+            }
         }
         return placer.placed
             .mapNotNull { entity ->
                 when {
                     entity.area.endX <= IMPORT_FEED -> null
                     entity.area.all { it in fluidTiles } -> null
+                    entity is Plumbing && entity.area.all { it in fluidLinks } -> null
                     entity is BeltLikeEntity &&
                         entity.direction == EAST &&
                         entity.material in materialsByRow[entity.area.y].orEmpty() -> null

@@ -66,10 +66,10 @@ internal class ImportExtension {
     val drainOutlets = mutableListOf<DrainOutlet>()
 
     /**
-     * The east edge of the fluid marker column as the lane planner placed it, before the import
-     * trimmer joins it to the solid import column. A fluid marker is a label, so the trimmer gives
-     * it the solid marker's east edge; the marker size then decides how far west it reaches. Null
-     * when the plan has no fluid lane.
+     * The east edge of the fluid source block the lane planner placed, the shared import column one
+     * tile west of the feed. A fluid marker is a label, so it shares the solid marker's east edge;
+     * the marker size then decides how far west it reaches. The trimmer moves the block east with
+     * the solids and leaves this value unchanged. Null when the plan has no fluid lane.
      */
     var fluidMarkerEast: Int? = null
 

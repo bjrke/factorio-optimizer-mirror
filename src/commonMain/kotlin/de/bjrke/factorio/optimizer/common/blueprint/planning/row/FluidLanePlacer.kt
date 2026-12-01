@@ -152,7 +152,7 @@ internal class FluidLanePlacer(
         val from = outlet.end.east()
         val to = lane.head.west()
         if (from.x > to.x) return true
-        val link = placer.tunnelPlan(material, from, to)
+        val link = placer.tunnelPlan(material, from, to, freeSplit = true)
         if (!link.tiles.all { placer.canPlacePipes(it, material) }) return false
         val pipe = material.isFluid
         return link.runs.all { (start, end) ->

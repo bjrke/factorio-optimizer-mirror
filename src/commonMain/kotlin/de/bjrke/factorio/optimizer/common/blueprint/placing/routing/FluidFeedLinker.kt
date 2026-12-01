@@ -36,29 +36,36 @@ internal class FluidFeedLinker(
     private val imports: ImportExtension,
 ) {
 
-    /** Moves every fluid feed's source block to [markerEast], the shared east-aligned column. */
-    fun link(markerEast: Int) {
-        for (feed in imports.fluidFeeds) link(feed, markerEast)
+    /**
+     * Moves every fluid feed's source block to [markerEast], the shared east-aligned column.
+     * Returns false when one of them cannot move; that feed keeps its previous marker and link, and
+     * the caller must undo the others too so every marker stays on one column.
+     */
+    fun link(markerEast: Int): Boolean {
+        var all = true
+        for (feed in imports.fluidFeeds) if (!link(feed, markerEast)) all = false
+        return all
     }
 
     /** Moves one feed; a feed that no longer fits keeps its previous marker and link. */
-    private fun link(feed: FluidFeed, markerEast: Int) {
+    private fun link(feed: FluidFeed, markerEast: Int): Boolean {
         // three tiles west of the head leave the block's own end and the link's two ends touching
-        if (markerEast > feed.head.x - 3) return
+        if (markerEast > feed.head.x - 3) return false
         if (feed.source.x == markerEast) {
             pin(feed, markerEast)
-            return
+            return true
         }
         val saved = placer.placed.toList()
         removeSource(feed)
         placeSource(feed, markerEast)
         if (validateLayout(placer.placed).isNotEmpty()) {
             placer.replaceAll(saved)
-            return
+            return false
         }
         feed.source = Coordinate(markerEast, feed.row)
         imports.compactionWestBound = maxOf(imports.compactionWestBound, markerEast + 1)
         pin(feed, markerEast)
+        return true
     }
 
     /** Removes the source block and the run that joins it to the lane head. */

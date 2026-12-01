@@ -4,7 +4,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FIRST_MACHINE_X
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FluidLane
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FluidLanePlacer
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.LaneOutlet
@@ -18,15 +17,14 @@ import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 
 /**
- * The east edge of the fluid marker column as the lane planner first places it, near the lane head
- * so the block exists before routing. [ImportTrimmer] later joins the block to the shared import
- * column; a fluid marker is a label, so it shares the solid marker's east edge and reaches less far
- * west. When a source block or its connection run does not fit at this column, [FluidLaneFeed]
- * reduces it west instead of dropping a lane, and the search also stops three tiles west of its
- * lane head so the connection is a pair of touching underground ends rather than a short surface
- * pipe.
+ * The east edge of the fluid source block as the lane planner places it, before any route runs: the
+ * shared import column, one tile west of [IMPORT_FEED], so the label stands on the same column as a
+ * solid import label. The connection run is then one buried span out of the west corridor instead
+ * of a pair of surface ends beside the lane head, which would stand on a mixed belt's turn tile and
+ * wall its feeder off. [ImportTrimmer] moves the block east with the solid markers afterwards; the
+ * block never starts near the lane head, because routing happens before the trim.
  */
-private const val IMPORT_MARKER_EAST = FIRST_MACHINE_X - 2
+private const val FLUID_MARKER_END = IMPORT_FEED - 1
 
 /** A placed drain lane joined to the feed lane of the same fluid on the same row. */
 internal class LaneConnection(
@@ -47,11 +45,12 @@ internal class LaneConnection(
  *
  * A lane's source or label block joins the shared import column of the solid belt markers: a fluid
  * marker is a label, so it shares the solid marker's east edge. The block is placed before routing
- * so it reserves its own tiles, and a pipe-to-ground run joins its east side to the lane head. The
- * run tunnels under a belt, so a mixed belt's U-turn west of the head no longer makes the lane
- * unplaceable. A drain nobody reuses is the exception: it leaves at the lane's east end on the
- * shared output column, whatever the belt end; only the marker's alignment inside its block
- * differs.
+ * on that shared column, so its connection run leaves the west corridor as one buried span instead
+ * of surfacing beside the lane head; a pipe-to-ground end there would stand on a mixed belt's turn
+ * tile and wall its feeder off. The run tunnels under a belt, so a mixed belt's U-turn west of the
+ * head does not make the lane unplaceable. A drain nobody reuses is the exception: it leaves at the
+ * lane's east end on the shared output column, whatever the belt end; only the marker's alignment
+ * inside its block differs.
  */
 internal class FluidLaneFeed(
     placer: LayoutPlacer,
@@ -117,14 +116,12 @@ internal class FluidLaneFeed(
             it.io == Io.OUTPUT && it.row to it.planned.material !in fed
         }
 
-        val west = planned.filterNot(isDrained)
-        val markerEast = sharedMarkerEast(west)
-        if (west.isNotEmpty()) imports.fluidMarkerEast = markerEast
+        if (planned.any { !isDrained(it) }) imports.fluidMarkerEast = FLUID_MARKER_END
         for (spec in planned) {
             val laneRow = spec.planned.lane.laneRow
             val outlet =
                 if (isDrained(spec)) LaneOutlet.Output
-                else LaneOutlet.Import(Coordinate(markerEast, laneRow))
+                else LaneOutlet.Import(Coordinate(FLUID_MARKER_END, laneRow))
             // a shared column keeps every import marker east aligned; a port of a lane that cannot
             // place is reported by the feeder, like a shaft the lane had to leave out
             val placed = lanePlacer.place(spec.planned, spec.side, spec.io, outlet) ?: continue
@@ -137,27 +134,6 @@ internal class FluidLaneFeed(
                     spec.planned.lane.surface.last(),
                 )
         }
-    }
-
-    /**
-     * The eastmost shared marker column where every lane's source block and connection run fit,
-     * starting at [IMPORT_MARKER_EAST] and stepping west, because only west of a mixed belt's
-     * U-turn can the connection run cross it. The search never steps west of [IMPORT_FEED], the
-     * column every import and every route starts from, so a block with nothing better left stands
-     * there uncompacted; the eastmost candidate is the fallback, so the search always yields a
-     * column for [FluidLanePlacer.place] to check.
-     */
-    private fun sharedMarkerEast(specs: List<LaneSpec>): Int {
-        if (specs.isEmpty()) return IMPORT_MARKER_EAST
-        val start = minOf(IMPORT_MARKER_EAST, specs.minOf { it.planned.lane.head.x - 3 })
-        return (start downTo IMPORT_FEED).firstOrNull { east ->
-            specs.all { spec ->
-                lanePlacer.fits(
-                    spec.planned,
-                    LaneOutlet.Import(Coordinate(east, spec.planned.lane.laneRow)),
-                )
-            }
-        } ?: start
     }
 
     /**

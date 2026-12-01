@@ -425,18 +425,21 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   product) fits through one mixed belt. Recognize a genuine routing failure by
   `foreign side-load into …` while the row still has a free input lane, not by
   compaction rejecting every corridor. See `packRowBelts` (`BeltRows.kt`).
-- **A fluid marker shares the solid import column because it is placed there, not trimmed there.**
-  `FluidLaneFeed` chooses one column for every fluid source block and steps it west until every
-  block and its connection run fit; `FluidFeedLinker` moves a block when the solid column changed.
-  The fluid marker is a label, so it shares the solid marker's east edge and reaches less far west;
-  the connection run buries under a belt, underground belt or inserter that crosses
-  the lane row, so the run itself does not block a belt. Its **surfaced ends** still do: the link
-  ends on the row beyond the block, and a U-turn feeder that wants the side tile on that row would
-  find a pipe-to-ground end there. That is why the U-turn feed is head-on (see above); the
+- **A fluid marker is placed on the shared import column *before* routing; the trim only moves it
+  east.** `FluidLaneFeed` puts every fluid source block end on `IMPORT_FEED - 1` unconditionally
+  (the label on `IMPORT_FEED - 2`, the solid label's column), with no near-lane fallback. The
+  connection run then leaves the west corridor as one buried span. Placing the block beside the
+  lane head instead surfaces its two ends right on a mixed belt's turn tile, so a produced feeder
+  whose merge needs that tile cannot route at all; the failed layout then skips the trim and the
+  fluid marker never joins the solid column (the reported
+  `#/2.0/rocket-fuel/CFLSbgmr/1/1/50/-`). A link longer than the pipe's reach splits on two free
+  tiles (`tunnelPlan(..., freeSplit = true)`), so it never surfaces on a belt standing on the lane
+  row. `FluidFeedLinker` moves a block only east with the solids; the trim is all-or-nothing, so a
+  block that cannot follow keeps every marker on the untrimmed shared column. Its **surfaced ends**
+  still matter: the U-turn feed takes the tile on the row beyond the turn (see above); the
   processing-unit gas lane is the case that used to be dropped and reported
-  `petroleum-gas … (no pipe route)`. A machine, another non-buryable entity or a reserved tile at a
-  block or run end still prevents the move; the old marker and link are then kept. Evidence:
-  `aMixedBeltTurnRowKeepsItsFluidLaneConnected`.
+  `petroleum-gas … (no pipe route)`. Evidence: `aMixedBeltTurnRowKeepsItsFluidLaneConnected`,
+  `theReportedRocketFuelUrlSharesOneMarkerColumn`.
 - **A reserved fluid port must not cost an input inserter.**
   `MachineInserterPlacer` spreads the short/long pattern over the free columns and
   falls back to the machine's last column (normally kept for a pole) when the port

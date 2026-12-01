@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.layout
 
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Signal
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Io
@@ -72,7 +73,9 @@ internal fun LayoutPlacer.placeFluidOutlet(
 /**
  * Connects the source block ending at [end] to the lane [head] with a pipe-to-ground run. The run
  * starts on the tile east of the source block and ends one tile west of the head, so it can pass
- * under a belt (the mixed merge's U-turn is the common case) without moving that belt.
+ * under a belt (the mixed merge's U-turn and the imported feeds on the lane row are the cases)
+ * without moving that belt. A link longer than the pipe's reach splits on two free tiles, so it
+ * never surfaces on a belt that stands on the lane row.
  */
 internal fun LayoutPlacer.placeFluidSourceLink(
     material: Material,
@@ -81,10 +84,13 @@ internal fun LayoutPlacer.placeFluidSourceLink(
 ) {
     val from = end.east()
     val to = head.west()
-    if (from.x <= to.x) placeTunnels(material, from, to)
+    if (from.x <= to.x) placeTunnelPlan(tunnelPlan(material, from, to, freeSplit = true))
 }
 
-/** Removes the link [placeFluidSourceLink] placed. */
+/**
+ * Removes the link [placeFluidSourceLink] placed. The split points depend on the board, so the link
+ * is found by the pipes standing on its row rather than re-planned.
+ */
 internal fun LayoutPlacer.removeFluidSourceLink(
     material: Material,
     end: Coordinate,
@@ -92,5 +98,10 @@ internal fun LayoutPlacer.removeFluidSourceLink(
 ) {
     val from = end.east()
     val to = head.west()
-    if (from.x <= to.x) removeTunnelPlan(tunnelPlan(material, from, to))
+    if (from.x > to.x) return
+    for (x in from.x..to.x) {
+        val tile = Coordinate(x, end.y)
+        val entity = entityAt(tile)
+        if (entity is Plumbing && entity.material == material) removeAt(tile)
+    }
 }
