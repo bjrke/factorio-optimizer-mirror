@@ -6,6 +6,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FixedBeltLocati
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FixedBeltLocation.FAR_TOP
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FixedBeltLocation.NEAR_BOTTOM
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FixedBeltLocation.NEAR_TOP
+import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 
@@ -17,6 +18,11 @@ internal data class RowRates(
     val inputs: Map<Material, Double>,
     val outputs: Map<Material, Double>,
     val laneCapacity: Double,
+    /**
+     * Which side of this row each produced input's producer sits on. A spill-over merge gives the
+     * west feeder to the northern producer, matching `packRowBelts`.
+     */
+    val producerSides: Map<Material, LineSide> = emptyMap(),
 )
 
 /** One belt group and the fixed row beside the machines it was assigned to. */
@@ -148,6 +154,38 @@ private fun mergeInto(
     if (index < 0) return false
     val candidate = sideGroups[index]
     sideGroups[index] =
-        BeltGroup(candidate.materials + group.materials, candidate.direction ?: group.direction)
+        BeltGroup(
+            mergedMaterials(candidate, group, rates),
+            candidate.direction ?: group.direction,
+        )
     return true
+}
+
+/**
+ * The merged pair's material order. The candidate keeps the straight feeder unless one producer
+ * sits north and the other south of the row: the northern producer then takes the west feeder,
+ * which is the straight one for an eastbound pair and the turn for a westbound one.
+ */
+private fun mergedMaterials(
+    candidate: BeltGroup,
+    group: BeltGroup,
+    rates: RowRates,
+): List<Material> {
+    val candidateMaterial = candidate.materials.single()
+    val material = group.materials.single()
+    val sides = rates.producerSides
+    val north =
+        when {
+            sides[candidateMaterial] == LineSide.NORTH && sides[material] == LineSide.SOUTH ->
+                candidateMaterial
+            sides[material] == LineSide.NORTH && sides[candidateMaterial] == LineSide.SOUTH ->
+                material
+            else -> null
+        }
+    val reorder =
+        north != null &&
+            if (candidate.direction == EAST) north != candidateMaterial
+            else north == candidateMaterial
+    return if (reorder) listOf(material, candidateMaterial)
+    else candidate.materials + group.materials
 }

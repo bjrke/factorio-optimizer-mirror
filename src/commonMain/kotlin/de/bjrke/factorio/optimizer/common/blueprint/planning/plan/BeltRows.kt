@@ -2,6 +2,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.plan
 
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
+import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import kotlin.math.max
@@ -91,6 +92,12 @@ internal data class BeltPackRequest(
     val directions: Map<Material, Direction>,
     val imports: Set<Material>,
     val allowOverCapacityPairs: Boolean,
+    /**
+     * Which side of the consumer each produced input's producer row sits on. A pair whose two
+     * producers straddle the row gives the west feeder to the north producer, because that trunk
+     * rounds the row there; imports and materials without an entry keep the rate choice.
+     */
+    val producerSides: Map<Material, LineSide> = emptyMap(),
 )
 
 /**
@@ -102,7 +109,9 @@ internal data class BeltPackRequest(
  * with the import first, because `BeltMerge` feeds its first material straight and makes the other
  * one turn. The import therefore never U-turns, and an import may share a belt with a feed from the
  * opposite direction. Two produced feeds from opposite directions stay separate: pairing them would
- * make one cross the row to reach a merge at the other end.
+ * make one cross the row to reach a merge at the other end. A produced pair whose producers sit on
+ * opposite sides of the consumer gives the west feeder to the northern producer
+ * ([BeltPackRequest.producerSides]), so neither trunk has to cross the row to reach its merge.
  *
  * An over-capacity input is paired only when the request allows it: a single-recipe row that would
  * otherwise lose a belt row may accept a lane below the plan rate, and every machine of that row
@@ -112,15 +121,13 @@ internal data class BeltPackRequest(
 internal fun packRowBelts(request: BeltPackRequest): List<BeltGroup> {
     val inputs = request.rates.inputs
     val outputs = request.rates.outputs
-    val directions = request.directions
-    val imports = request.imports
     val solids = (inputs.entries + outputs.entries).sortedByDescending { it.value }.map { it.key }
     val pairable = inputs.keys - outputs.keys
     fun byRate(materials: Iterable<Material>) =
         materials.sortedWith(compareBy({ inputs.getValue(it) }, { it.name }))
     val capacitySafe = byRate(pairable.filter { inputs.getValue(it) <= request.rates.pairCapacity })
     val needed = pairsNeeded(solids.size)
-    val pairs = pairAll(capacitySafe, directions, imports, inputs).toMutableList()
+    val pairs = pairAll(capacitySafe, request).toMutableList()
     if (request.allowOverCapacityPairs && pairs.size < needed) {
         val paired = pairs.flatMapTo(mutableSetOf()) { it.materials }
         val remaining = byRate(pairable.filterNot { it in paired })
@@ -129,60 +136,85 @@ internal fun packRowBelts(request: BeltPackRequest): List<BeltGroup> {
                 .chunked(MAX_MATERIALS_PER_BELT)
                 .filter { it.size == MAX_MATERIALS_PER_BELT }
                 .take(needed - pairs.size)
-                .map { pairGroup(it[0], it[1], directions, imports, inputs) }
+                .map { pairGroup(it[0], it[1], request) }
     }
-    return groupMaterials(solids, pairs, inputs, outputs, directions)
+    return groupMaterials(solids, pairs, inputs, outputs, request.directions)
 }
 
-private fun pairAll(
-    materials: List<Material>,
-    directions: Map<Material, Direction>,
-    imports: Set<Material>,
-    inputs: Map<Material, Double>,
-): List<BeltGroup> {
+private fun pairAll(materials: List<Material>, request: BeltPackRequest): List<BeltGroup> {
     val remaining = materials.toMutableList()
     val pairs = mutableListOf<BeltGroup>()
     while (remaining.isNotEmpty()) {
         val a = remaining.removeAt(0)
         val index = remaining.indexOfFirst { b ->
-            directions.getValue(a) == directions.getValue(b) || a in imports || b in imports
+            request.directions.getValue(a) == request.directions.getValue(b) ||
+                a in request.imports ||
+                b in request.imports
         }
         if (index < 0) continue
-        pairs += pairGroup(a, remaining.removeAt(index), directions, imports, inputs)
+        pairs += pairGroup(a, remaining.removeAt(index), request)
     }
     return pairs
 }
 
 /**
- * One mixed belt. An import is always the straight feeder of an [EAST] lane; an all-produced pair
- * runs in the bulk material's direction, with the bulk material straight, so the smaller feed
- * turns.
+ * One mixed belt. An import is always the straight feeder of an [EAST] lane. An all-produced pair
+ * whose producers straddle the consumer puts the north producer on the west feeder, because its
+ * trunk comes down the open west corridor while the south producer loops around the east side; that
+ * makes the north material straight for an eastbound lane and the turn for a westbound one. Any
+ * other produced pair runs in the bulk material's direction with the bulk material straight, so the
+ * smaller feed turns.
  */
-private fun pairGroup(
+private fun pairGroup(a: Material, b: Material, request: BeltPackRequest): BeltGroup {
+    val aImport = a in request.imports
+    val bImport = b in request.imports
+    val direction = pairDirection(a, b, aImport, bImport, request)
+    val straight = straightFeeder(a, b, direction, request)
+    return BeltGroup(listOf(straight, if (straight == a) b else a), direction)
+}
+
+/** The direction a pair's lane runs: an import anchors it east, otherwise the bulk feed decides. */
+private fun pairDirection(
     a: Material,
     b: Material,
-    directions: Map<Material, Direction>,
-    imports: Set<Material>,
-    inputs: Map<Material, Double>,
-): BeltGroup {
-    val aImport = a in imports
-    val bImport = b in imports
-    val aDirection = directions.getValue(a)
-    val bDirection = directions.getValue(b)
-    val direction =
+    aImport: Boolean,
+    bImport: Boolean,
+    request: BeltPackRequest,
+): Direction {
+    val inputs = request.rates.inputs
+    val aDirection = request.directions.getValue(a)
+    val bDirection = request.directions.getValue(b)
+    return when {
+        aImport || bImport -> EAST
+        aDirection == bDirection -> aDirection
+        inputs.getValue(a) >= inputs.getValue(b) -> aDirection
+        else -> bDirection
+    }
+}
+
+/**
+ * The feeder that enters the merge straight. An import never turns; a produced pair with one
+ * producer north and one south gives the west feeder to the north producer (straight for an
+ * eastbound lane, the turn for a westbound one); otherwise the bulk material is straight.
+ */
+private fun straightFeeder(
+    a: Material,
+    b: Material,
+    direction: Direction,
+    request: BeltPackRequest,
+): Material {
+    val aImport = a in request.imports
+    val bImport = b in request.imports
+    if (aImport != bImport) return if (aImport) a else b
+    val sides = request.producerSides
+    val north =
         when {
-            aImport || bImport -> EAST
-            aDirection == bDirection -> aDirection
-            inputs.getValue(a) >= inputs.getValue(b) -> aDirection
-            else -> bDirection
+            sides[a] == LineSide.NORTH && sides[b] == LineSide.SOUTH -> a
+            sides[a] == LineSide.SOUTH && sides[b] == LineSide.NORTH -> b
+            else -> null
         }
-    val straight =
-        when {
-            aImport != bImport -> if (aImport) a else b
-            inputs.getValue(a) >= inputs.getValue(b) -> a
-            else -> b
-        }
-    return BeltGroup(listOf(straight, if (straight == a) b else a), direction)
+    if (north != null) return if (direction == EAST) north else if (north == a) b else a
+    return if (request.rates.inputs.getValue(a) >= request.rates.inputs.getValue(b)) a else b
 }
 
 private fun groupMaterials(

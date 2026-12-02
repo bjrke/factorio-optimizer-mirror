@@ -228,6 +228,21 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   `row.left - 2` for east-fed mixes and `row.right + 8` for west-fed ones. Getting the side wrong
   looks valid to a material-only check but side-loads the wrong lane; `validateLayout` uses
   `LaneLoad.laneAt` and should report a foreign side-load.
+- **A produced pair's west feeder follows the producer row side, not the rate.** When both inputs
+  are produced and their producer rows straddle the consumer, `RowPlanner.producerSides` marks the
+  north producer, and `packRowBelts` orders the pair so that material takes the west feeder: its
+  trunk comes down the open west corridor while the southern producer loops around the east side.
+  The lane direction then decides whether that is the straight or the turn feeder (eastbound:
+  straight, westbound: turn), and `mergeInto` applies the same order to a spill-over pair. Same-side
+  producers, imports and materials without a producer row keep the rate/import choice. Choosing by
+  rate put iron plate on the east turn feeder in the reported production-science
+  (`http://localhost:8080/#/1.0/production-science-pack/CFLSbmrv/1/1/50/-`), roboport
+  (`http://localhost:8080/#/2.0/roboport/CFLSbmrv/1/1/50/-`) and speed-module-3
+  (`http://localhost:8080/#/0.5/speed-module-3/CFLSbmrv/1/1/50/-`) layouts, and the router could not
+  reach it (`iron-plate … (no route)`). Evidence:
+  `aNorthernProducerTakesTheWestStraightFeeder`,
+  `aWestboundPairKeepsTheNorthernProducerOnTheWestFeeder`,
+  `theReportedProducedPairsRouteBothFeeds`.
 - **A produced turn feeder on an outer lane feeds the merge from its open side; only an import or
   an inner lane U-turns.** The reported chemical-science URL paired an iron import with a produced
   plastic feed: the import anchored the lane east, so plastic became the turn feeder and the

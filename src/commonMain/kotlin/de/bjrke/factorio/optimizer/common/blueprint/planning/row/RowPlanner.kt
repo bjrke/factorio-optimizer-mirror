@@ -200,6 +200,7 @@ internal class RowPlanner(
     ): RowShapeFit {
         val plannedRow = unit.row
         val bandHeight = plannedRow.machines.maxOf { it.factory.size.height }
+        val producerSides = producerSides(units, plan, unit)
         val (inputs, outputs, groups) =
             rowBeltPacking(
                 plannedRow,
@@ -207,9 +208,10 @@ internal class RowPlanner(
                 logistics,
                 plan::machineRate,
                 ::feedDirection,
+                producerSides,
             )
 
-        val rates = RowRates(inputs, outputs, logistics.oneLaneCapacity())
+        val rates = RowRates(inputs, outputs, logistics.oneLaneCapacity(), producerSides)
         val assigned = assignRowBelts(this, unit, groups, rates)
         // a mixed-size band has to keep its link rooms, because its machines no longer stand on one
         // edge; a uniform row places its interface inserters where it always did

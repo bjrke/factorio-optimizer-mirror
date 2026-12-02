@@ -10,8 +10,11 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction.SOUTH
 import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.coal
+import de.bjrke.factorio.optimizer.common.fixtures.copperCable
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuit
+import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.test.assertAll
+import de.bjrke.test.assertTableOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -120,6 +123,50 @@ class BlueprintLayoutMergeTest : BaseGameCtxTest() {
             { assertEquals(WEST, feed.direction) },
             { assertEquals(EAST, straight.direction) },
             { assertEquals(lane.load.materials, merge.load.materials) },
+        )
+    }
+
+    /**
+     * The reported production-science, roboport and speed-module-3 layouts all paired iron plate
+     * (producer north of the row) with copper cable (producer south). The rate chose the southern
+     * material as the straight feeder, so iron plate had to reach the east turn feeder through a
+     * loop the router could not find. The northern producer now takes the west feeder.
+     */
+    @Test
+    fun theReportedProducedPairsRouteBothFeeds() =
+        assertTableOf(
+            "http://localhost:8080/#/1.0/production-science-pack/CFLSbmrv/1/1/50/-",
+            "http://localhost:8080/#/2.0/roboport/CFLSbmrv/1/1/50/-",
+            "http://localhost:8080/#/0.5/speed-module-3/CFLSbmrv/1/1/50/-",
+        ) { url ->
+            val layout = layoutFromUrl(url)
+            assertAll(
+                { assertEquals(emptyList(), layout.failures) },
+                { assertEquals(emptyList(), validateLayout(layout.entities)) },
+            )
+        }
+
+    @Test
+    fun theReportedProducedPairPutsItsNorthernProducerOnTheWestFeeder() {
+        val layout = layoutFromUrl("http://localhost:8080/#/2.0/roboport/CFLSbmrv/1/1/50/-")
+        val belts = layout.entities.filterIsInstance<BeltEntity>()
+        val at = belts.associateBy { it.area.topLeft }
+        val merge =
+            assertNotNull(
+                belts.firstOrNull { belt ->
+                    belt.load.isMixed &&
+                        at[Coordinate(belt.area.x - 1, belt.area.y)]?.material == ironPlate &&
+                        at[Coordinate(belt.area.x + 1, belt.area.y)]?.material == copperCable
+                },
+                "no iron/copper mixed merge",
+            )
+        val straight = assertNotNull(at[Coordinate(merge.area.x - 1, merge.area.y)])
+        val turn = assertNotNull(at[Coordinate(merge.area.x + 1, merge.area.y)])
+
+        assertAll(
+            { assertEquals(EAST, straight.direction) },
+            { assertEquals(WEST, turn.direction) },
+            { assertEquals(setOf(ironPlate, copperCable), merge.load.materials) },
         )
     }
 }

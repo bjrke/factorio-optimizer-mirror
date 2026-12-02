@@ -89,10 +89,12 @@ internal class PlacedMachine(
  * The merge tile sits on [column] in the row beyond the lane (above for a far north lane and a near
  * south lane, below for a near north lane and a far south lane). One feeder enters from the west
  * and one from the east; the [direction] says which side the two source belts come from and
- * therefore which feeder is the straight one and which makes the U-turn. The two feeder sides map
- * to the lanes by the merge tile's own direction: an above merge (south) fills its right lane from
- * the west and its left lane from the east; a below merge (north) fills left from the west and
- * right from the east. A turn keeps the lane slots.
+ * therefore which feeder is the straight one and which makes the U-turn. `packRowBelts` puts a
+ * produced pair's northern producer on the west feeder; that trunk comes down the open west
+ * corridor, so the pair does not cross the row to reach its merge. The two feeder sides map to the
+ * lanes by the merge tile's own direction: an above merge (south) fills its right lane from the
+ * west and its left lane from the east; a below merge (north) fills left from the west and right
+ * from the east. A turn keeps the lane slots.
  *
  * A **produced** turn feeder on an outer lane (see [sideLoadsTurn]) feeds the merge from its open
  * side instead of making the U-turn, so only the merge tile is placed; the delivery router puts the

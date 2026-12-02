@@ -251,3 +251,28 @@ internal class RowTopology(plan: BlueprintPlan) {
     private fun consumersOf(material: Material, producer: Int): List<Int> =
         infos.indices.filter { it != producer && material in infos[it].inputs }
 }
+
+/**
+ * Which side of [unit] each produced material's producer row sits on, in the north-to-south [units]
+ * order. A pair whose producers straddle the consumer gives its west feeder to the northern
+ * producer: that trunk comes down the open west corridor, while the southern producer loops around
+ * the east side. Imports have no producer row, so they keep the import rule.
+ */
+internal fun producerSides(
+    units: List<RowUnit>,
+    plan: BlueprintPlan,
+    unit: RowUnit,
+): Map<Material, LineSide> {
+    val order = units.withIndex().associate { (index, rowUnit) -> rowUnit.row to index }
+    val consumer = order.getValue(unit.row)
+    return buildMap {
+        for (material in plan.rows.flatMapTo(mutableSetOf()) { it.beltMaterials }) {
+            val producer = plan.producerOf(material) ?: continue
+            val producerOrder = order[producer] ?: continue
+            when {
+                producerOrder < consumer -> put(material, LineSide.NORTH)
+                producerOrder > consumer -> put(material, LineSide.SOUTH)
+            }
+        }
+    }
+}
