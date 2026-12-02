@@ -132,9 +132,23 @@ internal class RowPlanner(
     }
 
     /**
+     * Whether the row [index] can be placed beside its belts. Runs the real [planRow] — the belt
+     * packing, the shape solver and, for a mixed row, the link rooms — with the issue list thrown
+     * away, so a caller that validates a finished band sees exactly what the layout would report. A
+     * row index the plan does not hold fits nothing.
+     */
+    internal fun rowFits(index: Int): Boolean {
+        val unit = units.firstOrNull { it.index == index } ?: return false
+        val issues = mutableListOf<LayoutIssue>()
+        planRow(unit, NORTH_MARGIN, issues)
+        return issues.isEmpty()
+    }
+
+    /**
      * Builds a row: a plain production repeats its machine, while a direct-feed band interleaves
      * machines. A gap with a link gets an extra column for the inserters that move the intermediate
-     * between the two machines; every other neighbor pair touches.
+     * between the two machines; every other neighbor pair touches. The column advance follows each
+     * machine's own factory width, so a band can pair machines of different sizes.
      */
     private fun planRow(
         unit: RowUnit,
@@ -142,36 +156,50 @@ internal class RowPlanner(
         failures: MutableList<LayoutIssue>,
     ): Row {
         val plannedRow = unit.row
-        val size = plannedRow.machines.first().factory.size
 
         val linkedGaps = plannedRow.links.mapTo(mutableSetOf()) { it.gap }
         linkedGaps += sidePortGaps(plannedRow.machines)
-        val machines = buildList {
+        val lefts = buildList {
             var left = FIRST_MACHINE_X
             for ((index, production) in plannedRow.machines.withIndex()) {
-                add(PlacedMachine(production, left, alternate = index % 2 == 1))
-                left += size.width
+                add(left)
+                left += production.factory.size.width
                 if (index in linkedGaps) left += 1
             }
         }
 
-        val lanes = rowShape(bandTop, unit, machines, failures)
+        val shape = rowShape(bandTop, unit, lefts.last(), failures)
+        val machines =
+            plannedRow.machines.mapIndexed { index, production ->
+                PlacedMachine(
+                    production,
+                    lefts[index],
+                    shape.lanes.factoryTop + shape.offsets[index],
+                    alternate = index % 2 == 1,
+                )
+            }
         return Row(
             plannedRow = plannedRow,
             machines = machines,
-            box = Area(Coordinate(FIRST_MACHINE_X, lanes.factoryTop), size),
-            lanes = lanes,
+            bandHeight = shape.bandHeight,
+            lanes = shape.lanes,
         )
     }
 
+    /**
+     * The lane rows and the band of a row, with every machine slid to an offset it can reach its
+     * belts from. The row's own packing decides the groups and their sides, while `solveRowShape`
+     * chooses the lane pair of every belt and where the machines sit; a row of equally sized copies
+     * keeps every machine on the band top and its lanes where they always were.
+     */
     private fun rowShape(
         bandTop: Int,
         unit: RowUnit,
-        machines: List<PlacedMachine>,
+        lastLeft: Int,
         failures: MutableList<LayoutIssue>,
-    ): RowLanes {
-        val size = unit.row.machines.first().factory.size
+    ): RowShapeFit {
         val plannedRow = unit.row
+        val bandHeight = plannedRow.machines.maxOf { it.factory.size.height }
         val (inputs, outputs, groups) =
             rowBeltPacking(
                 plannedRow,
@@ -182,37 +210,50 @@ internal class RowPlanner(
             )
 
         val rates = RowRates(inputs, outputs, logistics.oneLaneCapacity())
-        val placements = assignRowBelts(this, unit, groups, rates)
-        val topLanes = placements.count { it.location.side == LineSide.NORTH }
-
-        val factoryTop = bandTop + topLanes + 1
-        val factoryBottom = factoryTop + size.height - 1
-        val rowRight =
-            machines.lastOrNull()?.left?.plus(size.width - 1) ?: (FIRST_MACHINE_X + size.width - 1)
-
-        if (!groups.fits()) {
-            // the box covers the machines and the belt rows above them, which is where the row runs
-            // out of room
-            val area =
-                Area(
-                    Coordinate(FIRST_MACHINE_X, bandTop),
-                    Dimension(rowRight - FIRST_MACHINE_X + 1, factoryBottom - bandTop + 1),
-                )
-            failures +=
-                area.issue(
-                    "row needs ${groups.size} solid belt rows, only $MAX_ROW_BELTS fit: " +
-                        groups
-                            .drop(MAX_ROW_BELTS)
-                            .flatMap { it.materials }
-                            .joinToString { it.name },
-                )
+        val assigned = assignRowBelts(this, unit, groups, rates)
+        // a mixed-size band has to keep its link rooms, because its machines no longer stand on one
+        // edge; a uniform row places its interface inserters where it always did
+        val solved =
+            solveRowShape(
+                plannedRow,
+                assigned.map { SolverBelt(it.group, it.location.side) },
+                logistics,
+                requireLinkRoom = plannedRow.machines.any { it.factory.size.height != bandHeight },
+            )
+        // an unfittable row keeps the planned lanes and the band top so the caller still gets the
+        // row it can report; the plan's band check rejects such a band before it is laid out
+        val slots = solved?.slots ?: assigned.map { it.location.slot }
+        val offsets = solved?.offsets ?: List(plannedRow.machines.size) { 0 }
+        val placements = assigned.mapIndexed { index, placement ->
+            BeltPlacement(locationFor(placement.location.side, slots[index]), placement.group)
         }
+        val northRows =
+            placements
+                .filter { it.location.side == LineSide.NORTH }
+                .maxOfOrNull { if (it.location.slot == BeltSlot.NEAR) 1 else 2 } ?: 0
+
+        val factoryTop = bandTop + northRows + 1
+        val factoryBottom = factoryTop + bandHeight - 1
+        val rowRight = lastLeft + plannedRow.machines.last().factory.size.width - 1
+
+        // the box covers the machines and the belt rows above them, which is where the row runs out
+        // of room
+        val area =
+            Area(
+                Coordinate(FIRST_MACHINE_X, bandTop),
+                Dimension(rowRight - FIRST_MACHINE_X + 1, factoryBottom - bandTop + 1),
+            )
+        reportRowIssues(area, groups, solved == null, failures)
 
         val belts = placements.map { (location, group) ->
             beltFor(location, group, location.yfun(factoryTop, factoryBottom), rowRight, rates)
         }
 
-        return RowLanes(factoryTop = factoryTop, belts = belts)
+        return RowShapeFit(
+            lanes = RowLanes(factoryTop = factoryTop, belts = belts),
+            bandHeight = bandHeight,
+            offsets = offsets,
+        )
     }
 
     /** One belt row: a single input, a pair with its T merge, or the one-lane product belt. */
@@ -251,20 +292,67 @@ internal class RowPlanner(
                 location.side,
                 produced = plan.producerOf(merge.turnMaterial) != null,
             ) ?: false
-        return RowBelt(y, load, direction, io, location.side, merge, sideLoadsTurn)
+        return RowBelt(y, load, direction, io, location.side, location.slot, merge, sideLoadsTurn)
     }
 }
 
+/**
+ * Reports a row the lanes cannot hold. An unfitted shape still returns a row on the band top, so
+ * this keeps the failure inside the row's own area; the plan's band check rejects such a row
+ * earlier.
+ */
+private fun reportRowIssues(
+    area: Area,
+    groups: List<BeltGroup>,
+    unfitted: Boolean,
+    failures: MutableList<LayoutIssue>,
+) {
+    if (unfitted) {
+        failures += area.issue("row cannot place its differently sized machines beside its belts")
+    }
+    if (!groups.fits()) {
+        failures +=
+            area.issue(
+                "row needs ${groups.size} solid belt rows, only $MAX_ROW_BELTS fit: " +
+                    groups.drop(MAX_ROW_BELTS).flatMap { it.materials }.joinToString { it.name },
+            )
+    }
+}
+
+/**
+ * The lane rows and band of a planned row: the geometry `rowShape` decides before a [Row] exists.
+ * [offsets] is one row per machine, relative to [RowLanes.factoryTop].
+ */
+internal data class RowShapeFit(
+    val lanes: RowLanes,
+    /** The band height: the tallest machine's. */
+    val bandHeight: Int,
+    /** The row every machine starts on, relative to [RowLanes.factoryTop]. */
+    val offsets: List<Int>,
+)
+
+/** The fixed row [slot] takes on [side], mapping a solved lane pair back to a belt row. */
+private fun locationFor(side: LineSide, slot: BeltSlot) =
+    when (side) {
+        LineSide.NORTH ->
+            if (slot == BeltSlot.NEAR) FixedBeltLocation.NEAR_TOP else FixedBeltLocation.FAR_TOP
+        LineSide.SOUTH ->
+            if (slot == BeltSlot.NEAR) FixedBeltLocation.NEAR_BOTTOM
+            else FixedBeltLocation.FAR_BOTTOM
+    }
+
 internal enum class FixedBeltLocation(
     val side: LineSide,
+    /** The lane pair this row belongs to; a solved shape may swap the two rows of a side. */
+    val slot: BeltSlot,
     /** Whether a mixed lane's T merge sits above this belt row. */
     val above: Boolean,
     val yfun: (Int, Int) -> Int,
 ) {
-    NEAR_TOP(LineSide.NORTH, false, { top, _ -> top - 2 }),
-    NEAR_BOTTOM(LineSide.SOUTH, true, { _, bottom -> bottom + 2 }),
-    FAR_TOP(LineSide.NORTH, true, { top, _ -> top - 3 }),
-    FAR_BOTTOM(LineSide.SOUTH, false, { _, bottom -> bottom + 3 }),
+    NEAR_TOP(LineSide.NORTH, BeltSlot.NEAR, false, { top, _ -> top - 2 }),
+    NEAR_BOTTOM(LineSide.SOUTH, BeltSlot.NEAR, true, { _, bottom -> bottom + 2 }),
+    FAR_TOP(LineSide.NORTH, BeltSlot.FAR, true, { top, _ -> top - 3 }),
+    FAR_BOTTOM(LineSide.SOUTH, BeltSlot.FAR, false, { _, bottom -> bottom + 3 }),
 }
 
 /**

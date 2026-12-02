@@ -400,8 +400,9 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
     }
 
     /**
-     * The engine/pipe band now takes its steel plate from the smelter, while the electric engine
-     * unit keeps its product on a belt of its own.
+     * The electric engine band builds its whole solid chain from copper plate direct-feed, so the
+     * circuits, engines and pipes are links, while the electric engine unit keeps its product on a
+     * belt and the steel plate and gear come from their own rows.
      */
     @Test
     fun theElectricEngineBandKeepsItsProductOnABelt() {
@@ -414,8 +415,28 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
         assertAll(
             {
                 assertEquals(
-                    setOf("steel-plate", "engine-unit", "pipe"),
+                    setOf(
+                        "copper-cable",
+                        "electronic-circuit",
+                        "electric-engine-unit",
+                        "engine-unit",
+                        "pipe",
+                    ),
                     engineBand.machines.map { it.recipe.name }.toSet(),
+                )
+            },
+            {
+                assertEquals(
+                    setOf(electricEngineUnit),
+                    engineBand.beltMaterials,
+                    "the band must belt its product only",
+                )
+            },
+            {
+                assertEquals(
+                    emptyList(),
+                    engineBand.links.filter { it.material in layout.plan.beltMaterials },
+                    "a direct link material is also belted",
                 )
             },
             {

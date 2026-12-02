@@ -48,7 +48,9 @@ internal fun DirectFeedContext.maximalGroups(candidates: List<FeedLink>): List<B
         val plan = arranged(group)
         if (plan == null || !bandBeltFits(plan)) {
             // the best arrangement of this seed still leaves a lane without a belt; retry the links
-            // it gathered from another seed
+            // it gathered from another seed. Growth may have swapped the seed back into the pool,
+            // so drop it again: a rejected seed that stays in the pool would be picked forever.
+            pool.remove(seedLink)
             pool += group.filterNot { it == seedLink }
             continue
         }

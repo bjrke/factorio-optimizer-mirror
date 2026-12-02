@@ -59,7 +59,9 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   ends in the two-tile gap between touching machines) and one vertical shaft per
   port, whose ends sit one row inside the lane and on the port tile.
   `blueprint/planning/row/RowFluidLane.kt` assigns the recipe's fluids to the machine ports in
-  `prototypeFluidPorts` order — inputs before outputs, each in recipe order. A flow
+  `prototypeFluidPorts` order — inputs before outputs, each in recipe order. A port tile is
+  machine-relative (`machine.top + port.tile.y`), so a machine the band slid down gets a longer
+  shaft to the lane. A flow
   with one material but several ports uses the **west** port for an ingredient and
   the **east** port for a result, so ingredients enter from the west and results
   chain east; the EMP's alternate 180° turn plus mirror reverses its port x. It
@@ -69,7 +71,8 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   lane per fluid, each two rows further out than the last.
   `blueprint/planning/row/FluidLanePlacer.kt` puts it on the board: the source or label block and its
   connection run, the horizontal runs, the shaft ends and the tunnel index, skipping a shaft that
-  finds no room so only that port is reported as missing its lane. It plans each run once
+  finds no room or is longer than the pipe's underground reach, so only that port is reported as
+  missing its lane and the rest of the lane is still built. It plans each run once
   (`tunnelPlan`) and checks exactly the tiles that plan claims, so a run longer
   than the pipe reach (a band whose fluid port is far from its lane head) is
   checked and placed from the same list. A `LaneOutlet` decides where the marker sits: a source or

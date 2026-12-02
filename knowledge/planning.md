@@ -97,6 +97,21 @@ for another row, and a sink with no producer row is a layout failure. `planRows`
 `internalInputs` through `fullyInternalInputs` to decide whether a link material still needs an
 input lane.
 
+A band may pair machines of different `Factory.size`s. `PlacedMachine` carries its own `top`,
+`size` and `area`, while the row band is as tall as its tallest machine (`Row.bandHeight`) and the
+belt slots stay the fixed near and far rows of its edges, so a shorter machine slides inside it. An
+inserter stands on the row edge or on the band's outer machine row, and a long one acts two rows
+each way: a machine inset one or two rows reaches the near belt from that outer machine row and the
+far belt only from the row edge, so a 3x3 centred in a 5x5 band reaches all four slots and a 2x2 in
+the same band at most three. Nothing is special-cased per machine kind; the one inherent limit is a
+2-tall machine in a 5-tall band, which cannot use the slot its missing row would serve.
+`RowShapeSolver` chooses each machine's offset and each belt's slot, and a row of equally sized
+copies takes the identity shape. A link needs the rows both bodies share, minus the fluid-port rows
+either machine keeps free on the facing edge; a mixed row enforces that room, while a uniform row
+keeps the "place what fits" behavior it always had. `failingBandGroups` and `RowPlanner.rowFits`
+re-plan a finished group through the real row and rebuild it as separate rows only when it does not
+fit, so the search adds no convenience rejection the layout could place.
+
 A rocket-silo plan is a launch cycle, not a part production that happens to be capped: the launch
 recipe is synthesised in `customRecipes.kt` and contains everything one launch consumes, so the
 target's rate is the launch rate. The base game's space science is the 100 parts' ingredients (ten
@@ -216,6 +231,13 @@ nutrients per second at its dump energy usage.
   `theReportedUtilityScienceUrlCompacts`,
   `theReportedUtilityScienceUrlsKeepCircuitAsABandOutput`. See `FeedCandidates` (the
   `assigned` set).
+- **A rejected seed must leave the pool, or the search never ends.** `swapInto` puts the weakest
+  link back and can return the seed itself to the pool, while `maximalGroups`' failure path restores
+  every link the failed group gathered; a seed that stays there arranges the same group again on the
+  next pass. That is the Vulcanus rocket-silo band, whose pipe seed cannot pair the silo with the
+  stone brick. Remove the seed on the failure path. Evidence:
+  `theVulcanusRocketSiloBandsItsConcreteInsteadOfRetryingARejectedSeed`.
+  See `maximalGroups` (`FeedCandidates.kt`).
 - **The target production must be seeded into `DirectFeedContext.included`.** Deriving
   `included` only from the materials with a single buildable producer (`producers.values`)
   drops a target that is not in the per-material producer index, so the plan has no target row

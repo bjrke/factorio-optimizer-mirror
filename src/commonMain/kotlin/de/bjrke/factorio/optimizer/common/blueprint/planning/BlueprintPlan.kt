@@ -76,8 +76,9 @@ fun blueprintPlan(
 
 /**
  * Splits, packs and shrinks the plan until it fits its product belts and every band fits its four
- * solid belt rows, then reports the settled plan. A band that the finished feed sides cannot pack
- * is rebuilt as its own rows.
+ * solid belt rows, then reports the settled plan. A band whose finished row cannot be placed — its
+ * inputs on opposite feed sides, or no room for a mixed row's link inserters — is rebuilt as its
+ * own rows.
  */
 private fun plannedPlan(
     result: OptimizationResult,
@@ -99,9 +100,9 @@ private fun plannedPlan(
     var feed = directFeed()
     var steps = 0
     while (steps++ < MAX_CAPACITY_STEPS) {
-        // Settles the band search for one fixed [effective] scale and [forced] set. A band whose
-        // finished inputs land on opposite feed sides is rejected here and built as its own rows
-        // instead, because the search only knows lane counts.
+        // Settles the band search for one fixed [effective] scale and [forced] set. A band the
+        // finished rows cannot place is rejected here and built as its own rows instead, because
+        // the search only knows lane counts, not the feed sides or a mixed row's shape.
         //
         // Each pass adds at least one recipe set to the rejected groups, and only recipe sets the
         // search can produce are ever added, so the loop is bounded even though it is not capped

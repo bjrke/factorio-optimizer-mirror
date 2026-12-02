@@ -17,7 +17,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FIRST_MACHINE_X
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.NORTH_MARGIN
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowFluidLane
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.machineArea
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.FluidStage
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidRowPlan
@@ -248,7 +247,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         val machine = row.machines.single()
         val port =
             assertNotNull(
-                RowFluidLane().assignedPort(row, machine, petroleum, Io.OUTPUT),
+                RowFluidLane().assignedPort(machine, petroleum, Io.OUTPUT),
                 "the table assigns the byproduct no port",
             )
         stage.feeder.placeDrains(stage.rows)
@@ -286,7 +285,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         val machine = row.machines.single()
         val port =
             assertNotNull(
-                RowFluidLane().assignedPort(row, machine, petroleum, Io.OUTPUT),
+                RowFluidLane().assignedPort(machine, petroleum, Io.OUTPUT),
                 "the table assigns the byproduct no port",
             )
         assertTrue(stage.placer.isFree(port), "$port is already taken")
@@ -298,7 +297,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
             listOf(
                 LayoutIssue(
                     "petroleum-gas from electromagnetic-plant (output port blocked)",
-                    machine.machineArea(row),
+                    machine.area,
                 ),
             ),
             stage.failures,
@@ -348,7 +347,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
             listOf(
                 LayoutIssue(
                     "water to assembling-machine-2 (no fluid lane)",
-                    machine.machineArea(row),
+                    machine.area,
                 ),
             ),
             stage.failures,
@@ -375,7 +374,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         val machine = row.machines.single()
         val own =
             assertNotNull(
-                RowFluidLane().assignedPort(row, machine, petroleum, Io.OUTPUT),
+                RowFluidLane().assignedPort(machine, petroleum, Io.OUTPUT),
                 "the table assigns the target no port",
             )
         val first =
@@ -446,7 +445,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
             listOf(
                 LayoutIssue(
                     "petroleum-gas to chemical-plant (no fluid lane)",
-                    row.machines.single().machineArea(row),
+                    row.machines.single().area,
                 ),
             ),
             stage.failures,
@@ -472,7 +471,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
             listOf(
                 LayoutIssue(
                     "petroleum-gas from chemical-plant (no fluid lane)",
-                    machine.machineArea(row),
+                    machine.area,
                 ),
             ),
             stage.failures,
@@ -500,7 +499,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
             listOf(
                 LayoutIssue(
                     "petroleum-gas from chemical-plant (no fluid lane)",
-                    machine.machineArea(row),
+                    machine.area,
                 ),
             ),
             stage.failures,
@@ -594,7 +593,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         val machine = row.machines.single()
         val portTile =
             assertNotNull(
-                RowFluidLane().assignedPort(row, machine, electrolyte, Io.OUTPUT),
+                RowFluidLane().assignedPort(machine, electrolyte, Io.OUTPUT),
                 "the table assigns the target no port",
             )
         stage.feeder.placeImports(stage.rows)

@@ -18,6 +18,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.placeFluidSourceLink
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placePipe
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeTunnel
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeTunnelPlan
+import de.bjrke.factorio.optimizer.common.blueprint.layout.rangeOf
 import de.bjrke.factorio.optimizer.common.blueprint.layout.tunnelPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.DrainOutlet
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.FluidFeed
@@ -71,8 +72,9 @@ internal sealed interface LaneOutlet {
  * lane and takes its fluid out of the junction above it; its bottom end lands on the port tile just
  * outside the machine and gives it there. A shaft passes under whatever already stands in its
  * column — a belt, an inserter, plain ground — so the row between the belts and the machines needs
- * no free tile. A port whose column is taken is **left out**: the rest of the lane is still built,
- * and only that port is reported as missing its lane.
+ * no free tile. A port whose column is taken, or whose shaft is longer than the pipe's underground
+ * reach, is **left out**: the rest of the lane is still built, and only that port is reported as
+ * missing its lane.
  */
 internal class FluidLanePlacer(
     private val placer: LayoutPlacer,
@@ -178,11 +180,15 @@ internal class FluidLanePlacer(
     }
 
     /**
-     * Whether a shaft from [top] to [bottom] can pass: the top end is free, the bottom end may take
-     * a pipe of [material] (free and not touching another fluid), and every tile between is a belt
-     * row, the inserter row or plain ground that no other run already occupies.
+     * Whether a shaft from [top] to [bottom] can pass: it is no longer than the pipe's underground
+     * reach, the top end is free, the bottom end may take a pipe of [material] (free and not
+     * touching another fluid), and every tile between is a belt row, the inserter row or plain
+     * ground that no other run already occupies.
      */
     private fun shaftFits(top: Coordinate, bottom: Coordinate, material: Material): Boolean {
+        // a run longer than the pipe's reach cannot be built as one tunnel, and a shaft is never
+        // split, so the port is left out and the feeder reports it instead
+        if (abs(bottom.y - top.y) > placer.rangeOf(material)) return false
         if (!placer.isFree(top) || !placer.canPlacePipes(bottom, material)) return false
         val pipe = material.isFluid
         return (1 until abs(bottom.y - top.y)).all { offset ->

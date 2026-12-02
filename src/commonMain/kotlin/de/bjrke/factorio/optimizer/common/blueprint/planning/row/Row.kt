@@ -8,6 +8,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachi
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineMirror
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
+import de.bjrke.factorio.optimizer.common.core.model.Dimension
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Direction.NORTH
@@ -18,15 +19,52 @@ import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 
-/** One machine of a row: the production it builds, the column it starts on and its facing. */
+/** One machine of a row: the production it builds, the tile it starts on and its facing. */
 internal class PlacedMachine(
     val production: FactoryProduction,
-    val left: Int,
+    val area: Area,
     /** The blueprint direction; every second electromagnetic plant is turned 180°. */
     val direction: Direction = blueprintMachineDirection(production.factory),
     /** Whether the blueprint mirrors the machine before applying [direction]. */
     val mirror: Boolean = false,
 ) {
+
+    val top
+        get() = topLeft.y
+
+    val left
+        get() = topLeft.x
+
+    /** The machine's last column, `left + width - 1`. */
+    val right
+        get() = left + size.width - 1
+
+    val size
+        get() = area.dimension
+
+    /** The machine's last row, `top + height - 1`. */
+    val bottom
+        get() = top + size.height - 1
+
+    val topLeft
+        get() = area.topLeft
+
+    constructor(
+        production: FactoryProduction,
+        left: Int,
+        /** The row of the machine's north edge; the lane bands above the row end before it. */
+        top: Int,
+        /**
+         * The machine's own footprint. It defaults to its factory's, so a band that pairs
+         * differently sized machines still gives each one its own box instead of the row's
+         * reference footprint.
+         */
+        size: Dimension = production.factory.size,
+        /** The blueprint direction; every second electromagnetic plant is turned 180°. */
+        direction: Direction = blueprintMachineDirection(production.factory),
+        /** Whether the blueprint mirrors the machine before applying [direction]. */
+        mirror: Boolean = false,
+    ) : this(production, Area(Coordinate(left, top), size), direction, mirror)
 
     /**
      * A machine at an alternating slot: the turn and the mirror are set together, so a facing
@@ -35,18 +73,15 @@ internal class PlacedMachine(
     constructor(
         production: FactoryProduction,
         left: Int,
+        top: Int,
         alternate: Boolean,
     ) : this(
         production,
-        left,
-        blueprintMachineDirection(production.factory, alternate),
-        blueprintMachineMirror(production.factory, alternate),
+        Area(Coordinate(left, top), production.factory.size),
+        direction = blueprintMachineDirection(production.factory, alternate),
+        mirror = blueprintMachineMirror(production.factory, alternate),
     )
 }
-
-/** The footprint [this] machine covers inside [row]; a row's box is one machine's footprint. */
-internal fun PlacedMachine.machineArea(row: Row) =
-    Area(Coordinate(left, row.factoryTop), row.box.dimension)
 
 /**
  * The T merge that turns two single-material feeds into one mixed lane.
@@ -131,6 +166,8 @@ internal data class RowBelt(
     val direction: Direction,
     val io: Io,
     val side: LineSide,
+    /** The lane pair this belt takes beside the machines: the near row or the far one. */
+    val slot: BeltSlot,
     /** Set only for a mixed input belt. */
     val merge: BeltMerge? = null,
     /**
@@ -173,7 +210,11 @@ internal class Row(
     val plannedRow: PlannedRow,
     /** The production each machine builds, left to right; one entry per machine. */
     val machines: List<PlacedMachine>,
-    val box: Area,
+    /**
+     * The row band's height: the tallest machine's, so a row that pairs differently sized machines
+     * still gives each one its own [PlacedMachine.size] and leaves the shorter ones room to slide.
+     */
+    val bandHeight: Int,
     val lanes: RowLanes,
 ) {
 
@@ -185,22 +226,25 @@ internal class Row(
         get() = machines.size
 
     val left
-        get() = box.x
+        get() = machines.first().left
 
     val factoryTop
-        get() = box.y
+        get() = lanes.factoryTop
 
-    val width
-        get() = box.width
-
+    /** The rows the band covers, the lane top's machines down to the last one. */
     val height
-        get() = box.height
+        get() = bandHeight
 
     val factoryBottom
         get() = factoryTop + height - 1
 
+    /** The eastmost column any machine covers, so a narrower last machine still fits. */
     val right
-        get() = machines.last().left + width - 1
+        get() = machines.maxOf { it.right }
+
+    /** The row band: every machine box and the rows it slides in. */
+    val box: Area
+        get() = Area(Coordinate(left, factoryTop), Dimension(right - left + 1, height))
 
     val belts
         get() = lanes.belts

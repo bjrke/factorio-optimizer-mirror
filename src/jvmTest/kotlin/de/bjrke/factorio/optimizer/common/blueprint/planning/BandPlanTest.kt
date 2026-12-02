@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning
 
+import de.bjrke.factorio.optimizer.common.blueprint.planning.band.directFeed
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
@@ -11,19 +12,30 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlanner
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.testBlueprintPlan
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
+import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuit
+import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.calculator
+import de.bjrke.factorio.optimizer.common.fixtures.castingIronRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.copperCableRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuit
+import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuitRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.findProductionByRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.gear
 import de.bjrke.factorio.optimizer.common.fixtures.indexedForTest
 import de.bjrke.factorio.optimizer.common.fixtures.ironGearWheelRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.optimizationResult
 import de.bjrke.factorio.optimizer.common.fixtures.production
+import de.bjrke.factorio.optimizer.common.fixtures.recipes
 import de.bjrke.factorio.optimizer.common.fixtures.transportBelt
 import de.bjrke.factorio.optimizer.common.fixtures.transportBeltRecipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.test.TOLERANCE
 import de.bjrke.test.assertAll
+import de.bjrke.test.assertContainsNot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -124,6 +136,106 @@ class BandPlanTest : BaseGameCtxTest() {
                         ),
                     ),
                     failingBandGroups(band.rows, band.target, 1.0, logistics),
+                )
+            },
+        )
+    }
+
+    /**
+     * A 4x4 plant feeding a 3x3 assembler shares three body rows, but 7.5 cable/s needs four
+     * inserters. The shape solver rejects that row, so the band is rebuilt as two rows and the
+     * layout never has to place a link that does not fit.
+     */
+    @Test
+    fun aMixedBandWhoseLinkNeedsMoreRowsIsRebuiltAsItsOwnRows() {
+        val cable = production(copperCableRecipe, Factory.ELECTROMAGNETIC_PLANT)
+        val circuit = production(electronicCircuitRecipe)
+        val result = optimizationResult(circuit, cable)
+
+        val feed = directFeed(result, logistics)
+        val band = feed.rows.single { it.links.isNotEmpty() }
+        val planned = testBlueprintPlan(result, logistics)
+        val cableIndex = result.findProductionByRecipe(copperCableRecipe).index
+        val circuitIndex = result.findProductionByRecipe(electronicCircuitRecipe).index
+
+        assertAll(
+            { assertEquals(7.5, band.links.single().flow, TOLERANCE) },
+            {
+                assertEquals(
+                    setOf(setOf(cableIndex, circuitIndex)),
+                    failingBandGroups(feed.rows, result.target, 1.0, logistics),
+                )
+            },
+            { assertEquals(emptyList(), planned.rows.filter { it.links.isNotEmpty() }) },
+            {
+                assertEquals(
+                    setOf(copperCableRecipe, electronicCircuitRecipe),
+                    planned.recipes.mapTo(mutableSetOf()) { it.recipe.recipe },
+                )
+            },
+        )
+    }
+
+    /**
+     * A 5x5 foundry casting iron plate and a 3x3 gear assembler share enough body rows for the
+     * plate link, so the plan builds them as one band instead of a plate belt row.
+     */
+    @Test
+    fun aFoundryAndAGearAssemblerArePlannedAsOneBand() {
+        val plate = production(castingIronRecipe, Factory.FOUNDRY, amount = 3.0)
+        val gearBase = production(ironGearWheelRecipe)
+        val gearAmount =
+            plate.amount * plate.outputPerMachine() / gearBase.inputPerMachine(ironPlate)
+        val result = optimizationResult(gearBase.copy(amount = gearAmount), plate)
+
+        val planned = testBlueprintPlan(result, logistics)
+        val band = planned.rows.single { it.links.isNotEmpty() }
+
+        assertAll(
+            {
+                assertEquals(
+                    setOf(Factory.FOUNDRY, Factory.ASSEMBLING_MACHINE_3),
+                    band.machines.mapTo(mutableSetOf()) { it.factory },
+                )
+            },
+            { assertEquals(setOf(ironPlate), band.links.mapTo(mutableSetOf()) { it.material }) },
+            // the plate crosses machine to machine and keeps no belt row of its own
+            { assertContainsNot(planned.beltMaterials, ironPlate) },
+            { assertContainsNot(planned.sources.map { it.material }, ironPlate) },
+            { assertEquals(emptySet(), failingBandGroups(planned.rows, gear, 1.0, logistics)) },
+        )
+    }
+
+    /**
+     * A 4x4 electromagnetic plant making circuits and a 3x3 advanced-circuit assembler share the
+     * rows of the circuit link, so the plan inserts the circuit and belts only the advanced ones.
+     */
+    @Test
+    fun anElectromagneticPlantAndAnAdvancedCircuitAssemblerArePlannedAsOneBand() {
+        val circuit = production(electronicCircuitRecipe, Factory.ELECTROMAGNETIC_PLANT)
+        val advanced = production(advancedCircuitRecipe)
+        val planned = testBlueprintPlan(optimizationResult(advanced, circuit), logistics)
+        val band = planned.rows.single { it.links.isNotEmpty() }
+
+        assertAll(
+            {
+                assertEquals(
+                    setOf(Factory.ELECTROMAGNETIC_PLANT, Factory.ASSEMBLING_MACHINE_3),
+                    band.machines.mapTo(mutableSetOf()) { it.factory },
+                )
+            },
+            {
+                assertEquals(
+                    setOf(electronicCircuit),
+                    band.links.mapTo(mutableSetOf()) { it.material },
+                )
+            },
+            { assertContainsNot(planned.beltMaterials, electronicCircuit) },
+            { assertContainsNot(planned.sources.map { it.material }, electronicCircuit) },
+            {
+                assertEquals(
+                    emptySet(),
+                    failingBandGroups(planned.rows, advancedCircuit, 1.0, logistics),
                 )
             },
         )

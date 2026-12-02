@@ -1,6 +1,8 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
+import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeInserter
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineEdge
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.usesFluid
@@ -10,20 +12,24 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction.NORTH
 import de.bjrke.factorio.optimizer.common.core.model.Direction.SOUTH
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
+import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.PortFlow
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.factorio.optimizer.common.util.snapToWhole
-import kotlin.math.abs
 
 /**
  * Builds the input, product and third-lane inserters of every machine in a row. The fluid-port
  * columns and the two inserter ends are separate steps, so a machine edge can be read without
- * following the whole placement in one method. Every inserter stays on the machine edge, outside
- * the lane rows, so the row plan only needs the machine boxes to size the board.
+ * following the whole placement in one method. Every inserter stands on the row the row shape
+ * solved for it, which is the machine edge for a machine on the band top and the band's outer
+ * machine row for a machine the band slides down.
  */
-internal class MachineInserterPlacer(private val placer: LayoutPlacer) {
+internal class MachineInserterPlacer(
+    private val placer: LayoutPlacer,
+    private val failures: MutableList<LayoutIssue>,
+) {
 
     fun place(row: Row) {
         for (machine in row.machines) placeMachine(row, machine)
@@ -55,14 +61,81 @@ internal class MachineInserterPlacer(private val placer: LayoutPlacer) {
     }
 
     /**
-     * A short inserter reaches the near lane one tile up, a long one the far lane two tiles up; a
-     * lane whose rate needs more than one inserter gets several, spread over the edge.
+     * Places the inserters of every belt on [side]. The row shape decides their row and whether
+     * they are long: a machine on the band top reaches both lane pairs from the row edge, a machine
+     * the band slid down reaches the near lane from the band's outer machine row instead. Belts
+     * whose inserters stand on the same row share that row's columns and interleave there.
      */
     private fun placeBeltInserters(
         row: Row,
         machine: PlacedMachine,
         side: LineSide,
         ports: PortColumns,
+    ) {
+        // A mixed band's far belt may carry only another machine's materials, and this machine need
+        // not reach it: the belt only gets the inserters of the machines that actually use it.
+        val belts = row.belts.filter { it.side == side && uses(machine, it) }
+        if (belts.isEmpty()) return
+        val band = RowBand(row.factoryTop, row.factoryBottom)
+        fun reachSlot(belt: RowBelt) =
+            when (
+                val reachSlot = reachSlot(machine.top, machine.size.height, band, side, belt.slot)
+            ) {
+                null -> {
+                    failures +=
+                        machine.area.issue(
+                            "machine at ${machine.topLeft} is ${machine.size.height} rows tall and " +
+                                "cannot reach its ${belt.slot} $side belt",
+                        )
+                    null
+                }
+                else -> belt to reachSlot
+            }
+
+        val reaches = belts.mapNotNull { reachSlot(it) }.groupBy { (_, slot) -> slot.y }
+        for ((inserterRow, edgeBeltsAndReaches) in reaches) {
+            val blocked =
+                if (inserterRow == portRow(machine, side)) ports.getSide(side) else emptySet()
+            // Inserters take precedence over poles: fill columns 1 until width first and keep
+            // column
+            // 0 as the spare, so the edge only gives up an inserter when it is truly full. The edge
+            // is the machine's own width, so each machine of a mixed-size band gets its share.
+            val freeColumns = (1 until machine.size.width).plus(0).minus(blocked)
+            placeEdgeInserters(machine, side, edgeBeltsAndReaches, freeColumns)
+        }
+    }
+
+    /**
+     * Whether [machine] uses one of [belt]'s materials: it takes one of them on an input belt or
+     * makes one of them on an output belt. A belt with no such material is none of its business, so
+     * it neither needs a reach nor an inserter column.
+     */
+    private fun uses(machine: PlacedMachine, belt: RowBelt): Boolean {
+        val recipe = machine.production.recipe
+        val materials =
+            when (belt.io) {
+                Io.INPUT -> recipe.ingredients.keys
+                Io.OUTPUT -> recipe.result.keys
+            }
+        return belt.materials.any { it in materials }
+    }
+
+    /** The row a fluid pipe of [machine] sits on, on [side]. */
+    private fun portRow(machine: PlacedMachine, side: LineSide) =
+        when (side) {
+            LineSide.NORTH -> machine.top - 1
+            LineSide.SOUTH -> machine.bottom + 1
+        }
+
+    /**
+     * Spreads the inserters of the [edge] belts standing on one row over [freeColumns]: a lane
+     * whose rate needs more than one inserter gets several, and the two lanes interleave.
+     */
+    private fun placeEdgeInserters(
+        machine: PlacedMachine,
+        side: LineSide,
+        belts: List<Pair<RowBelt, SlotReach>>,
+        freeColumns: List<Int>,
     ) {
         val production = machine.production
         val ingredients = production.recipe.ingredients
@@ -73,52 +146,38 @@ internal class MachineInserterPlacer(private val placer: LayoutPlacer) {
                 LineSide.SOUTH -> SOUTH
             }
 
-        // Inserters take precedence over poles: fill columns 1 until width first and keep column 0
-        // as the spare, so the edge only gives up an inserter when it is truly full. A fluid port
-        // may claim one of the preferred columns; the pattern is sized to the columns that remain.
-        val freeColumns = (1 until row.width).plus(0).minus(ports.getSide(side))
-
-        val inserterRow = row.inserterRow(side)
-
-        // A mixed belt may carry two inputs this machine uses; the inserter count is sized by
-        // their combined flow, and the inserter is labelled with the material it mostly moves.
-        val usedByBelt =
-            row.belts
-                .filter { it.side == side }
-                .associateWith { belt ->
-                    val recipesMaterials =
-                        when (belt.io) {
-                            Io.INPUT -> ingredients
-                            Io.OUTPUT -> results
-                        }
-                    belt.materials.mapNotNull { material ->
-                        recipesMaterials[material]?.let { material to it }
-                    }
+        // A mixed belt may carry two inputs this machine uses; the inserter count is sized by their
+        // combined flow, and the inserter is labeled with the material it mostly moves.
+        fun usedBy(belt: RowBelt): List<Pair<Material, Double>> {
+            val recipesMaterials =
+                when (belt.io) {
+                    Io.INPUT -> ingredients
+                    Io.OUTPUT -> results
                 }
-        val amounts = usedByBelt.mapValues { (belt, used) ->
-            snapToWhole(insertersFor(production, belt.io, used.sumOf { it.second }))
+            return belt.materials.mapNotNull { material ->
+                recipesMaterials[material]?.let { material to it }
+            }
         }
-        val materialByBelt = usedByBelt.mapValues { (belt, used) ->
-            used.maxByOrNull { it.second }?.first ?: belt.material
+        val usedByBelt = belts.map { it to usedBy(it.first) }
+        val amounts = usedByBelt.map { (beltAndSlotReach, used) ->
+            val (belt) = beltAndSlotReach
+            beltAndSlotReach to
+                snapToWhole(insertersFor(production, belt.io, used.sumOf { it.second }))
         }
 
         val pattern = inserterPattern(amounts, freeColumns.size)
 
-        freeColumns.asSequence().zip(pattern).forEach { (column, belt) ->
-            val long = abs(inserterRow - belt.y) > 1
-            val coordinate = Coordinate(machine.left + column, inserterRow)
+        freeColumns.asSequence().zip(pattern).forEach { (column, beltAndSlotReach) ->
+            val (belt, reach) = beltAndSlotReach
             val ioDirection =
                 when (belt.io) {
                     Io.OUTPUT -> sideDirection.opposite()
                     Io.INPUT -> sideDirection
                 }
 
-            placer.placeInserter(
-                coordinate,
-                ioDirection,
-                materialByBelt.getValue(belt),
-                long,
-            )
+            val material = usedBy(belt).maxByOrNull { it.second }?.first ?: belt.material
+            val coordinate = Coordinate(machine.left + column, reach.y)
+            placer.placeInserter(coordinate, ioDirection, material, reach.long)
         }
     }
 
@@ -137,18 +196,17 @@ internal class MachineInserterPlacer(private val placer: LayoutPlacer) {
  * lane). [width] is how many columns the edge leaves free for inserters. The two lanes are
  * interleaved; when they do not fit, the counts are scaled down fairly.
  */
-internal fun <T> inserterPattern(amounts: Map<T, Number>, width: Int) = sequence {
+internal fun <T> inserterPattern(amounts: List<Pair<T, Number>>, width: Int) = sequence {
     if (width <= 0) return@sequence
-    val sum =
-        amounts.values.sumOf {
-            val v = it.toDouble()
-            if (v > 0) v else 0.0
-        }
+    val sum = amounts.sumOf { (_, amount) ->
+        val v = amount.toDouble()
+        if (v > 0) v else 0.0
+    }
     if (sum <= 0) return@sequence
     val ratio = (width / sum).coerceAtMost(1.0)
 
     val queue =
-        amounts.entries.mapNotNullTo(ArrayDeque()) { (k, v) ->
+        amounts.mapNotNullTo(ArrayDeque()) { (k, v) ->
             val v = v.toDouble()
             if (v > 0) k to v * ratio else null
         }

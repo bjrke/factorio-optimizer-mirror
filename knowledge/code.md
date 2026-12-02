@@ -119,7 +119,8 @@ CLI (JVM) from one shared core.
       (`MAX_COPIES`), `ImportExtension` (the import
       state the marker, trim, compaction and power stages share)); `row` — the row
       planner (`RowPlanner`, `RowTopology`, `RowPlacement`, `RowBeltPlacement`,
-      `FeedSides`, `Row` and the inserter/interface placers, plus the fluid-lane
+      `FeedSides`, `Row`, the shape search `RowShapeSolver` and its belt reach
+      `BeltReach`, and the inserter/interface placers, plus the fluid-lane
       shape in `FluidLane`/`RowFluidLane`/`FluidLanePlacer`); `band` — the
       direct-feed band (`DirectFeed`, `DirectFeedModel`, `BandSearch`,
       `FeedCandidates`, `FeedLink`, `RecipeFilter`) and its capacity shrink
@@ -199,7 +200,7 @@ Package sizes (files, verified 2026-11-30). The budget rule lives in
 | blueprint.layout.validation | 5 |
 | blueprint.planning | 3 |
 | blueprint.planning.plan | 6 |
-| blueprint.planning.row | 12 |
+| blueprint.planning.row | 13 |
 | blueprint.planning.band | 7 |
 | blueprint.placing.route | 4 |
 | blueprint.placing.routing | 8 |
@@ -212,7 +213,7 @@ Package sizes (files, verified 2026-11-30). The budget rule lives in
 | blueprint.printing.output | 3 |
 
 `game.production` is at 10 files — the warn line itself, so split it before adding a
-file; `blueprint.layout` (11) and `blueprint.planning.row` (12) are next.
+file; `blueprint.layout` (11) and `blueprint.planning.row` (13) are next.
 
 ## Package dependencies
 

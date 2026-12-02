@@ -2,12 +2,12 @@ package de.bjrke.factorio.optimizer.common.blueprint.printing
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MachineEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.layoutFromUrl
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
+import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuit
@@ -16,16 +16,17 @@ import de.bjrke.factorio.optimizer.common.fixtures.transportBelt
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.test.assertAll
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 
 /**
  * The side a row takes its feeds from, and the routes that brings. The reported logistic-science
  * issue: the foundry's transport belts and the circuit row's electronic circuits left their
  * producers eastwards while the consumer took the mixed feed from the west end, so both trunks
- * reversed to reach the merge at `(7,20)`. The network split puts both in the east-fed half, and
- * each producer exits east to meet it.
+ * reversed to reach the merge. The circuit row is now a direct-feed band: it inserts its circuits
+ * into the inserter machines and exports the inserter eastwards, while the west-fed foundry exports
+ * its transport belts west, so the science row takes the two products from opposite sides.
  */
 class BlueprintLayoutFeedSideTest : BaseGameCtxTest() {
 
@@ -38,49 +39,63 @@ class BlueprintLayoutFeedSideTest : BaseGameCtxTest() {
         val scienceTop =
             machines.filter { it.recipe == "logistic-science-pack" }.minOf { it.area.y }
         val foundry = machines.single { it.recipe == "transport-belt" }
-        val circuit = machines.single { it.recipe == "electronic-circuit" }
+        val circuits = machines.filter { it.recipe == "electronic-circuit" }
+        val circuitBand =
+            layout.plan.rows.single { row ->
+                row.machines.any { it.recipe.name == "electronic-circuit" }
+            }
+        val bandProduct = circuitBand.beltMaterials.single()
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(entities)) },
-            { assertMixedLane(belts, scienceTop - 3, Direction.WEST) },
-            { assertProductRow(belts, transportBelt, foundry.area.endY + 1, EAST) },
-            { assertProductRow(belts, electronicCircuit, circuit.area.endY + 1, EAST) },
+            { assertContains(circuitBand.fullyInternalInputs, electronicCircuit) },
+            {
+                circuits
+                    .map { it.area.endY + 1 }
+                    .distinct()
+                    .forEach { y -> assertProductRow(belts, bandProduct, y, EAST) }
+            },
+            { assertProductRow(belts, transportBelt, foundry.area.endY + 1, WEST) },
+            { assertFeedLane(belts, transportBelt, scienceTop - 3, EAST) },
+            { assertFeedLane(belts, bandProduct, scienceTop - 2, WEST) },
         )
     }
 
     /**
-     * Vulcanus builds its pipe in a foundry row and feeds it to the rocket silo and to the engine
-     * row below it, so the silo's share splits off the pipe belt. The rows in between wall off the
-     * split points next to the silo, and only a point further down the belt reaches its pipe feed;
-     * when the search gives up at the nearest points, the silo's pipe input stays unrouted.
+     * Vulcanus builds its pipe in the same band as the rocket silo: the casting-pipe plant inserts
+     * the pipe straight into both silos, so the silo's pipe feed needs no splitter and no shared
+     * belt.
      */
     @Test
-    fun theVulcanusRocketSiloSplitsThePipeFurtherDownItsBelt() {
+    fun theVulcanusRocketSiloBandsItsPipe() {
         val layout = Layout("rocket-silo", surface = Surface.VULCANUS)
+        val siloBand =
+            layout.plan.rows.single { row -> row.machines.any { it.recipe.name == "rocket-silo" } }
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
-            {
-                val splitters = layout.entities.filterIsInstance<SplitterEntity>()
-                assertNotNull(
-                    splitters.firstOrNull { it.material == pipe },
-                    splitters.toString(),
-                )
-            },
+            { assertEquals(emptyList(), validateLayout(layout.entities)) },
+            { assertContains(siloBand.machines.map { it.recipe.name }, "casting-pipe") },
+            { assertContains(siloBand.fullyInternalInputs, pipe) },
         )
     }
 
-    /** A row's mixed input lane: present, and fed from the end [direction] names. */
-    private fun assertMixedLane(belts: List<BeltEntity>, y: Int, direction: Direction) {
-        val lane = belts.filter { it.load.isMixed && it.area.y == y }
+    /** A full one-material feed lane on row [y], approaching from [direction]. */
+    private fun assertFeedLane(
+        belts: List<BeltEntity>,
+        material: Material,
+        y: Int,
+        direction: Direction,
+    ) {
+        val lane = belts.filter { it.area.y == y && it.material == material }
         assertAll(
-            { assertTrue(lane.isNotEmpty(), "no mixed lane on row $y") },
+            { assertNotNull(lane.firstOrNull(), "no $material feed lane on row $y: $lane") },
             {
                 assertEquals(
                     setOf(direction),
                     lane.map { it.direction }.toSet(),
-                    "the mixed lane on row $y must face $direction",
+                    "the $material feed lane on row $y must face $direction",
                 )
             },
         )
@@ -95,7 +110,12 @@ class BlueprintLayoutFeedSideTest : BaseGameCtxTest() {
     ) {
         val product = belts.filter { it.material == material && !it.load.isFull && it.area.y == y }
         assertAll(
-            { assertTrue(product.isNotEmpty(), "no $material product belt on row $y") },
+            {
+                assertNotNull(
+                    product.firstOrNull(),
+                    "no $material product belt on row $y: $product",
+                )
+            },
             {
                 assertEquals(
                     setOf(direction),

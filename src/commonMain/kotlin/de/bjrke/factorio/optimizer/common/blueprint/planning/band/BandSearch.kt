@@ -26,7 +26,6 @@ internal fun DirectFeedContext.arrange(
         needs.isEmpty() -> null
         needs.size > MAX_BAND_RECIPES -> null
         mixesElectromagneticPlants(needs) -> null
-        footPrintsHaveDifferentSize(needs.keys) -> null
         else -> BandCycleSearch(this, links, needs).arrangeBest(requireComplete)
     }
 }
@@ -429,13 +428,6 @@ private class BandCycleSearch(
         }
     }
 }
-
-private fun DirectFeedContext.footPrintsHaveDifferentSize(recipeIndices: Iterable<RecipeIndex>) =
-    recipeIndices
-        .asSequence()
-        .map { factories.getValue(it).factory.size }
-        .zipWithNext()
-        .any { (a, b) -> a != b }
 
 private fun compareMachineIndices(planA: BandPlan, planB: BandPlan) =
     planA.machines

@@ -6,21 +6,24 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLa
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.layoutFromUrl
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
+import de.bjrke.factorio.optimizer.common.core.model.Direction.SOUTH
 import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
-import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
-import de.bjrke.factorio.optimizer.common.fixtures.plasticBar
+import de.bjrke.factorio.optimizer.common.fixtures.coal
+import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuit
 import de.bjrke.test.assertAll
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 
 /**
- * The reported chemical-science issue: the plastic trunk is a producer-consumer belt, but the
+ * The reported chemical-science issue: the plastic trunk was a producer-consumer belt, but the
  * import-anchored mixed lane made it the U-turn feeder, so it turned west into the merge after the
- * necessary corner into the lane. A produced turn feeder on an outer belt row now feeds the merge
- * from its open side instead, so the merge is still the straight belt fed from both sides.
+ * necessary corner into the lane. The advanced circuit row is now a band: it inserts its plastic
+ * and copper cable, so the mixed lane above carries the coal its plastic machines burn and the
+ * circuits the row still takes from a belt. The produced circuit trunk turns down and side-loads
+ * the merge from the east, while coal feeds it straight from the west, so the merge stays the
+ * straight belt fed from both sides and turns into the lane.
  */
 class BlueprintLayoutMergeTest : BaseGameCtxTest() {
 
@@ -30,7 +33,6 @@ class BlueprintLayoutMergeTest : BaseGameCtxTest() {
         val belts = layout.entities.filterIsInstance<BeltEntity>()
         val machines = layout.entities.filterIsInstance<MachineEntity>()
         val circuitTop = machines.filter { it.recipe == "advanced-circuit" }.minOf { it.area.y }
-        val machineLeft = machines.filter { it.recipe == "advanced-circuit" }.minOf { it.area.x }
         // the far north input lane of the circuit row
         val laneY = circuitTop - 3
         val lane =
@@ -43,26 +45,32 @@ class BlueprintLayoutMergeTest : BaseGameCtxTest() {
                 belts.firstOrNull { it.area.y == laneY - 1 && it.load.isMixed },
                 "no mixed merge above the lane",
             )
-        val feedDirection = if (lane.direction == EAST) WEST else EAST
-        val feedX = if (lane.direction == EAST) merge.area.x + 1 else merge.area.x - 1
-        val feed =
+        val straight =
             assertNotNull(
                 belts.firstOrNull {
-                    it.area.topLeft == Coordinate(feedX, merge.area.y) &&
-                        it.load.isFull &&
-                        !it.load.isMixed &&
-                        it.material == plasticBar
+                    it.area.topLeft == Coordinate(merge.area.x - 1, merge.area.y)
                 },
-                "the plastic trunk must feed the merge from the side, not the lane directly",
+                "no straight feeder west of the merge",
+            )
+        val turn =
+            assertNotNull(
+                belts.firstOrNull {
+                    it.area.topLeft == Coordinate(merge.area.x + 1, merge.area.y)
+                },
+                "no turn feeder east of the merge",
             )
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
-            { assertEquals(setOf(ironPlate, plasticBar), lane.load.materials) },
-            { assertEquals(feedDirection, feed.direction) },
-            { assertTrue(feed.area.x < machineLeft, "the feed joins downstream") },
-            { assertEquals(setOf(ironPlate, plasticBar), merge.load.materials) },
+            { assertEquals(setOf(coal, electronicCircuit), lane.load.materials) },
+            { assertEquals(lane.load.materials, merge.load.materials) },
+            { assertEquals(coal, straight.material) },
+            { assertEquals(EAST, straight.direction) },
+            { assertEquals(electronicCircuit, turn.material) },
+            { assertEquals(WEST, turn.direction) },
+            { assertEquals(SOUTH, merge.direction) },
+            { assertEquals(EAST, lane.direction) },
         )
     }
 

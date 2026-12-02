@@ -1,5 +1,7 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.band
 
+import de.bjrke.factorio.optimizer.common.blueprint.planning.failingBandGroups
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.plannedMachines
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuit
 import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuitRecipe
@@ -7,6 +9,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.calculator
 import de.bjrke.factorio.optimizer.common.fixtures.castingIronRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.copperCable
 import de.bjrke.factorio.optimizer.common.fixtures.copperCableRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuit
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.findProductionByRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.gear
@@ -166,14 +169,14 @@ class DirectFeedTest : BaseGameCtxTest() {
     }
 
     @Test
-    fun aBeltedProductionDoesNotRoundUpFloatingPointNoise() {
-        // the foundry and the assembling machine have different footprints, so the plate stays
-        // belted and its machine count is rounded from the plan rate
-        val plate = production(castingIronRecipe, Factory.FOUNDRY, amount = 3.0)
+    fun aBandedProductionDoesNotRoundUpFloatingPointNoise() {
+        // the foundry and the assembling machine now share a band. The plan needs 3.0 + 5e-7
+        // foundry machines, which is still three; the band's fourth foundry is the cycle, because
+        // three whole gear machines take 15 plates/s and a foundry makes 3.75/s.
+        val plate = production(castingIronRecipe, Factory.FOUNDRY, amount = 3.0 + 5e-7)
         val gearBase = production(ironGearWheelRecipe)
-        val ratePerMachine = 3.0 + 5e-7
         val gearAmount =
-            ratePerMachine * plate.outputPerMachine() / gearBase.inputPerMachine(ironPlate)
+            plate.amount * plate.outputPerMachine() / gearBase.inputPerMachine(ironPlate)
         val gearProduction = gearBase.copy(amount = gearAmount)
         val feed =
             directFeed(
@@ -181,14 +184,63 @@ class DirectFeedTest : BaseGameCtxTest() {
                 logistics = logistics,
             )
 
-        // the rate is just above three machines, but that is floating-point noise, not a fourth
-        // machine
-        assertEquals(
-            3,
-            feed.rows
-                .single { it.machines.first().recipe.recipe == castingIronRecipe }
-                .machines
-                .size,
+        val band = feed.bands.single()
+        assertAll(
+            { assertEquals(1, feed.rows.size) },
+            {
+                assertEquals(
+                    mapOf("casting-iron" to 4, "iron-gear-wheel" to 3),
+                    band.machines.groupingBy { it.recipe.name }.eachCount(),
+                )
+            },
+            // the plate crosses machine to machine, so it keeps no belt row of its own
+            { assertEquals(setOf(ironPlate), band.links.mapTo(mutableSetOf()) { it.material }) },
+            { assertEquals(setOf(gear), band.beltMaterials) },
+            // the noisy plan need still rounds to three foundry machines, not four
+            { assertEquals(3, plannedMachines(plate, 1.0)) },
+            // the mixed row keeps this band: the plate link fits the three rows both bodies share
+            { assertEquals(emptySet(), failingBandGroups(feed.rows, gear, 1.0, logistics)) },
+        )
+    }
+
+    @Test
+    fun aMixedFootprintBandInsertsItsLinkedMaterial() {
+        // a 4x4 electromagnetic plant and a 3x3 assembling machine now band; the circuit crosses
+        // machine to machine while the cable and the plastic stay imports
+        val circuit = production(electronicCircuitRecipe, Factory.ELECTROMAGNETIC_PLANT)
+        val advanced = production(advancedCircuitRecipe)
+        val feed =
+            directFeed(
+                optimizationResult(advanced, circuit),
+                logistics = logistics,
+            )
+
+        val band = feed.bands.single()
+        assertAll(
+            {
+                assertEquals(
+                    setOf(electronicCircuitRecipe, advancedCircuitRecipe),
+                    band.machines.mapTo(mutableSetOf()) { it.recipe.recipe },
+                )
+            },
+            { assertEquals(listOf(electronicCircuit), band.links.map { it.material }) },
+            { assertEquals(setOf(advancedCircuit), band.beltMaterials) },
+            {
+                assertEquals(1, band.machines.count { it.factory == Factory.ELECTROMAGNETIC_PLANT })
+            },
+            {
+                assertEquals(
+                    1,
+                    band.machines.count { it.recipe.recipe == advancedCircuitRecipe },
+                )
+            },
+            // the 4x4 plant and the 3x3 assembler share enough rows for the circuit link
+            {
+                assertEquals(
+                    emptySet(),
+                    failingBandGroups(feed.rows, advancedCircuit, 1.0, logistics),
+                )
+            },
         )
     }
 

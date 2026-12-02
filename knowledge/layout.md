@@ -135,7 +135,11 @@ and fluid-lane stages are in `lanes-fluids.md`.
   structurally equal rows stay distinct occurrences.
 - `blueprint/planning/row/RowPlanner.kt` — delegates to `RowTopology`, exposes the `RowUnit` order,
   the side queries and `feedDirection`/`productDirection`, and owns `planRows` plus the pure row
-  geometry (`FixedBeltLocation`, `placerArea`, the row constants).
+  geometry (`FixedBeltLocation`, `placerArea`, the row constants). A row is a band as tall as its
+  tallest machine, with every `PlacedMachine` on its own row inside it; `RowBelt.slot` says which of
+  the two fixed rows beside the band a belt takes, `MachineInserterPlacer` stands a machine's
+  inserters on the row it reaches, and `BandInterfacePlacer` puts a link's inserters on the free
+  rows between the two bodies.
 - `blueprint/placing/compaction/CompactionPass.kt` — the seam-compaction loop; it re-stretches the
   underground runs after each corridor and shifts the import pins and bounds. A
   candidate that fails only after the stretch is ruled out by its seam path and the
@@ -479,6 +483,12 @@ trusting this paragraph. The `./gradlew check` gate is described in
   bound must be skipped when `beltEnd.isChest` at **every** site
   (`DeliveryPreparation`, `ImportTrimmer`, `CompactionPass`) or
   `assertPolesCoverAndConnect` fails for the connector inserters.
+- **A pole may have to take a belt tile.** A band can pack three belt rows and an inserter on
+  every machine column, leaving no free tile in a pole's supply square; `PowerPlacer` then borrows
+  a straight belt tile and rewrites its two neighbors as a one-tile underground run, so the
+  inserters stay powered and the lane keeps its load. It may not take an inserter's pickup or drop
+  tile, and the belts on both sides must run straight with the same load. Evidence:
+  `aFullyPackedInserterRowTunnelsTheBeltUnderItsPole`.
 - **A real chest needs ground; a space platform allows the label and the infinity chest.**
   `BeltEnd.allowedOn(Surface.SPACE)` is false for the buffer, storage, wooden and steel chests,
   because their inserters need ground. The infinity chest is a cheat entity and may be built

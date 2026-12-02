@@ -49,7 +49,7 @@ internal class RowFluidLane {
             .asSequence()
             .flatMap { machine ->
                 flowsOf(machine).mapNotNull { (material, io) ->
-                    portFor(row, machine, material, side, io)?.let { port ->
+                    portFor(machine, material, side, io)?.let { port ->
                         RowFluid(material, listOf(port), io)
                     }
                 }
@@ -67,14 +67,13 @@ internal class RowFluidLane {
      * order, one per fluid. Null when the machine has no port of that flow on [side].
      */
     fun portFor(
-        row: Row,
         machine: PlacedMachine,
         material: Material,
         side: LineSide,
         io: Io,
     ): Coordinate? {
-        val port = assignedPort(row, machine, material, io)
-        return port?.takeIf { sideOf(row, machine, it) == side }
+        val port = assignedPort(machine, material, io)
+        return port?.takeIf { sideOf(machine, it) == side }
     }
 
     /**
@@ -103,7 +102,6 @@ internal class RowFluidLane {
 
     /** The port [machine] takes (or gives) [material] through, whichever row edge it is on. */
     internal fun assignedPort(
-        row: Row,
         machine: PlacedMachine,
         material: Material,
         io: Io,
@@ -111,11 +109,10 @@ internal class RowFluidLane {
         val index =
             if (io == Io.OUTPUT) outputMaterials(machine).indexOf(material)
             else inputMaterials(machine).indexOf(material)
-        return if (index < 0) null else portAt(row, machine, index, io)
+        return if (index < 0) null else portAt(machine, index, io)
     }
 
     private fun portAt(
-        row: Row,
         machine: PlacedMachine,
         index: Int,
         io: Io,
@@ -137,7 +134,7 @@ internal class RowFluidLane {
             } else {
                 ports.getOrNull(index)
             }
-        return port?.let { Coordinate(machine.left + it.tile.x, row.factoryTop + it.tile.y) }
+        return port?.let { machine.topLeft + it.tile }
     }
 
     /** The fluid flows of [machine], as (material, sink) pairs in recipe order. */
@@ -154,10 +151,10 @@ internal class RowFluidLane {
         machine.production.recipe.result.keys.filter { it.isFluid }
 
     /** The horizontal edge [tile] sits on for [machine], or null when it is a side edge. */
-    private fun sideOf(row: Row, machine: PlacedMachine, tile: Coordinate): LineSide? {
+    private fun sideOf(machine: PlacedMachine, tile: Coordinate): LineSide? {
         val factory = machine.production.factory
         val ports = prototypeFluidPorts(factory, machine.direction, machine.mirror)
-        val relative = Coordinate(tile.x - machine.left, tile.y - row.factoryTop)
+        val relative = tile - machine.topLeft
         val port = ports.firstOrNull { it.tile == relative } ?: return null
         return when (blueprintMachineEdge(factory, port)) {
             Direction.NORTH -> LineSide.NORTH

@@ -18,7 +18,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtensio
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.PlacedMachine
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowFluidLane
-import de.bjrke.factorio.optimizer.common.blueprint.planning.row.machineArea
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
@@ -69,8 +68,8 @@ internal class FluidFeeder(
         lanes.place(rows)
         for (row in rows) {
             for (machine in row.machines) {
-                reportMissingInputs(row, machine)
-                reportMissingOutputs(row, machine)
+                reportMissingInputs(machine)
+                reportMissingOutputs(machine)
             }
         }
     }
@@ -79,14 +78,13 @@ internal class FluidFeeder(
      * Reports every fluid input of [machine] a lane did not reach. A machine without a port table
      * has no pipe to reach at all; every other missing flow belongs to a lane that found no room.
      */
-    private fun reportMissingInputs(row: Row, machine: PlacedMachine) {
+    private fun reportMissingInputs(machine: PlacedMachine) {
         val factory = machine.production.factory
         val reason =
             if (prototypeFluidPorts(factory).isEmpty()) "(no fluid port)" else "(no fluid lane)"
         for (material in model.inputMaterials(machine)) {
-            if (lanes.portFor(row, machine, material, Io.INPUT) != null) continue
-            failures +=
-                machine.machineArea(row).issue("${material.name} to ${factory.identifier} $reason")
+            if (lanes.portFor(machine, material, Io.INPUT) != null) continue
+            failures += machine.area.issue("${material.name} to ${factory.identifier} $reason")
         }
     }
 
@@ -95,24 +93,22 @@ internal class FluidFeeder(
      * target's output is skipped here, because [placeDrains] drains it through its lane or through
      * its own marker, and a side port has no lane at all.
      */
-    private fun reportMissingOutputs(row: Row, machine: PlacedMachine) {
+    private fun reportMissingOutputs(machine: PlacedMachine) {
         val factory = machine.production.factory
         for (material in model.outputMaterials(machine)) {
             if (material == plan.target) continue
-            if (lanes.portFor(row, machine, material, Io.OUTPUT) != null) continue
-            if (!hasLanePort(row, machine, material, Io.OUTPUT)) continue
+            if (lanes.portFor(machine, material, Io.OUTPUT) != null) continue
+            if (!hasLanePort(machine, material, Io.OUTPUT)) continue
             failures +=
-                machine
-                    .machineArea(row)
-                    .issue("${material.name} from ${factory.identifier} (no fluid lane)")
+                machine.area.issue("${material.name} from ${factory.identifier} (no fluid lane)")
         }
     }
 
     /**
      * Whether the table assigns [material]'s [io] flow to a port on [machine]'s horizontal edge.
      */
-    private fun hasLanePort(row: Row, machine: PlacedMachine, material: Material, io: Io) =
-        LineSide.entries.any { model.portFor(row, machine, material, it, io) != null }
+    private fun hasLanePort(machine: PlacedMachine, material: Material, io: Io) =
+        LineSide.entries.any { model.portFor(machine, material, it, io) != null }
 
     /**
      * Joins every drain lane to the feed lane of the same fluid on the same row, preferring the
@@ -169,10 +165,10 @@ internal class FluidFeeder(
         for (row in rows) {
             for (machine in row.machines) {
                 for (material in model.outputMaterials(machine)) {
-                    if (lanes.portFor(row, machine, material, Io.OUTPUT) != null) continue
+                    if (lanes.portFor(machine, material, Io.OUTPUT) != null) continue
                     // a lane port the lane missed is reported by placeImports; the target falls
                     // back to a marker on any edge, a byproduct only where no lane can reach it
-                    if (material != plan.target && hasLanePort(row, machine, material, Io.OUTPUT)) {
+                    if (material != plan.target && hasLanePort(machine, material, Io.OUTPUT)) {
                         continue
                     }
                     drainOutput(row, machine, material)
@@ -190,7 +186,7 @@ internal class FluidFeeder(
         val factory = machine.production.factory
         // The port the table assigns this flow, not the first output port: a machine with two fluid
         // results gives each through its own pipe.
-        val port = model.assignedPort(row, machine, material, Io.OUTPUT) ?: return
+        val port = model.assignedPort(machine, material, Io.OUTPUT) ?: return
         // A turned neighbour puts its matching result box on the shared edge, so a touching pair
         // connects directly and needs no pipe between them.
         if (connectsToNeighbour(row, machine, material, port)) return
@@ -199,12 +195,12 @@ internal class FluidFeeder(
         val coordinate = port.takeIf { placer.isFree(it) && !placer.isReserved(it) }
         if (coordinate == null) {
             failures +=
-                machine
-                    .machineArea(row)
-                    .issue("${material.name} from ${factory.identifier} (output port blocked)")
+                machine.area.issue(
+                    "${material.name} from ${factory.identifier} (output port blocked)",
+                )
             return
         }
-        val edge = portEdge(row, machine, coordinate)
+        val edge = portEdge(machine, coordinate)
         // an east side port has no lane row: the drain run starts on the port itself, so its first
         // segment can bury under a belt beside the machine and the marker lines up with the product
         // belt's connector. A west port keeps the routed marker beside the machine instead: its row
@@ -246,9 +242,8 @@ internal class FluidFeeder(
         port: Coordinate,
     ): Boolean {
         val neighbour =
-            row.machines.firstOrNull { it !== machine && port in it.machineArea(row) }
-                ?: return false
-        val ownArea = machine.machineArea(row)
+            row.machines.firstOrNull { it !== machine && port in it.area } ?: return false
+        val ownArea = machine.area
         val factory = neighbour.production.factory
         val ports =
             prototypeFluidPorts(factory, neighbour.direction, neighbour.mirror).filter {
@@ -262,8 +257,7 @@ internal class FluidFeeder(
                 if (index < 0) emptyList() else listOfNotNull(ports.getOrNull(index))
             }
         return matching.any { candidate ->
-            val tile =
-                Coordinate(neighbour.left + candidate.tile.x, row.factoryTop + candidate.tile.y)
+            val tile = neighbour.topLeft + candidate.tile
             tile in ownArea && tile.y == port.y && abs(tile.x - port.x) == 1
         }
     }
@@ -308,14 +302,14 @@ internal class FluidFeeder(
 }
 
 /**
- * The side of [machine] the port tile [port] sits on: a north port is above the row, a south port
- * below it, and a west/east port beside it. The marker of a routed fluid goes outward on that side,
- * so a north-edge import is fed from the north instead of around the row.
+ * The side of [machine] the port tile [port] sits on: a north port is above the machine, a south
+ * port below it, and a west/east port beside it. The marker of a routed fluid goes outward on that
+ * side, so a north-edge import is fed from the north instead of around the row.
  */
-private fun portEdge(row: Row, machine: PlacedMachine, port: Coordinate) =
+private fun portEdge(machine: PlacedMachine, port: Coordinate) =
     when {
-        port.y < row.factoryTop -> NORTH
-        port.y >= row.factoryTop + row.height -> SOUTH
+        port.y < machine.top -> NORTH
+        port.y > machine.bottom -> SOUTH
         port.x < machine.left -> WEST
         else -> EAST
     }

@@ -20,14 +20,14 @@ internal fun placeRows(
     rows: List<Row>,
     failures: MutableList<LayoutIssue>,
 ) {
-    val machineInserters = MachineInserterPlacer(placer)
+    val machineInserters = MachineInserterPlacer(placer, failures)
     val bandInterfaces = BandInterfacePlacer(placer)
     for (row in rows) {
         for (machine in row.machines) {
             placer.place(
                 MachineEntity(
                     machine.production.factory,
-                    machine.machineArea(row),
+                    machine.area,
                     machine.production.recipe.name,
                     machine.direction,
                     machine.mirror,

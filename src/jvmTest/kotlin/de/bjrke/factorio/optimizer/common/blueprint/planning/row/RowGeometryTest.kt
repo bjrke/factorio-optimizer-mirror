@@ -1,17 +1,21 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedSource
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.logistics
+import de.bjrke.factorio.optimizer.common.core.model.Area
+import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuit
 import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.batteryRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.castingIronRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.copperCable
 import de.bjrke.factorio.optimizer.common.fixtures.copperCableRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.electricEngineUnitRecipe
@@ -62,7 +66,8 @@ class RowGeometryTest : BaseGameCtxTest() {
 
         assertAll(
             { assertEquals(FIRST_MACHINE_X, row.left) },
-            { assertEquals(3, row.width) },
+            // the box spans the whole row: three touching three-wide machines
+            { assertEquals(9, row.box.width) },
             {
                 assertEquals(
                     listOf(FIRST_MACHINE_X, FIRST_MACHINE_X + 3, FIRST_MACHINE_X + 6),
@@ -120,11 +125,206 @@ class RowGeometryTest : BaseGameCtxTest() {
         val row = plannedRows(plan).single()
         assertAll(
             { assertEquals(FIRST_MACHINE_X, row.left) },
-            { assertEquals(3, row.width) },
+            // three wide machines plus the separating column before the last one
+            { assertEquals(10, row.box.width) },
             {
                 assertEquals(
                     listOf(FIRST_MACHINE_X, FIRST_MACHINE_X + 4, FIRST_MACHINE_X + 7),
                     row.machines.map { it.left },
+                )
+            },
+            // the row ends at the last machine, not at the separating column before it
+            { assertEquals(FIRST_MACHINE_X + 9, row.right) },
+        )
+    }
+
+    /**
+     * Each machine carries its own top, footprint and box, so the row band's height is its tallest
+     * machine's and never one machine's reference footprint.
+     */
+    @Test
+    fun everyMachineCarriesItsOwnBox() {
+        val plan =
+            BlueprintPlan(
+                target = gear,
+                rows = listOf(PlannedRow.copies(production(ironGearWheelRecipe), 3)),
+                sources = listOf(PlannedSource(ironPlate, fluid = false)),
+                label = "iron-gear-wheel",
+            )
+
+        val row = plannedRows(plan).single()
+
+        assertAll(
+            { assertEquals(row.machines.maxOf { it.size.height }, row.bandHeight) },
+            {
+                assertEquals(
+                    emptyList(),
+                    row.machines.filterNot { it.top == row.factoryTop },
+                    "a machine does not start on the row band's top",
+                )
+            },
+            {
+                assertEquals(
+                    emptyList(),
+                    row.machines.filterNot { it.size == it.production.factory.size },
+                    "a machine does not carry its own factory footprint",
+                )
+            },
+            {
+                assertEquals(
+                    emptyList(),
+                    row.machines.filterNot { machine ->
+                        machine.area ==
+                            Area(
+                                machine.left,
+                                machine.top,
+                                machine.size.width,
+                                machine.size.height,
+                            )
+                    },
+                    "a machine's area is not its own box",
+                )
+            },
+            {
+                assertEquals(
+                    emptyList(),
+                    row.machines.filterNot { it.right == it.left + it.size.width - 1 },
+                    "a machine's right edge is not its last column",
+                )
+            },
+            {
+                assertEquals(
+                    emptyList(),
+                    row.machines.filterNot { it.bottom == it.top + it.size.height - 1 },
+                    "a machine's bottom edge is not its last row",
+                )
+            },
+            { assertEquals(row.machines.maxOf { it.right }, row.right, "the row ends early") },
+        )
+    }
+
+    /**
+     * A row of differently sized machines, planned from a hand-built plan so the geometry is pinned
+     * independently of the band search: the tall machine fills the band, the short one stays inside
+     * it, and the linked gap keeps its column. Only the geometry is checked; the inserters are
+     * P3b2.
+     */
+    @Test
+    fun aMixedSizeRowKeepsEveryMachineInItsBand() {
+        val foundry = production(castingIronRecipe, Factory.FOUNDRY)
+        val gears = production(ironGearWheelRecipe)
+        val plan =
+            BlueprintPlan(
+                target = gear,
+                rows =
+                    listOf(
+                        PlannedRow(
+                            machines = listOf(foundry, gears),
+                            links =
+                                listOf(
+                                    PlannedLink(0, ironPlate, flow = 0.1, producerIsLeft = true),
+                                ),
+                        ),
+                    ),
+                sources = emptyList(),
+                label = "mixed-footprint",
+            )
+
+        val row = plannedRows(plan).single()
+        val product = row.belts.single()
+
+        assertAll(
+            { assertEquals(5, row.bandHeight) },
+            { assertEquals(listOf(5, 3), row.machines.map { it.size.height }) },
+            {
+                assertEquals(
+                    row.factoryTop,
+                    row.machines[0].top,
+                    "the tall machine does not fill the band",
+                )
+            },
+            {
+                assertEquals(
+                    emptyList(),
+                    row.machines.filterNot {
+                        it.top >= row.factoryTop && it.bottom <= row.factoryBottom
+                    },
+                    "a machine is outside its band",
+                )
+            },
+            { assertEquals(row.factoryTop + 4, row.factoryBottom) },
+            { assertEquals(LineSide.SOUTH, product.side) },
+            { assertEquals(BeltSlot.NEAR, product.slot) },
+            { assertEquals(row.factoryBottom + 2, product.y) },
+            // the linked gap keeps a column between the two machine boxes
+            { assertEquals(row.machines[0].left + 6, row.machines[1].left) },
+            { assertEquals(row.machines[1].right, row.right) },
+        )
+    }
+
+    /**
+     * A band handed in already fitted: every machine sits on its own offset, and the row's height,
+     * extent and lane read from the band, not from the first machine's footprint. The shape solver
+     * picks those offsets, so this pins the geometry the inserter stage will read.
+     */
+    @Test
+    fun aHandFittedBandSizesItselfFromTheTallestMachine() {
+        val foundry = production(castingIronRecipe, Factory.FOUNDRY)
+        val gears = production(ironGearWheelRecipe)
+        val factoryTop = 30
+        val machines =
+            listOf(
+                PlacedMachine(foundry, FIRST_MACHINE_X, factoryTop),
+                PlacedMachine(gears, FIRST_MACHINE_X + 6, factoryTop + 2),
+            )
+        val row =
+            Row(
+                plannedRow =
+                    PlannedRow(
+                        machines = listOf(foundry, gears),
+                        links =
+                            listOf(PlannedLink(0, ironPlate, flow = 0.1, producerIsLeft = true)),
+                    ),
+                machines = machines,
+                bandHeight = 5,
+                lanes =
+                    RowLanes(
+                        factoryTop = factoryTop,
+                        belts =
+                            listOf(
+                                RowBelt(
+                                    y = factoryTop + 6,
+                                    load = LaneLoad.full(gear),
+                                    direction = EAST,
+                                    io = Io.OUTPUT,
+                                    side = LineSide.SOUTH,
+                                    slot = BeltSlot.NEAR,
+                                    sideLoadsTurn = false,
+                                ),
+                            ),
+                    ),
+            )
+
+        assertAll(
+            { assertEquals(factoryTop, row.machines[0].top) },
+            { assertEquals(factoryTop + 2, row.machines[1].top) },
+            { assertEquals(5, row.height) },
+            { assertEquals(factoryTop + 4, row.factoryBottom) },
+            { assertEquals(factoryTop + 5, row.inserterRow(LineSide.SOUTH)) },
+            { assertEquals(row.factoryBottom + 2, row.belts.single().y) },
+            { assertEquals(BeltSlot.NEAR, row.belts.single().slot) },
+            { assertEquals(FIRST_MACHINE_X + 6, row.machines[1].left) },
+            { assertEquals(row.machines[1].right, row.right) },
+            {
+                assertTrue(
+                    row.box.contains(row.machines[0].area),
+                    "the tall machine is outside ${row.box}",
+                )
+            },
+            {
+                assertTrue(
+                    row.box.contains(row.machines[1].area),
+                    "the short machine is outside ${row.box}",
                 )
             },
         )

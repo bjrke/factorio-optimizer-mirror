@@ -12,6 +12,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.FactoryConfig
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.test.assertAll
+import de.bjrke.test.assertContainsNot
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -74,15 +75,28 @@ class BlueprintFurnaceFuelTest : BaseGameCtxTest() {
         )
     }
 
+    /**
+     * On Aquilo the cryogenic plant builds the furnace's solid fuel from ammonia and inserts it
+     * straight into the furnaces of its band, so the fuel never needs a belt or a source.
+     */
     @Test
-    fun aquiloBeltsTheSolidFuelItsFurnaceBurns() {
+    fun aquiloDirectFeedsTheSolidFuelItsFurnaceBurns() {
         val layout = Layout("iron-plate", surface = Surface.AQUILO, factories = stoneFurnace)
+        val furnaceBand =
+            layout.plan.rows.single { row ->
+                row.links.any { it.material == solidFuel }
+            }
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
-            // the cryogenic plant refines the solid fuel from ammonia, so the plan belts it
-            { assertContains(layout.plan.beltMaterials, solidFuel) },
-            { assertContains(layout.belted(), solidFuel) },
+            {
+                assertContains(
+                    furnaceBand.machines.map { it.recipe.name },
+                    "solid-fuel-from-ammonia",
+                )
+            },
+            { assertContains(furnaceBand.fullyInternalInputs, solidFuel) },
+            { assertContainsNot(layout.plan.beltMaterials, solidFuel) },
             { assertEquals(emptyList(), layout.plan.sources.filter { it.material == solidFuel }) },
         )
     }

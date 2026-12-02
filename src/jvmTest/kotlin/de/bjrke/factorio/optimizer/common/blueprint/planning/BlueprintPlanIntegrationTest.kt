@@ -9,22 +9,26 @@ import de.bjrke.factorio.optimizer.common.fixtures.copperCable
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuit
 import de.bjrke.factorio.optimizer.common.fixtures.heavyOil
+import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.lightOil
 import de.bjrke.factorio.optimizer.common.fixtures.moltenIron
 import de.bjrke.factorio.optimizer.common.fixtures.petroleum
 import de.bjrke.factorio.optimizer.common.fixtures.recipes
 import de.bjrke.factorio.optimizer.common.fixtures.stone
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.factorio.optimizer.common.game.prototype.biochamberFuel
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertContainsNot
 import de.bjrke.test.assertTableOf
+import java.time.Duration
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.assertTimeoutPreemptively
 
 /** Which recipes a real optimization result reduces to, and which materials it imports. */
 class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
@@ -160,6 +164,39 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
                 )
             },
             { assertContains(planned.sources.map { it.material }, stone) },
+        )
+    }
+
+    /**
+     * The concrete and stone-brick foundry rows, the pipe and the silo share one mixed band, and
+     * the band search's replan rejects the pipe seed that would pair the silo with the stone brick.
+     * Growth swaps that seed out of its group, so it must not go back into the pool, or the
+     * identical growth and rejection repeat forever.
+     */
+    @Test
+    fun theVulcanusRocketSiloBandsItsConcreteInsteadOfRetryingARejectedSeed() {
+        val layout =
+            assertTimeoutPreemptively(Duration.ofSeconds(30)) {
+                Layout("rocket-silo", surface = Surface.VULCANUS)
+            }
+        val band =
+            layout.plan.rows.single { row ->
+                row.machines.any { it.recipe.name == "concrete-from-molten-iron" }
+            }
+
+        assertAll(
+            { assertEquals(emptyList(), layout.failures) },
+            {
+                assertEquals(
+                    setOf(
+                        "concrete-from-molten-iron",
+                        "stone-brick",
+                        "rocket-silo",
+                        "casting-pipe",
+                    ),
+                    band.machines.mapTo(mutableSetOf()) { it.recipe.name },
+                )
+            },
         )
     }
 
@@ -321,7 +358,7 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
         }
 
     @Test
-    fun theReportedChemicalScienceUrlKeepsCableOutOfTheBand() {
+    fun theReportedChemicalScienceUrlBuildsCableOnlyInSelfContainedBands() {
         val layout = layoutFromUrl("http://localhost:8080/#/1/chemical-science-pack/CFSXbmr/1/1")
         val plan = layout.plan
         val cableBands =
@@ -331,12 +368,27 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
 
         assertAll(
             { assertEquals(emptyList(), layout.failures, layout.failures.toString()) },
-            // cable is produced and consumed in the belt row, not inside a band that would still
-            // need a cable belt for another machine
             {
-                assertEquals(emptyList(), cableBands.map { it.machines.map { m -> m.recipe.name } })
+                assertTrue(
+                    cableBands.isNotEmpty(),
+                    "no band makes cable: ${plan.rows.map { it.machines.map { m -> m.recipe.name } }}",
+                )
             },
-            { assertContains(plan.beltMaterials, copperCable) },
+            // a band may make cable now, but only when every machine that takes it is linked:
+            // a cable band that had to keep a belt for another machine would still need a cable
+            // row of its own, which is what the belt row used to be
+            {
+                assertEquals(
+                    emptyList(),
+                    cableBands
+                        .filterNot { copperCable in it.fullyInternalInputs }
+                        .map { band -> band.machines.map { it.recipe.name } },
+                    "a cable band still needs a cable belt",
+                )
+            },
+            // the plate/circuit band and the cable/circuit band insert every cable, so none is
+            // belted or imported
+            { assertContainsNot(plan.beltMaterials, copperCable) },
             { assertContainsNot(plan.sourceMaterials, copperCable) },
             { assertOneBeltSourcePerMaterial(plan) },
         )
@@ -347,29 +399,49 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
         val layout = layoutFromUrl("http://localhost:8080/#/2.5/logistic-science-pack/CFSXbmr/1/1")
         val plan = layout.plan
         val machines = plan.rows.flatMap { it.machines }.groupingBy { it.recipe.name }.eachCount()
+        val foundryBand =
+            plan.rows.single { row ->
+                row.machines.any { it.factory == Factory.FOUNDRY }
+            }
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertOneBeltSourcePerMaterial(plan) },
-            // cable + EC and gear + inserter are the direct-feed bands; the inserter band's output
-            // already feeds the science row, so no second EC or inserter factory is built, and the
-            // foundry takes a single belt-fed gear machine instead of one per whole consumer
-            // machine. Smelting is planned now, so the plate rows are built too.
+            // Every band is now mixed: copper plate comes straight from the smelters into the
+            // cable plants, the gear machine inserts into the inserter, and the foundry casting
+            // transport belts takes its plate from the two furnaces beside it. Only the science
+            // row's own gear and plate still arrive on belts, so one plain gear row and nine
+            // plain plate furnaces are built next to the two banded ones; no second cable,
+            // circuit, inserter or belt factory is planned.
             {
                 assertEquals(
                     mapOf(
-                        "copper-cable" to 1,
-                        "electronic-circuit" to 1,
+                        "copper-cable" to 3,
+                        "electronic-circuit" to 3,
                         "iron-gear-wheel" to 2,
                         "inserter" to 1,
                         "transport-belt" to 1,
                         "logistic-science-pack" to 9,
                         "copper-plate" to 3,
-                        "iron-plate" to 9,
+                        "iron-plate" to 11,
                     ),
                     machines,
                 )
             },
+            // the foundry band inserts its plate from the furnaces, so its row keeps no plate belt
+            {
+                assertEquals(
+                    setOf(Factory.FOUNDRY, Factory.ELECTRIC_FURNACE),
+                    foundryBand.machines.mapTo(mutableSetOf()) { it.factory },
+                )
+            },
+            {
+                assertEquals(
+                    setOf(ironPlate),
+                    foundryBand.links.mapTo(mutableSetOf()) { it.material },
+                )
+            },
+            { assertTrue(ironPlate in foundryBand.fullyInternalInputs) },
         )
     }
 }

@@ -153,14 +153,13 @@ internal class FluidLaneFeed(
             .distinctBy { it.material to it.drainTail to it.feedTail }
 
     /**
-     * The port tile the lane of [row] feeds [material] to (or drains it from) for [machine], or
-     * null when the machine's port of that flow is not reached by a lane: the port is taken, or the
-     * lane of that fluid found no room.
+     * The port tile a lane feeds [material] to (or drains it from) for [machine], or null when the
+     * machine's port of that flow is not reached by a lane: the port is taken, or the lane of that
+     * fluid found no room.
      */
     fun portFor(
-        row: Row,
         machine: PlacedMachine,
         material: Material,
         io: Io,
-    ) = model.assignedPort(row, machine, material, io)?.takeIf { laneFeeds[it] == material }
+    ) = model.assignedPort(machine, material, io)?.takeIf { laneFeeds[it] == material }
 }

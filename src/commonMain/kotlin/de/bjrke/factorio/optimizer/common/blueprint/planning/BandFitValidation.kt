@@ -2,18 +2,18 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning
 
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.fits
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowBeltPacking
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlanner
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.model.RecipeIndex
 
 /**
- * The recipe sets of the finished [rows] whose solid belts do not pack. `bandBeltFits` can only
- * count lanes while the band search runs, before the feed sides are known; this check runs the real
- * packer on the placed rows, so a band whose inputs end up on opposite sides is reported instead of
- * failing in the layout. A rejected group is rebuilt as its own rows.
+ * The recipe sets of the finished [rows] whose row cannot be placed. `bandBeltFits` can only count
+ * lanes while the band search runs, before the feed sides are known; this check asks the real row
+ * planner for the placed rows, so a band that fails to fit is reported instead of failing in the
+ * layout. The check covers each mixed row's packing with the finished feed sides and its placement:
+ * the shape solver must fit every machine beside its belts and leave room for the link inserters of
+ * its differently sized machines. A rejected group is rebuilt as its own rows.
  */
 internal fun failingBandGroups(
     rows: List<PlannedRow>,
@@ -34,19 +34,12 @@ internal fun failingBandGroups(
         )
     val planner = RowPlanner(plan, logistics)
     return buildSet {
-        for (row in rows) {
+        for (unit in planner.units) {
+            val row = unit.row
             if (row.links.isEmpty()) continue
-            val fits =
-                rowBeltPacking(
-                        row,
-                        plan.beltMaterials,
-                        logistics,
-                        plan::machineRate,
-                        planner::feedDirection,
-                    )
-                    .groups
-                    .fits()
-            if (!fits) add(row.productions.mapTo(mutableSetOf()) { it.index })
+            if (!planner.rowFits(unit.index)) {
+                add(row.productions.mapTo(mutableSetOf()) { it.index })
+            }
         }
     }
 }

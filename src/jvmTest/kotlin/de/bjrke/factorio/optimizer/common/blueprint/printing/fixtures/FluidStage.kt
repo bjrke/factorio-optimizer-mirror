@@ -10,6 +10,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.ImportExtension
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedSource
+import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.RowPlanner
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.placeRows
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.placerArea
@@ -25,12 +26,14 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 
 /**
  * A bare stage for a plan, built without [Layout] so a test can place an obstacle between row
- * placement and the fluid pass. [failures] is shared by the row placer, router and feeder.
+ * placement and the fluid pass. [givenRows] hands in rows it built itself — a mixed-size band the
+ * planner would not produce — instead of planning the plan's rows. [failures] is shared by the row
+ * placer, router and feeder.
  */
-internal class FluidStage(plan: BlueprintPlan) {
+internal class FluidStage(plan: BlueprintPlan, givenRows: List<Row>? = null) {
     val failures = mutableListOf<LayoutIssue>()
     val imports = ImportExtension()
-    val rows = RowPlanner(plan, logistics).planRows(failures)
+    val rows = givenRows ?: RowPlanner(plan, logistics).planRows(failures)
     val placer =
         LayoutPlacer(placerArea(rows), logistics).also {
             placeRows(it, rows, failures)

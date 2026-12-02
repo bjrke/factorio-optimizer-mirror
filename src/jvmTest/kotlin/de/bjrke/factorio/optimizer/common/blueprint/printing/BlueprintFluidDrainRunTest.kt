@@ -150,7 +150,7 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
         val machine = row.machines.single()
         val port =
             assertNotNull(
-                RowFluidLane().assignedPort(row, machine, petroleum, Io.OUTPUT),
+                RowFluidLane().assignedPort(machine, petroleum, Io.OUTPUT),
                 "the table assigns the byproduct no port",
             )
         val foreign = port.south()

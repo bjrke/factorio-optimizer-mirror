@@ -72,7 +72,7 @@ internal fun DirectFeedContext.build(): DirectFeed {
  * The shrink ratio of every forced material that a band did not take, when the band's whole-machine
  * need is what kept it out. A forced link is the seed of its own group and growth never adds a link
  * that does not fit, so an unbanded forced pair is over the budget itself. A material the group
- * dropped for another reason (a footprint or belt-row limit) is absent: shrinking would not help.
+ * dropped for another reason (a belt-row limit) is absent: shrinking would not help.
  */
 private fun DirectFeedContext.bandOverflow(
     candidates: List<FeedLink>,
@@ -260,7 +260,7 @@ private fun DirectFeedContext.targetRow(built: Map<FactoryProduction, Int>): Lis
  *
  * [forcedMaterials] are the materials whose delivered belt rate exceeds one lane; their links seed
  * the band search first, so the plan direct-feeds them instead of thinning every row.
- * [rejectedGroups] are the recipe sets the finished plan could not pack; they stay belted.
+ * [rejectedGroups] are the recipe sets the finished plan could not place; they stay belted.
  */
 internal fun directFeed(
     optimizationResult: OptimizationResult,

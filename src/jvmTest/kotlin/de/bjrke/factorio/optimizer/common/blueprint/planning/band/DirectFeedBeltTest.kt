@@ -18,20 +18,28 @@ class DirectFeedBeltTest : BaseGameCtxTest() {
 
     @Test
     fun aFluidLabelledRecipeSizesItsBeltRowByTheSolidProduct() {
-        // a cryogenic plant and an assembling machine share no row, so the quantum processor stays
-        // belted; the plan labels its production with the fluoroketone it also makes
+        // the quantum plant uses a fluid, so it cannot share a band with the cryogenic plant's
+        // railgun; the quantum processor stays belted. The plan labels its production with the
+        // fluoroketone it also makes, not with the processor it exports.
         val rail = production(railgunRecipe, Factory.CRYOGENIC_PLANT, amount = 0.15)
-        val quantum = production(quantumProcessorRecipe, material = fluoroketoneHot)
+        val quantum =
+            production(
+                quantumProcessorRecipe,
+                Factory.ELECTROMAGNETIC_PLANT,
+                material = fluoroketoneHot,
+            )
         val feed =
             directFeed(
                 optimizationResult(rail, quantum),
                 logistics = calculator(),
             )
 
-        // 0.3 quantum processors/s at one per machine craft needs nine machines, not the two the
-        // five-times-larger fluoroketone result would suggest
+        assertEquals(emptyList(), feed.rows.filter { it.links.isNotEmpty() })
+
+        // 0.6 quantum processors/s at 0.1 per electromagnetic-plant machine needs six machines, not
+        // the two the five-times-larger fluoroketone result would suggest
         assertEquals(
-            9,
+            6,
             feed.rows
                 .single { it.machines.first().recipe.recipe == quantumProcessorRecipe }
                 .machines

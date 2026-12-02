@@ -43,7 +43,6 @@ internal class RowTopology(plan: BlueprintPlan) {
     private val infos: List<RowInfo> =
         plan.rows.map { row ->
             val linked = row.links.mapTo(mutableSetOf()) { it.material }
-            val size = row.machines.first().factory.size
             RowInfo(
                 row = row,
                 // The topology keeps the whole-machine rates: they only rank producers and pick a
@@ -54,7 +53,7 @@ internal class RowTopology(plan: BlueprintPlan) {
                 beltMaterials = row.beltMaterials,
                 right =
                     FIRST_MACHINE_X +
-                        row.machines.size * size.width +
+                        row.machines.sumOf { it.factory.size.width } +
                         row.links.map { it.gap }.toSet().size - 1,
             )
         }
