@@ -118,7 +118,8 @@ and fluid-lane stages are in `lanes-fluids.md`.
 - `blueprint/placing/compaction/UndergroundStretcher.kt` — grows underground runs along their own
   straight surface run; its `RunGrowth` owns one run's budget, swallow rule and
   end sharing. It never swallows a machine port or a belt tile an inserter takes from
-  or drops onto, so a run cannot strand a row inserter or a pipe off its machine. The
+  or drops onto, so a run cannot strand a row inserter or a pipe off its machine, and an end
+  the inserter or port already takes from stays put instead of moving away from it. The
   ports are re-derived from the settled board (the plain pipes that touch a machine),
   not kept as coordinates, so a corridor shift cannot leave a stale tile; it grows only where a
   same-material full belt (or, at an exit, a splitter) still faces into the run past the swallowed
@@ -162,7 +163,8 @@ and fluid-lane stages are in `lanes-fluids.md`.
   final geometry. The pole comes from `PowerPole.forSelection`: none in space, the small pole for
   an early-game assembling machine 1 on Nauvis, the medium pole otherwise. A burner machine is
   unpowered (`MachineEntity.isPowered` follows `Factory.needsPower`), so a furnace or biochamber
-  row gets poles only for its inserters.
+  row gets poles only for its inserters. When no free tile is in reach it buries a belt under the
+  pole (see the trap below); `rowLayout` stretches the underground runs once more after this pass.
 - `blueprint/placing/special/BeltEndConnector.kt` — the label, infinity-chest and chest belt ends,
   their connector width/offset, and the chest circuit wires.
 - `blueprint/placing/routing/DeliveryRouter.kt` — routes the solid imports first and the produced
@@ -292,11 +294,19 @@ trusting this paragraph. The `./gradlew check` gate is described in
   widening the compact box without re-pinning the layouts. See `WIDE_ROUTE_MARGIN`
   (`RouteSearch.kt`).
 - **The underground stretcher must not swallow a belt an inserter takes from or drops
-  onto.** Only fluid ports were protected, so a run could grow under the last lane
-  tiles of a row and leave an inserter facing nothing; `inserterTiles` now protects
-  the one- or two-tile pickup/drop positions. Evidence: `utility-science-pack`'s
+  onto, and must not move an end it takes from.** Only fluid ports were protected, so a run could
+  grow under the last lane tiles of a row and leave an inserter facing nothing; `inserterTiles` now
+  protects the one- or two-tile pickup/drop positions. The same set guards the run's own ends: an
+  underground input or output an inserter picks from is a valid source, so growing that end away
+  would leave the pickup on the empty tunnel span. Evidence: `utility-science-pack`'s
   low-density-structure row after the electric-engine band split
-  (`UndergroundStretcherTest`, `realBlueprintsAreValid`).
+  (`UndergroundStretcherTest`, `realBlueprintsAreValid`), and the oil-refinery row whose
+  pole-buried run moved an input out from under its inserter.
+- **A pole can bury the last belt of the layout, so the stretcher runs again after power.** When no
+  free tile is in reach, `PowerPlacer.tunnelBeltUnderPole` turns a plain belt into a one-tile
+  underground run under the pole. That happens after compaction's last stretch, so `rowLayout`
+  stretches once more after `PowerPlacer.place()`. Without it the reported express-splitter layout
+  left `output (38,26) can still grow forward`. Evidence: `realBlueprintsAreValid`.
 - **Compaction can orphan a tunnel entrance by removing its feeding turn.** A
   horizontal corridor removes a plain belt in one column but not the next (the
   tunnel end is a wall), so the entrance slides onto the row of a belt that used to

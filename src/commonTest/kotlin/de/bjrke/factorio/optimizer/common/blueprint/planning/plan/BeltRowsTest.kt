@@ -3,7 +3,6 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.plan
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
-import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.test.assertAll
@@ -100,20 +99,20 @@ class BeltRowsTest : BaseGameCtxTest() {
     }
 
     /**
-     * A produced pair whose producers straddle the consumer gives the west feeder to the northern
-     * producer: the northern trunk comes down the open west corridor while the southern one loops
-     * around the east. For an eastbound lane the west feeder is the straight one.
+     * A produced pair whose producers straddle the consumer gives the west feeder to the more
+     * northern producer: the northern trunk comes down the open west corridor while the southern
+     * one loops around the east. For an eastbound lane the west feeder is the straight one.
      */
     @Test
     fun aNorthernProducerTakesTheWestStraightFeeder() {
         val north = Material("north")
         val south = Material("south")
-        val sides = mapOf(north to LineSide.NORTH, south to LineSide.SOUTH)
+        val order = mapOf(north to 0, south to 1)
 
         val packing =
             packing(
                 mapOf(north to 1.0, south to 5.0),
-                producerSides = sides,
+                producerOrder = order,
             )
         val mixed = packing.single { it.materials.size == 2 }
 
@@ -128,13 +127,13 @@ class BeltRowsTest : BaseGameCtxTest() {
     fun aWestboundPairKeepsTheNorthernProducerOnTheWestFeeder() {
         val north = Material("north")
         val south = Material("south")
-        val sides = mapOf(north to LineSide.NORTH, south to LineSide.SOUTH)
+        val order = mapOf(north to 0, south to 1)
 
         val packing =
             packing(
                 mapOf(north to 5.0, south to 1.0),
                 directions = mapOf(north to WEST, south to WEST),
-                producerSides = sides,
+                producerOrder = order,
             )
         val mixed = packing.single { it.materials.size == 2 }
 
@@ -144,17 +143,39 @@ class BeltRowsTest : BaseGameCtxTest() {
         )
     }
 
-    /** Producers on the same side say nothing about their routing, so the bulk material stays. */
+    /**
+     * Producers on the same side of the consumer still differ in how far their trunk has to travel:
+     * the more northern one takes the west feeder, so the more southern material is straight on a
+     * westbound lane even though the rate would have picked it as the turn.
+     */
     @Test
-    fun producersOnTheSameSideFallBackToTheBulkMaterial() {
-        val fast = Material("fast")
-        val slow = Material("slow")
-        val sides = mapOf(fast to LineSide.NORTH, slow to LineSide.NORTH)
+    fun aMoreSouthernProducerTakesTheStraightFeeder() {
+        val north = Material("north")
+        val south = Material("south")
+        val order = mapOf(north to 0, south to 1)
 
-        val packing = packing(mapOf(fast to 5.0, slow to 1.0), producerSides = sides)
+        val packing =
+            packing(
+                mapOf(north to 5.0, south to 1.0),
+                directions = mapOf(north to WEST, south to WEST),
+                producerOrder = order,
+            )
         val mixed = packing.single { it.materials.size == 2 }
 
-        assertEquals(listOf(fast, slow), mixed.materials)
+        assertEquals(listOf(south, north), mixed.materials)
+    }
+
+    /** Both producers north of the consumer: the more northern one still takes the west feeder. */
+    @Test
+    fun aMoreNorthernProducerTakesTheWestFeederWhenBothProducersAreNorth() {
+        val near = Material("near")
+        val far = Material("far")
+        val order = mapOf(near to 2, far to 0)
+
+        val packing = packing(mapOf(near to 5.0, far to 1.0), producerOrder = order)
+        val mixed = packing.single { it.materials.size == 2 }
+
+        assertEquals(listOf(far, near), mixed.materials)
     }
 
     @Test
@@ -282,7 +303,7 @@ class BeltRowsTest : BaseGameCtxTest() {
         imports: Set<Material> = emptySet(),
         pairCapacity: Double = 10.0,
         allowOverCapacityPairs: Boolean = true,
-        producerSides: Map<Material, LineSide> = emptyMap(),
+        producerOrder: Map<Material, Int> = emptyMap(),
     ) =
         packRowBelts(
             BeltPackRequest(
@@ -290,7 +311,7 @@ class BeltRowsTest : BaseGameCtxTest() {
                 directions = directions,
                 imports = imports,
                 allowOverCapacityPairs = allowOverCapacityPairs,
-                producerSides = producerSides,
+                producerOrder = producerOrder,
             ),
         )
 }

@@ -253,26 +253,19 @@ internal class RowTopology(plan: BlueprintPlan) {
 }
 
 /**
- * Which side of [unit] each produced material's producer row sits on, in the north-to-south [units]
- * order. A pair whose producers straddle the consumer gives its west feeder to the northern
- * producer: that trunk comes down the open west corridor, while the southern producer loops around
- * the east side. Imports have no producer row, so they keep the import rule.
+ * The north-to-south position of every produced material's producer row, in [units] order. A pair
+ * whose producers straddle the consumer gives its west feeder to the more northern producer, and so
+ * does a pair whose producer rows sit on the same side of the consumer: that trunk comes down the
+ * open west corridor, while the more southern producer loops around the east side. Imports have no
+ * producer row and keep the import rule.
  */
-internal fun producerSides(
-    units: List<RowUnit>,
-    plan: BlueprintPlan,
-    unit: RowUnit,
-): Map<Material, LineSide> {
-    val order = units.withIndex().associate { (index, rowUnit) -> rowUnit.row to index }
-    val consumer = order.getValue(unit.row)
+internal fun producerOrder(units: List<RowUnit>, plan: BlueprintPlan): Map<Material, Int> {
+    val layoutOrder = units.withIndex().associate { (position, unit) -> unit.index to position }
     return buildMap {
         for (material in plan.rows.flatMapTo(mutableSetOf()) { it.beltMaterials }) {
             val producer = plan.producerOf(material) ?: continue
-            val producerOrder = order[producer] ?: continue
-            when {
-                producerOrder < consumer -> put(material, LineSide.NORTH)
-                producerOrder > consumer -> put(material, LineSide.SOUTH)
-            }
+            val producerPosition = layoutOrder[plan.rows.indexOf(producer)] ?: continue
+            put(material, producerPosition)
         }
     }
 }

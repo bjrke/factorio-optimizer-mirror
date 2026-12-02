@@ -19,10 +19,10 @@ internal data class RowRates(
     val outputs: Map<Material, Double>,
     val laneCapacity: Double,
     /**
-     * Which side of this row each produced input's producer sits on. A spill-over merge gives the
-     * west feeder to the northern producer, matching `packRowBelts`.
+     * The north-to-south position of each produced input's producer row. A spill-over merge gives
+     * the west feeder to the more northern producer, matching `packRowBelts`.
      */
-    val producerSides: Map<Material, LineSide> = emptyMap(),
+    val producerOrder: Map<Material, Int> = emptyMap(),
 )
 
 /** One belt group and the fixed row beside the machines it was assigned to. */
@@ -32,8 +32,9 @@ internal data class BeltPlacement(val location: FixedBeltLocation, val group: Be
  * Assigns every belt group a row beside the machines. A topology-aware row puts a product on the
  * side of its consumer and an input on the side of its producer; each side holds at most two rows,
  * so an overflowing group first shares a lane with a pair that still fits and moves to the other
- * side only when no pair does. A row without producer/consumer rows keeps the rate-ranked layout
- * that stands for a single-row plan.
+ * side only when no pair does. A row that needs at most two belts gives each side one row, so both
+ * belts sit on the near rows; the far rows are only used from three belts on. A row without
+ * producer/consumer rows keeps the rate-ranked layout that stands for a single-row plan.
  */
 internal fun assignRowBelts(
     planner: RowPlanner,
@@ -67,6 +68,7 @@ private fun topologyPlacements(
     rates: RowRates,
 ): List<BeltPlacement> {
     val bySide = LineSide.entries.associateWith { mutableListOf<BeltGroup>() }
+    val perSide = if (used.size <= 2) 1 else MAX_BELT_ROWS_PER_SIDE
     val ordered =
         used.sortedWith(
             compareByDescending<BeltGroup> { group -> group.materials.any { it in rates.outputs } }
@@ -76,7 +78,7 @@ private fun topologyPlacements(
         )
     for (group in ordered) {
         val preferred = preferredSide(planner, unit, group, rates)
-        if (preferred != null && bySide.getValue(preferred).size < MAX_BELT_ROWS_PER_SIDE) {
+        if (preferred != null && bySide.getValue(preferred).size < perSide) {
             bySide.getValue(preferred) += group
             continue
         }
@@ -85,8 +87,7 @@ private fun topologyPlacements(
         if (preferred != null && mergeInto(bySide.getValue(preferred), group, rates)) {
             continue
         }
-        val available =
-            LineSide.entries.filter { bySide.getValue(it).size < MAX_BELT_ROWS_PER_SIDE }
+        val available = LineSide.entries.filter { bySide.getValue(it).size < perSide }
         val side = available.minByOrNull { bySide.getValue(it).size } ?: LineSide.SOUTH
         bySide.getValue(side) += group
     }
@@ -162,9 +163,9 @@ private fun mergeInto(
 }
 
 /**
- * The merged pair's material order. The candidate keeps the straight feeder unless one producer
- * sits north and the other south of the row: the northern producer then takes the west feeder,
- * which is the straight one for an eastbound pair and the turn for a westbound one.
+ * The merged pair's material order. The candidate keeps the straight feeder unless both rows have a
+ * producer position, in which case the more northern producer takes the west feeder, which is the
+ * straight one for an eastbound pair and the turn for a westbound one.
  */
 private fun mergedMaterials(
     candidate: BeltGroup,
@@ -173,15 +174,13 @@ private fun mergedMaterials(
 ): List<Material> {
     val candidateMaterial = candidate.materials.single()
     val material = group.materials.single()
-    val sides = rates.producerSides
+    val order = rates.producerOrder
+    val candidateOrder = order[candidateMaterial]
+    val materialOrder = order[material]
     val north =
-        when {
-            sides[candidateMaterial] == LineSide.NORTH && sides[material] == LineSide.SOUTH ->
-                candidateMaterial
-            sides[material] == LineSide.NORTH && sides[candidateMaterial] == LineSide.SOUTH ->
-                material
-            else -> null
-        }
+        if (candidateOrder != null && materialOrder != null) {
+            if (candidateOrder < materialOrder) candidateMaterial else material
+        } else null
     val reorder =
         north != null &&
             if (candidate.direction == EAST) north != candidateMaterial

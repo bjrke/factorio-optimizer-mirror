@@ -2,7 +2,6 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.plan
 
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
-import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import kotlin.math.max
@@ -93,11 +92,11 @@ internal data class BeltPackRequest(
     val imports: Set<Material>,
     val allowOverCapacityPairs: Boolean,
     /**
-     * Which side of the consumer each produced input's producer row sits on. A pair whose two
-     * producers straddle the row gives the west feeder to the north producer, because that trunk
+     * The north-to-south position of each produced input's producer row. A pair whose two producers
+     * sit on the same side still gives the west feeder to the more northern one, because that trunk
      * rounds the row there; imports and materials without an entry keep the rate choice.
      */
-    val producerSides: Map<Material, LineSide> = emptyMap(),
+    val producerOrder: Map<Material, Int> = emptyMap(),
 )
 
 /**
@@ -111,7 +110,8 @@ internal data class BeltPackRequest(
  * opposite direction. Two produced feeds from opposite directions stay separate: pairing them would
  * make one cross the row to reach a merge at the other end. A produced pair whose producers sit on
  * opposite sides of the consumer gives the west feeder to the northern producer
- * ([BeltPackRequest.producerSides]), so neither trunk has to cross the row to reach its merge.
+ * ([BeltPackRequest.producerOrder]), and so does a pair whose producer rows are both north or both
+ * south, so neither trunk has to cross the row to reach its merge.
  *
  * An over-capacity input is paired only when the request allows it: a single-recipe row that would
  * otherwise lose a belt row may accept a lane below the plan rate, and every machine of that row
@@ -193,9 +193,9 @@ private fun pairDirection(
 }
 
 /**
- * The feeder that enters the merge straight. An import never turns; a produced pair with one
- * producer north and one south gives the west feeder to the north producer (straight for an
- * eastbound lane, the turn for a westbound one); otherwise the bulk material is straight.
+ * The feeder that enters the merge straight. An import never turns; a produced pair gives the west
+ * feeder to the more northern producer (straight for an eastbound lane, the turn for a westbound
+ * one); otherwise the bulk material is straight.
  */
 private fun straightFeeder(
     a: Material,
@@ -206,14 +206,13 @@ private fun straightFeeder(
     val aImport = a in request.imports
     val bImport = b in request.imports
     if (aImport != bImport) return if (aImport) a else b
-    val sides = request.producerSides
-    val north =
-        when {
-            sides[a] == LineSide.NORTH && sides[b] == LineSide.SOUTH -> a
-            sides[a] == LineSide.SOUTH && sides[b] == LineSide.NORTH -> b
-            else -> null
-        }
-    if (north != null) return if (direction == EAST) north else if (north == a) b else a
+    val order = request.producerOrder
+    val aOrder = order[a]
+    val bOrder = order[b]
+    if (aOrder != null && bOrder != null) {
+        val north = if (aOrder < bOrder) a else b
+        return if (direction == EAST) north else if (north == a) b else a
+    }
     return if (request.rates.inputs.getValue(a) >= request.rates.inputs.getValue(b)) a else b
 }
 

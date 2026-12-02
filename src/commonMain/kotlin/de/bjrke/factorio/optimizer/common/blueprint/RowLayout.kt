@@ -91,6 +91,9 @@ internal fun rowLayout(
     val poleStats =
         if (powerPole == PowerPole.NONE) null else logistics.poles.getValue(powerPole.identifier)
     PowerPlacer(placer, imports.poleWestBound, powerPole, poleStats).place()
+    // a pole can claim a belt tile and bury the belt under itself, which is the last run the layout
+    // gains; stretch it along the plain belts on either side like every other run
+    UndergroundStretcher(placer).stretchAll()
     // compaction accepts a corridor only when the whole layout validates, so an earlier
     // error silently turns the pass off; surface it instead of shipping a broken layout
     failures += validateLayout(placer.placed)

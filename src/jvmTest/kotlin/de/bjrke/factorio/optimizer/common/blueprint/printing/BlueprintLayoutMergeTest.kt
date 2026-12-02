@@ -146,6 +146,53 @@ class BlueprintLayoutMergeTest : BaseGameCtxTest() {
             )
         }
 
+    /**
+     * The reported satellite layout pairs iron plate with electronic circuits under the radar row.
+     * Both producers sit south of the row; the rate put iron plate on the straight feeder and the
+     * circuit feed on the boxed-in turn tile. The more northern iron producer now takes the west
+     * feeder, and the two-belt row keeps both belts on the near rows, so the circuit merge sits
+     * between the north belt and the machines instead of on the crowded south edge.
+     */
+    @Test
+    fun theReportedSatelliteUrlUsesTheNearBeltsForItsProducedPair() {
+        val layout = layoutFromUrl("http://localhost:8080/#/1.0/satellite/L/1/1/50/-")
+        val belts = layout.entities.filterIsInstance<BeltEntity>()
+        val radars =
+            layout.entities.filterIsInstance<MachineEntity>().filter { it.recipe == "radar" }
+        val radarTop = radars.minOf { it.area.y }
+        val radarBottom = radars.maxOf { it.area.endY } - 1
+        val nearRows = radarTop - 4..radarBottom + 4
+        val mixed =
+            assertNotNull(
+                belts.firstOrNull { it.load.isMixed && it.area.y in nearRows },
+                "no mixed belt beside the radar row",
+            )
+        val product =
+            assertNotNull(
+                belts.firstOrNull { it.material == Material("radar") && it.area.y in nearRows },
+                "no radar product belt",
+            )
+
+        assertAll(
+            { assertEquals(emptyList(), layout.failures) },
+            { assertEquals(emptyList(), validateLayout(layout.entities)) },
+            {
+                assertEquals(
+                    radarTop - 2,
+                    mixed.area.y,
+                    "the produced pair is not on the near north row",
+                )
+            },
+            {
+                assertEquals(
+                    radarBottom + 2,
+                    product.area.y,
+                    "the product is not on the near south row",
+                )
+            },
+        )
+    }
+
     @Test
     fun theReportedProducedPairPutsItsNorthernProducerOnTheWestFeeder() {
         val layout = layoutFromUrl("http://localhost:8080/#/2.0/roboport/CFLSbmrv/1/1/50/-")

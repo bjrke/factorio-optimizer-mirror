@@ -1,7 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.plan
 
 import de.bjrke.factorio.optimizer.common.core.model.Direction
-import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
@@ -44,7 +43,7 @@ internal data class RowBeltPacking(
 
 /**
  * The belt packing of [row]: its external solid inputs and outputs at the plan's rates, each
- * input's feed direction, the imports, and which side of the row each producer sits on. Both the
+ * input's feed direction, the imports, and the north-to-south order of each producer row. Both the
  * row placer and the plan's final band check use this one function, so the check cannot disagree
  * with the belts the layout builds.
  */
@@ -54,7 +53,7 @@ internal fun rowBeltPacking(
     logistics: LogisticsCalculator,
     machineRate: (FactoryProduction) -> Double = { 1.0 },
     feedDirection: (Material) -> Direction? = { null },
-    producerSides: Map<Material, LineSide> = emptyMap(),
+    producerOrder: Map<Material, Int> = emptyMap(),
 ): RowBeltPacking {
     val linked = row.links.mapTo(mutableSetOf()) { it.material }
     val inputs = rowInputs(row.machines, machineRate) - row.fullyInternalInputs
@@ -68,7 +67,7 @@ internal fun rowBeltPacking(
                 directions = directions,
                 imports = inputs.keys - beltMaterials,
                 allowOverCapacityPairs = row.productions.size == 1,
-                producerSides = producerSides,
+                producerOrder = producerOrder,
             ),
         )
     return RowBeltPacking(inputs, outputs, groups)

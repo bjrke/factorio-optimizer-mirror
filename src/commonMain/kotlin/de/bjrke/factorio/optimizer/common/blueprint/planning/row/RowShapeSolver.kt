@@ -62,6 +62,7 @@ internal fun solveRowShape(
     belts: List<SolverBelt>,
     logistics: LogisticsCalculator,
     requireLinkRoom: Boolean = true,
+    nearOnly: Boolean = false,
 ): RowShape? {
     val bandHeight = row.machines.maxOf { it.factory.size.height }
     val bySide = belts.groupBy { it.side }
@@ -75,8 +76,8 @@ internal fun solveRowShape(
             belts.indices.filter { belt -> belts[belt].group.materials.any { it in needs[index] } }
         }
 
-    for (northSlots in slotOrders(north.size)) {
-        for (southSlots in slotOrders(south.size)) {
+    for (northSlots in slotOrders(north.size, nearOnly)) {
+        for (southSlots in slotOrders(south.size, nearOnly)) {
             val slots = slotsInInputOrder(belts, northSlots, southSlots)
             val domains = offsetDomains(row, bandHeight, neededBelts, belts, slots)
             if (domains.any { it.isEmpty() }) continue
@@ -122,15 +123,19 @@ private fun anyBeltCarries(needs: List<Set<Material>>, belts: List<SolverBelt>):
 /**
  * The lane pairs one side may hand its belts, most even first: the near row for a single belt, and
  * for two belts the near one before the far one, so the near belt of a uniform row stays the first
- * the packing listed. A side never gives two belts the same row.
+ * the packing listed. A side never gives two belts the same row. A row that needs at most two belts
+ * sets [nearOnly], so its one belt per side cannot fall back to the far row.
  */
-private fun slotOrders(count: Int): List<List<BeltSlot>> =
+private fun slotOrders(count: Int, nearOnly: Boolean): List<List<BeltSlot>> =
     when (count) {
         0 -> listOf(emptyList())
-        1 -> listOf(listOf(BeltSlot.NEAR), listOf(BeltSlot.FAR))
+        1 -> if (nearOnly) listOf(listOf(BeltSlot.NEAR)) else FAR_OR_NEAR
         2 -> listOf(listOf(BeltSlot.NEAR, BeltSlot.FAR), listOf(BeltSlot.FAR, BeltSlot.NEAR))
         else -> emptyList()
     }
+
+/** The single-belt slot orders, near first. */
+private val FAR_OR_NEAR = listOf(listOf(BeltSlot.NEAR), listOf(BeltSlot.FAR))
 
 /** The slot of every solver belt, keeping the [belts] order but reading each side's own rows. */
 private fun slotsInInputOrder(

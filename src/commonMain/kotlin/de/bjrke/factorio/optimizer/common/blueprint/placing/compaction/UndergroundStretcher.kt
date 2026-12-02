@@ -133,6 +133,9 @@ private class RunGrowth(
      * not already carry a tunnel of the same kind on the same axis.
      */
     private fun length(start: Coordinate, step: Coordinate): Int {
+        // an end an inserter or machine port already takes from stays put: moving it would leave
+        // that end on an empty tunnel span, and the inserter would lose its source
+        if (start in protected) return 0
         var count = 0
         while (count < budget && growsOne(start, step, count)) count++
         return count

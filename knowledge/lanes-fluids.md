@@ -20,9 +20,10 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
 - `blueprint/planning/row/RowBeltPlacement.kt` — assigns every `BeltGroup` to the fixed belt rows:
   a product faces its consumer, an input faces its producer, each side takes at most two rows, and
   an overflowing input shares a capacity-safe mixed belt on its preferred side before moving across.
-  The target row's product takes the far south row when an input also sits south, so it stays the
-  layout's southmost belt. A row without a producer/consumer row keeps the legacy rate-ranked
-  layout.
+  A row that needs at most two belts gives each side one row, so both take the **near** slot; the far
+  rows only appear from three belts on. The target row's product takes the far south row when an
+  input also sits south, so it stays the layout's southmost belt. A row without a producer/consumer
+  row keeps the legacy rate-ranked layout.
 - `blueprint/planning/row/RowPlanner.kt` — plans the machine rows (`Row` = `PlannedRow` +
   `Area` + `RowLanes` + machines, declared in `Row.kt`) and the bands: `planRows(failures)`
   returns the ordered rows and records capacity issues in the caller's list, and the lane
@@ -228,21 +229,31 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   `row.left - 2` for east-fed mixes and `row.right + 8` for west-fed ones. Getting the side wrong
   looks valid to a material-only check but side-loads the wrong lane; `validateLayout` uses
   `LaneLoad.laneAt` and should report a foreign side-load.
-- **A produced pair's west feeder follows the producer row side, not the rate.** When both inputs
-  are produced and their producer rows straddle the consumer, `RowPlanner.producerSides` marks the
-  north producer, and `packRowBelts` orders the pair so that material takes the west feeder: its
-  trunk comes down the open west corridor while the southern producer loops around the east side.
-  The lane direction then decides whether that is the straight or the turn feeder (eastbound:
-  straight, westbound: turn), and `mergeInto` applies the same order to a spill-over pair. Same-side
-  producers, imports and materials without a producer row keep the rate/import choice. Choosing by
-  rate put iron plate on the east turn feeder in the reported production-science
-  (`http://localhost:8080/#/1.0/production-science-pack/CFLSbmrv/1/1/50/-`), roboport
-  (`http://localhost:8080/#/2.0/roboport/CFLSbmrv/1/1/50/-`) and speed-module-3
+- **A produced pair's west feeder follows the producer row order, not the rate.** `RowTopology`
+  gives `RowPlanner` the north-to-south position of every material's producer row, and
+  `packRowBelts` puts the **more northern** producer on the west feeder: its trunk comes down the
+  open west corridor while the southern producer loops around the east side. This covers producers
+  that straddle the consumer and producers on the same side. The lane direction then decides whether
+  that is the straight or the turn feeder (eastbound: straight, westbound: turn), and `mergeInto`
+  applies the same order to a spill-over pair. Imports and materials without a producer row keep the
+  rate/import choice. Choosing by rate put iron plate on the east turn feeder in the reported
+  production-science (`http://localhost:8080/#/1.0/production-science-pack/CFLSbmrv/1/1/50/-`),
+  roboport (`http://localhost:8080/#/2.0/roboport/CFLSbmrv/1/1/50/-`) and speed-module-3
   (`http://localhost:8080/#/0.5/speed-module-3/CFLSbmrv/1/1/50/-`) layouts, and the router could not
-  reach it (`iron-plate … (no route)`). Evidence:
-  `aNorthernProducerTakesTheWestStraightFeeder`,
-  `aWestboundPairKeepsTheNorthernProducerOnTheWestFeeder`,
-  `theReportedProducedPairsRouteBothFeeds`.
+  reach it (`iron-plate … (no route)`). The satellite layout
+  (`http://localhost:8080/#/1.0/satellite/L/1/1/50/-`) is the same-side case: iron plate's producer
+  row is north of the electronic-circuit row, so the circuit feed is straight and iron plate turns.
+  Evidence: `aNorthernProducerTakesTheWestStraightFeeder`,
+  `aMoreSouthernProducerTakesTheStraightFeeder`, `aWestboundPairKeepsTheNorthernProducerOnTheWestFeeder`,
+  `theReportedProducedPairsRouteBothFeeds`, `theReportedSatelliteUrlUsesTheNearBeltsForItsProducedPair`.
+- **A row with at most two belts only uses its near rows.** The near belt is always the easier one to
+  reach, so `topologyPlacements` gives each side one group and `solveRowShape(nearOnly = true)` offers
+  no far slot. Two groups that both prefer the same side therefore split into the near north and the
+  near south row instead of near + far on one side; far rows are for rows needing three or more
+  belts. The satellite layout needs this: its radar row pairs iron plate with electronic circuits and
+  the mixed lane's merge then sits between the belt and the machines, not on the crowded south edge
+  where the circuit trunk could not route. Evidence:
+  `theReportedSatelliteUrlUsesTheNearBeltsForItsProducedPair`.
 - **A produced turn feeder on an outer lane feeds the merge from its open side; only an import or
   an inner lane U-turns.** The reported chemical-science URL paired an iron import with a produced
   plastic feed: the import anchored the lane east, so plastic became the turn feeder and the
