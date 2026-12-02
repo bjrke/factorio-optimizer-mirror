@@ -10,6 +10,7 @@ import de.bjrke.test.fireEvent
 import de.bjrke.test.key
 import de.bjrke.test.render
 import de.bjrke.test.screen
+import de.bjrke.test.withFakeTimers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import react.create
@@ -31,7 +32,7 @@ class IntermediateLimitInputTest : ComponentTest() {
         screen.getByTitle("Maximum intermediate materials built") as HTMLInputElement
 
     @Test
-    fun typingTheLimitDoesNotReportUntilTheEditIsCommitted() {
+    fun typingTheLimitDoesNotReportUntilTheEditsPause() = withFakeTimers {
         renderInput()
 
         fireEvent.change(input(), changeTo("2"))
@@ -42,9 +43,70 @@ class IntermediateLimitInputTest : ComponentTest() {
             { assertEquals("2", input().value) },
         )
 
-        fireEvent.blur(input())
+        runPending()
 
         assertEquals(listOf(2), changes)
+    }
+
+    @Test
+    fun aStepReportsTheLimitWithoutTheFieldLosingFocus() = withFakeTimers {
+        renderInput()
+
+        // the browser steps the native value and fires change, exactly like an ArrowUp press
+        fireEvent.change(input(), changeTo("11"))
+        runPending()
+
+        assertEquals(listOf(11), changes)
+    }
+
+    @Test
+    fun typingAgainReplacesThePendingReport() = withFakeTimers {
+        renderInput()
+
+        fireEvent.change(input(), changeTo("2"))
+        fireEvent.change(input(), changeTo("3"))
+        runPending()
+
+        assertEquals(listOf(3), changes)
+    }
+
+    @Test
+    fun typingTheCurrentLimitReportsNothing() = withFakeTimers {
+        renderInput()
+
+        fireEvent.change(input(), changeTo("10"))
+        runPending()
+
+        assertEquals(emptyList(), changes)
+    }
+
+    @Test
+    fun typingAValueTheCommitHasToClampReportsNothing() = withFakeTimers {
+        renderInput()
+
+        fireEvent.change(input(), changeTo("99"))
+        runPending()
+
+        assertEquals(emptyList(), changes)
+    }
+
+    @Test
+    fun aLimitChangedElsewhereDropsThePendingEdit() = withFakeTimers {
+        val rendered = renderInput()
+
+        fireEvent.change(input(), changeTo("7"))
+        rendered.rerender(
+            intermediateLimitInput.create {
+                value = 12
+                change = { changes += it }
+            },
+        )
+        runPending()
+
+        assertAll(
+            { assertEquals("12", input().value) },
+            { assertEquals(emptyList(), changes) },
+        )
     }
 
     @Test

@@ -206,12 +206,26 @@ whenever they apply.
 - Inner component `FC`s are `internal` so tests render them via
   `component.create { ... }`, not the `url...` wrappers (which drag in
   router/recipe context).
+- Debounced UI work is fired, not slept on: `withFakeTimers { render(...);
+  fireEvent.change(...); runPending() }` from `de.bjrke.test`
+  (`src/jsTest/kotlin/de/bjrke/test/FakeTimers.kt`) captures `setTimeout`/
+  `clearTimeout` and runs the pending callbacks, so a test asserts the report
+  without waiting and without a Promise (see the async trap below).
 - npm test deps: `implementation(npm("<pkg>", "<version>"))` in `jsTest`, refresh
   with `./gradlew kotlinUpgradeYarnLock`; run
   `./gradlew jsBrowserTest --tests "*MaterialSelectorTest*"`.
 
 ## Traps
 
+- **A `@Test` that returns a Promise is cleaned up before the Promise resolves.**
+  Kotlin's `@AfterTest` runs in a `finally` block as soon as the test function
+  returns, so `ComponentTest.cleanupRenderedComponents()` (and RTL's
+  auto-cleanup) unmounts a component rendered in the body while the Promise's
+  `.then` still runs: the assertions then see no DOM, a ref is `null`, and a
+  `setTimeout`/`delay` started in an effect or handler never reaches its
+  callback. Keep component tests synchronous and fire debounced work with
+  `withFakeTimers`; only a test that needs a real async boundary renders inside
+  the Promise (see `TextEditHistoryTest`).
 - **`gradlew` tests run with the project root as the working directory.** Tests
   that shell out can resolve repository files relative to
   `System.getProperty("user.dir")`.

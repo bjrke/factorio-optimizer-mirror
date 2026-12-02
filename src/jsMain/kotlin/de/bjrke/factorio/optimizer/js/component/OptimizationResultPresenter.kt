@@ -18,6 +18,7 @@ import react.dom.html.ReactHTML.div
 import react.dom.html.ReactHTML.input
 import react.dom.html.ReactHTML.span
 import react.useEffect
+import react.useRef
 import react.useState
 import web.cssom.Border
 import web.cssom.Color
@@ -29,6 +30,7 @@ import web.cssom.ch
 import web.cssom.px
 import web.cssom.rem
 import web.cssom.rgb
+import web.html.HTMLInputElement
 import web.html.InputType
 import web.html.checkbox
 import web.html.number
@@ -63,16 +65,30 @@ private val MIDDLE_BUTTON = MouseButton.AUXILIARY
 
 /**
  * The amount of one derived row value as an editable field. It shows `value × normalizeTarget` and
- * writes the URL only when the edit is committed (Enter or blur): a keystroke must neither replan
- * the factory nor rewrite the field's caret mid-number. A committed value the display cannot show
- * (empty, zero, or so large the product is not finite) is discarded and the field falls back.
+ * writes the URL once the edits pause ([REPORT_PAUSE_MS]) or when the edit is committed (Enter or
+ * blur): typing must neither replan the factory on every press nor rewrite the field's caret
+ * mid-number, while an arrow-key or spinner step must land without the field losing focus. A
+ * committed value the display cannot show (empty, zero, or so large the product is not finite) is
+ * discarded and the field falls back.
  */
 private val derivedNumberField =
     FC<DerivedNumberFieldProps>("derivedNumberField") { props ->
         val displayed = superRound(props.value * props.normalizeTarget).toString()
         val (text, setText) = useState(displayed)
-        // an icon click or another row changes the plan under the field: follow it
-        useEffect(displayed) { setText(displayed) }
+        // an icon click or another row changes the plan under the field: follow it, but keep text
+        // that already means the same number ("3" for 3.0) so the caret stays where the user put it
+        useEffect(displayed) {
+            if (text.toDoubleOrNull() != displayed.toDoubleOrNull()) setText(displayed)
+        }
+
+        fun report(candidate: String) {
+            val typed = candidate.toDoubleOrNull() ?: return
+            // a value with no plan scale (zero, or beyond the URL precision) waits for Enter or
+            // blur, which fall back instead of reporting it
+            if (validNormalizeTarget(typed / props.value) == null) return
+            if (typed == superRound(props.value * props.normalizeTarget)) return
+            props.edit(props.value / typed)
+        }
 
         fun commit() {
             val typed = text.toDoubleOrNull()
@@ -84,7 +100,11 @@ private val derivedNumberField =
             props.edit(props.value / typed)
         }
 
+        val element = useRef<HTMLInputElement>()
+        val scheduleReport = useDebouncedReport(element) { report(it) }
+
         input {
+            ref = element
             type = InputType.number
             min = "0"
             title = props.title
@@ -93,7 +113,10 @@ private val derivedNumberField =
                 if (props.wide) marginRight = 1.ch else marginRight = 0.25.rem
             }
             value = text
-            onChange = { setText(it.target.value) }
+            onChange = {
+                setText(it.target.value)
+                scheduleReport(it.target.value)
+            }
             onKeyDown = { event ->
                 if (event.key == "Enter") {
                     event.preventDefault()

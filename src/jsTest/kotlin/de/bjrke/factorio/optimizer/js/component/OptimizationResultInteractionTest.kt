@@ -18,6 +18,7 @@ import de.bjrke.test.assertAll
 import de.bjrke.test.changeTo
 import de.bjrke.test.fireEvent
 import de.bjrke.test.screen
+import de.bjrke.test.withFakeTimers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -106,19 +107,46 @@ class OptimizationResultInteractionTest :
     }
 
     @Test
-    fun typingABeltCountNeitherCommitsNorRewritesTheField() {
-        val result = optimizationResult(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1)
-        renderResult(result)
+    fun typingABeltCountReportsOnceTheEditsPause() = withFakeTimers {
+        renderResult(optimizationResult(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1))
 
+        val count = firstBeltInput().value.toDouble()
         fireEvent.change(firstBeltInput(), changeTo("2"))
         fireEvent.change(firstBeltInput(), changeTo("2.5"))
 
         assertAll(
-            // nothing is planned or pushed while the number is still being typed
+            // nothing is planned on the keystroke itself
             { assertEquals(emptyList(), normalizedTo) },
-            // the field keeps the typed text instead of re-formatting it to "2.0"
+            // the field keeps the typed text instead of re-formatting it mid-edit
             { assertEquals("2.5", firstBeltInput().value) },
         )
+
+        runPending()
+
+        assertEquals(count / 2.5, normalizedTo.single(), 0.001)
+    }
+
+    @Test
+    fun aBeltCountStepReportsWithoutTheFieldLosingFocus() = withFakeTimers {
+        renderResult(optimizationResult(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1))
+
+        val count = firstBeltInput().value.toDouble()
+        // an ArrowUp press or a spinner click steps the native value and fires change
+        fireEvent.change(firstBeltInput(), changeTo("${count + 1}"))
+        runPending()
+
+        assertEquals(count / (count + 1), normalizedTo.single(), 0.001)
+    }
+
+    @Test
+    fun typingTheShownCountReportsNothing() = withFakeTimers {
+        renderResult(optimizationResult(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1))
+
+        fireEvent.change(firstBeltInput(), changeTo(firstBeltInput().value))
+
+        runPending()
+
+        assertEquals(emptyList(), normalizedTo)
     }
 
     @Test
