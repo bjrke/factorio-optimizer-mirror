@@ -2,17 +2,11 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.compaction
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIndex
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.ConveyorEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MachineEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.isSingleMaterial
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
-import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.east
 import de.bjrke.factorio.optimizer.common.core.model.north
 import de.bjrke.factorio.optimizer.common.core.model.south
@@ -38,7 +32,7 @@ private fun alongTiles(orientation: SeamOrientation, tile: Coordinate) =
     else listOf(tile.north(), tile.south())
 
 /** The tiles across the corridor: branches or side-loads here would be broken by the shift. */
-private fun acrossTiles(orientation: SeamOrientation, tile: Coordinate) =
+internal fun acrossTiles(orientation: SeamOrientation, tile: Coordinate) =
     if (orientation == SeamOrientation.VERTICAL) listOf(tile.north(), tile.south())
     else listOf(tile.east(), tile.west())
 
@@ -65,95 +59,6 @@ private fun isRemovable(
         else -> false
     }
 }
-
-/**
- * A belt is spliceable when the run on both sides is the same material and direction, or when it is
- * a corner: the belt behind it feeds it straight and the tile ahead is a perpendicular belt of the
- * same material. Dropping the corner frees the row for the shift and lets the belt behind side-load
- * the lane that moved up. No belt may side-load into the cut tile. Anything other than a plain belt
- * next to it (a loader, an underground end, a machine) stops the corridor, so a shift can never
- * pull a belt off such a neighbor.
- *
- * A tunnel output right behind the belt is the one exception: removing the belt lands the output on
- * its tile, so the output takes over the feed and only the straight consumer ahead has to continue
- * the lane. That consumer may be a splitter, which takes items on its back.
- */
-private fun beltCuttable(
-    index: LayoutIndex,
-    tile: Coordinate,
-    belt: BeltEntity,
-    orientation: SeamOrientation,
-): Boolean {
-    for (side in acrossTiles(orientation, tile)) {
-        val other = index.at(side)
-        // a perpendicular belt facing into this tile would lose its side-load
-        if (other is ConveyorEntity && other.direction.step == tile - side) return false
-    }
-    val behind = index.at(tile - belt.direction.step)
-    val ahead = index.at(tile + belt.direction.step)
-
-    val takesFromBehind =
-        behind == null ||
-            behind is BeltEntity &&
-                behind.direction == belt.direction &&
-                belt.load.takesStraightFrom(behind.load)
-    val takesFromAhead =
-        ahead == null ||
-            ahead is BeltEntity &&
-                ahead.direction == belt.direction &&
-                ahead.load.takesStraightFrom(belt.load)
-
-    return when {
-        takesFromBehind && takesFromAhead -> true
-        replacedByTunnelOutput(behind, ahead, belt) -> true
-
-        // a corner into a perpendicular lane: drop the turn belt, the one behind it turns into the
-        // lane
-        else -> cornersIntoPerpendicularLane(behind, ahead, belt)
-    }
-}
-
-/**
- * Whether the belt behind turns into a perpendicular lane [belt] can feed: the lane head the shift
- * moves onto the corner keeps the feeder's lane frame, so a mixed feeder survives only when both
- * sides agree lane for lane. Material sets alone would splice a swapped corner and merge its lanes.
- */
-private fun cornersIntoPerpendicularLane(
-    behind: LayoutEntity?,
-    ahead: LayoutEntity?,
-    belt: BeltEntity,
-): Boolean =
-    behind is BeltEntity &&
-        behind.direction == belt.direction &&
-        behind.load.sameMaterialsAs(belt.load) &&
-        ahead is BeltEntity &&
-        ahead.direction != belt.direction &&
-        ahead.direction != belt.direction.opposite() &&
-        ahead.load.takesStraightFrom(behind.load)
-
-/**
- * Whether the tunnel output behind [belt] takes over its feed when a corridor removes it: the
- * output lands on the belt's tile and pours into [ahead], so the belt itself is redundant. The
- * output and the consumer must carry the belt's single material and face along the lane; a splitter
- * is a consumer because it takes items on its back.
- */
-private fun replacedByTunnelOutput(
-    behind: LayoutEntity?,
-    ahead: LayoutEntity?,
-    belt: BeltEntity,
-): Boolean =
-    behind is UndergroundBeltEntity &&
-        behind.io == Io.OUTPUT &&
-        behind.direction == belt.direction &&
-        behind.isSingleMaterial(belt.load.material) &&
-        belt.isSingleMaterial(behind.material) &&
-        when (ahead) {
-            is BeltEntity ->
-                ahead.direction == belt.direction && ahead.load.sameMaterialsAs(belt.load)
-            is SplitterEntity ->
-                ahead.direction == belt.direction && ahead.isSingleMaterial(behind.material)
-            else -> false
-        }
 
 /**
  * A pipe is spliceable only on a straight run: a pipe branching north/south (for a vertical seam),

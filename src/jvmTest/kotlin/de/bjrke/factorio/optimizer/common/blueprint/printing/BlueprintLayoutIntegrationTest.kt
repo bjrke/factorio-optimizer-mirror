@@ -661,6 +661,23 @@ class BlueprintLayoutUrlCompactionTest : BaseGameCtxTest() {
      * exit: the exit feeds a splitter directly, so the belt in front of it is spliceable. It was 64
      * rows tall while the seam and the tunnel stretch left that lone belt in place.
      */
+    /**
+     * The reported satellite layout kept row 69: its battery and low-density-structure lanes sit
+     * between a tunnel exit and the next run's input, and its circuit lane feeds a splitter
+     * straight from a belt. Both splices are removable now, so the layout drops from 95 to 92 rows.
+     */
+    @Test
+    fun theReportedSatelliteUrlCompactsItsTunnelRunRow() {
+        val layout = layoutFromUrl("http://localhost:8080/#/1.0/satellite/L/1/1/50/-")
+        val (_, height) = layout.dimension
+
+        assertAll(
+            { assertEquals(emptyList(), layout.failures) },
+            { assertEquals(emptyList(), validateLayout(layout.entities)) },
+            { assertTrue(height <= 92, "layout is still $height rows tall") },
+        )
+    }
+
     @Test
     fun theReportedStackedLogisticScienceUrlCompactsItsTunnelExitRow() {
         val layout =

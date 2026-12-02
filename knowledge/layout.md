@@ -153,11 +153,12 @@ and fluid-lane stages are in `lanes-fluids.md`.
   orientations and alternates the axis after every applied corridor, falling back to the
   other when the preferred one has none.
 - `blueprint/placing/compaction/LayoutCompaction.kt` — seam compaction over a `LayoutIndex`;
-  `SeamGrid.kt` owns the removable-run grid and its `SeamSearch` dynamic program; a belt is
-  spliceable when both sides of the cut continue it, when it is a corner, or when a same-material
-  tunnel output behind it takes over its feed (`beltCuttable`); `CorridorShift` (in
-  `LayoutCompaction.kt`) cuts one corridor and moves the far side; `shrinks` compares the
-  candidate's `layoutExtent`, never a second tile grid. `UndergroundSpans.kt` walls off
+  `SeamGrid.kt` owns the removable-run grid and its `SeamSearch` dynamic program; `SeamSplices.kt`
+  holds the belt splice rule (`beltCuttable`): both sides of the cut continue it, it is a corner, or
+  a same-material tunnel output behind it takes over a feed into a belt, splitter or the next run's
+  input, and the last belt before a splitter or an input is a splice when the belt behind it feeds;
+  `CorridorShift` (in `LayoutCompaction.kt`) cuts one corridor and moves the far side; `shrinks`
+  compares the candidate's `layoutExtent`, never a second tile grid. `UndergroundSpans.kt` walls off
   a tunnel's span when the seam runs along it, so both ends stay on the same side.
 - `blueprint/placing/special/PowerPlacer.kt` — pole coverage and pole-wire neighbours over the
   final geometry. The pole comes from `PowerPole.forSelection`: none in space, the small pole for
@@ -361,6 +362,18 @@ trusting this paragraph. The `./gradlew check` gate is described in
   `aBeltBeforeATunnelOutputIsDroppedWhenTheOutputFeedsItsSplitter`,
   `aTunnelOutputOnlyReplacesABeltOfItsOwnMaterial`,
   `theReportedStackedLogisticScienceUrlCompactsItsTunnelExitRow`.
+- **A belt between a tunnel output and the next run's input is a splice, and so is the last belt
+  before a splitter.** The satellite layout kept its row 69 because the battery and LDS lanes are
+  `output → belt → input`: the output can feed the next entrance directly, which `validateLayout`
+  already accepts, but `beltCuttable` only took a plain belt or a splitter ahead. Dropping the belt
+  also makes the entrance land directly under the exit. Separately, a plain feeder behind the last
+  belt before a splitter can feed that splitter on its back after the shift, so that belt is
+  redundant too; the rule needed a real feeder behind (no `null`), because a belt with nothing behind
+  it was never feeding the splitter. Evidence:
+  `aBeltBetweenATunnelOutputAndTheNextInputIsDropped`,
+  `aNextRunInputMustCarryTheTunnelOutputsMaterial`,
+  `aBeltBeforeASplitterIsDroppedWhenItsFeederContinues`,
+  `theReportedSatelliteUrlCompactsItsTunnelRunRow`.
 - **A buried entrance does not feed the tile it faces.** `validateMaterials`
   treated every conveyor as feeding the tile ahead, so an underground belt input
   looked like it side-loaded a belt standing above its tunnel span. In the reported
