@@ -122,8 +122,13 @@ and fluid-lane stages are in `lanes-fluids.md`.
   `directionBetween` is the compass helper on the model (`core/model/Tile.kt`).
 - `blueprint/placing/compaction/UndergroundStretcher.kt` — grows underground runs along their own
   straight surface run; its `RunGrowth` owns one run's budget, swallow rule and
-  end sharing. It never swallows a machine port or a belt tile an inserter takes from
-  or drops onto, so a run cannot strand a row inserter or a pipe off its machine, and an end
+  end sharing. It first calls `UndergroundMerger` (`UndergroundMerger.kt`) on the whole straight lane,
+  which re-lays the tunneled span of one material/direction as the fewest runs that keep every
+  foreign tile buried and surfaces the rest, across plain belts/pipes between the runs too. The
+  merge is one decision per lane and every merged run is at its reach, so the following stretch
+  cannot undo it; the merge is skipped when compaction is skipped (`rowLayout` passes
+  `merge = canOptimize`). `RunGrowth` never swallows a machine port or a belt tile an inserter takes
+  from or drops onto, so a run cannot strand a row inserter or a pipe off its machine, and an end
   the inserter or port already takes from stays put instead of moving away from it. The
   ports are re-derived from the settled board (the plain pipes that touch a machine),
   not kept as coordinates, so a corridor shift cannot leave a stale tile; it grows only where a
@@ -381,6 +386,16 @@ trusting this paragraph. The `./gradlew check` gate is described in
   `aNextRunInputMustCarryTheTunnelOutputsMaterial`,
   `aBeltBeforeASplitterIsDroppedWhenItsFeederContinues`,
   `theReportedSatelliteUrlCompactsItsTunnelRunRow`.
+- **Two max-reach runs that meet end to end cannot be merged by growing them, so the lane is
+  re-laid once.** The splice above left the satellite battery/LDS lanes as `output 66 → input 67`
+  with both runs at the fast belt's reach (7). The stretcher has no budget left, and a corridor
+  cannot remove the end tiles, so rows 66/67 stayed. `UndergroundMerger` now re-lays the whole
+  chain: it keeps every tile a foreign entity stands on strictly inside a run, places the fewest
+  reach-sized runs centred on them, and surfaces the free outer tiles. In the satellite lane that
+  is one run `63→70` per column plus surface belts at 59–62 and 71–74; the freed rows 66/67 then
+  compact away (92→90 rows) and the four ends per column become two. The merge must stay one
+  decision per lane, before the stretch: doing it per run, after stretching, makes the two steps
+  undo each other. Evidence: `UndergroundMergerTest`, `theReportedSatelliteUrlCompactsItsTunnelRunRow`.
 - **A buried entrance does not feed the tile it faces.** `validateMaterials`
   treated every conveyor as feeding the tile ahead, so an underground belt input
   looked like it side-loaded a belt standing above its tunnel span. In the reported

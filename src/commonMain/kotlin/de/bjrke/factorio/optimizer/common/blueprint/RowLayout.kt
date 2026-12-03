@@ -83,7 +83,7 @@ internal fun rowLayout(
     // below; revisit if report-only failures become common
     val canOptimize = failures.isEmpty()
     if (canOptimize) importTrimmer.trim()
-    UndergroundStretcher(placer).stretchAll()
+    UndergroundStretcher(placer).stretchAll(merge = canOptimize)
     // the fluid drains set the shared output column the product connector joins later
     outputColumn.place()
     if (canOptimize) compactionPass.compact()
@@ -95,7 +95,7 @@ internal fun rowLayout(
     powerPlacer.place(wire = false)
     // a pole can claim a belt tile and bury the belt under itself, which is the last run the layout
     // gains; stretch it along the plain belts on either side like every other run
-    UndergroundStretcher(placer).stretchAll()
+    UndergroundStretcher(placer).stretchAll(merge = canOptimize)
     // the stretcher rewrites the placed list, so wire the poles against the final entity numbers
     if (poleStats != null) powerPlacer.wirePoles()
     // compaction accepts a corridor only when the whole layout validates, so an earlier

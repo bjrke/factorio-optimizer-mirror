@@ -5,7 +5,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InserterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MachineEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MarkerEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
@@ -19,22 +18,26 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.rangeOf
 import de.bjrke.factorio.optimizer.common.blueprint.layout.undergroundOutputOf
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Io.INPUT
-import de.bjrke.factorio.optimizer.common.core.model.east
 import de.bjrke.factorio.optimizer.common.core.model.manhattanDist
 
 /**
- * Grows underground runs along their own straight surface run, up to the tier's reach. It runs
- * after all feeding and before electricity, so it may rewrite belts and pipes; a run only grows by
- * swallowing the plain belts/pipes of its own material that already continue it.
+ * Grows underground runs along their own straight surface run, up to the tier's reach, and merges
+ * the runs of one lane before growing them. It runs after all feeding and before electricity, so it
+ * may rewrite belts and pipes; a run only grows by swallowing the plain belts/pipes of its own
+ * material that already continue it, and the merger first re-lays each chain as one run per
+ * crossing rather than one run per obstacle. The merge runs before the stretch so a merged run is
+ * already at its reach and the stretch cannot undo it.
  */
 internal class UndergroundStretcher(private val placer: LayoutPlacer) {
 
-    fun stretchAll() {
+    /** Grows every run, and when [merge] is set first re-lays each tunneled lane as few runs. */
+    fun stretchAll(merge: Boolean = true) {
         val protected = portTiles() + inserterTiles()
+        if (merge) UndergroundMerger(placer).mergeChains(protected)
         for (input in
             placer.placed.filterIsInstance<UndergroundEntity>().filter { it.io == INPUT }) {
             // the import connector is a fixed marker or chest, not a route to stretch
-            if (isConnectorTunnel(input)) continue
+            if (placer.isConnectorTunnel(input)) continue
             stretchRun(input, protected)
         }
     }
@@ -64,15 +67,6 @@ internal class UndergroundStretcher(private val placer: LayoutPlacer) {
                 if (placer.entityAt(neighbor) is PipeEntity) add(neighbor)
             }
         }
-    }
-
-    /**
-     * Whether [input] is the buried run of a fixed belt connector: its first tile after the input
-     * is the connector's label or inserter, not a plain belt the run could swallow.
-     */
-    private fun isConnectorTunnel(input: UndergroundEntity): Boolean {
-        val after = placer.entityAt(input.area.topLeft.east())
-        return after is MarkerEntity || after is InserterEntity
     }
 
     private fun stretchRun(input: UndergroundEntity, protected: Set<Coordinate>) {

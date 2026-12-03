@@ -21,6 +21,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertNonN
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertOneBeltSourcePerMaterial
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertUndergroundRunsAreStretched
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.layoutFromUrl
+import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.manhattanDist
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.copperCable
@@ -643,17 +644,41 @@ class BlueprintLayoutUrlCompactionTest : BaseGameCtxTest() {
     /**
      * The reported satellite layout kept row 69: its battery and low-density-structure lanes sit
      * between a tunnel exit and the next run's input, and its circuit lane feeds a splitter
-     * straight from a belt. Both splices are removable now, so the layout drops from 95 to 92 rows.
+     * straight from a belt. Both splices are removable now. The two runs of each lane still met end
+     * to end at max reach; merging each pair into one run frees rows 66/67, so the layout drops
+     * from 95 to 90 rows and the merge itself loses four underground ends.
      */
     @Test
     fun theReportedSatelliteUrlCompactsItsTunnelRunRow() {
         val layout = layoutFromUrl("http://localhost:8080/#/1.0/satellite/L/1/1/50/-")
         val (_, height) = layout.dimension
+        val crossing =
+            layout.entities.filterIsInstance<UndergroundBeltEntity>().filter {
+                it.area.x in setOf(27, 28) && it.area.y in 60..70
+            }
+        val pairs =
+            listOf(27, 28).associateWith { column ->
+                crossing.filter { it.area.x == column }.sortedBy { it.area.y }
+            }
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
-            { assertTrue(height <= 92, "layout is still $height rows tall") },
+            { assertTrue(height <= 90, "layout is still $height rows tall") },
+            {
+                assertEquals(
+                    emptyList(),
+                    crossing.filter { it.area.y in 66..67 },
+                    "the old run ends still stand between the crossings",
+                )
+            },
+            {
+                pairs.forEach { (_, ends) ->
+                    assertEquals(2, ends.size, "a lane is not one run across the crossings")
+                    assertEquals(Io.INPUT, ends.first().io)
+                    assertEquals(Io.OUTPUT, ends.last().io)
+                }
+            },
         )
     }
 
