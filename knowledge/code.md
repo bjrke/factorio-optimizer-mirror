@@ -194,10 +194,10 @@ Package sizes (files, verified 2026-11-30). The budget rule lives in
 | game.selection | 4 |
 | model | 4 |
 | optimize | 3 |
-| blueprint | 1 |
+| blueprint | 2 |
 | blueprint.layout | 11 |
 | blueprint.layout.entity | 5 |
-| blueprint.layout.validation | 5 |
+| blueprint.layout.validation | 8 |
 | blueprint.planning | 3 |
 | blueprint.planning.plan | 6 |
 | blueprint.planning.row | 13 |
@@ -262,7 +262,7 @@ other.
 | `blueprint` | `blueprint.layout`, `blueprint.layout.validation`, the placing stages, `blueprint.planning.{plan,row}`, `blueprint.printing.{model,output,inspection}`, `game.prototype` | `blueprint.printing.json`, `optimize` (the optimizer stays out) |
 | `blueprint.layout` | `blueprint.layout.entity`, `core.model`, `game.prototype` | `optimize`, `blueprint`, the stages above |
 | `blueprint.layout.entity` | `core.model`, `game.prototype` | everything else |
-| `blueprint.layout.validation` | `blueprint.layout`, `blueprint.layout.entity`, `core.model` | `blueprint` and above |
+| `blueprint.layout.validation` | `blueprint.layout`, `blueprint.layout.entity`, `core.model`, `util` | `blueprint` and above |
 | `blueprint.planning` | `blueprint.planning.{band,plan,row}`, `core.model`, `game.production`, `game.prototype`, `model`, `util` | `layout` (it builds a plan, not a grid), the placing/printing stages |
 | `blueprint.planning.plan` | `core.model`, `game.prototype`, `model` | `layout`, `blueprint` |
 | `blueprint.planning.row` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.placing.route`, `blueprint.planning.plan`, `core.model`, `game.prototype`, `model`, `util` | `routing`, `blueprint` |

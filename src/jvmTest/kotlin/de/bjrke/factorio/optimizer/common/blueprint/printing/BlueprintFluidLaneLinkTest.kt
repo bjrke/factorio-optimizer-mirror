@@ -13,7 +13,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedSource
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FIRST_MACHINE_X
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidNetworkProblems
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.layoutFromUrl
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
@@ -67,7 +66,6 @@ class BlueprintFluidLaneLinkTest : BaseGameCtxTest() {
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
-            { assertEquals(emptyList(), fluidNetworkProblems(layout.entities)) },
         )
     }
 
@@ -162,7 +160,6 @@ class BlueprintFluidLaneLinkTest : BaseGameCtxTest() {
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
-            { assertEquals(emptyList(), fluidNetworkProblems(layout.entities)) },
             // the fluid marker ends on the same east-aligned import column as the solid marker
             { assertEquals(coalMarker.area.x, gasMarker.area.x) },
             {
@@ -202,7 +199,6 @@ class BlueprintFluidLaneLinkTest : BaseGameCtxTest() {
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
-            { assertEquals(emptyList(), fluidNetworkProblems(layout.entities)) },
             {
                 assertEquals(
                     solidMarkers.map { it.area.x }.distinct(),

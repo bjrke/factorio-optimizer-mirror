@@ -16,7 +16,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedSource
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineEdge
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.FluidStage
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidNetworkProblems
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.logistics
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
@@ -281,7 +280,6 @@ class RowFluidLaneTest : BaseGameCtxTest() {
                 )
             },
             { assertEquals(emptyList(), validateLayout(stage.placer.placed)) },
-            { assertEquals(emptyList(), fluidNetworkProblems(stage.placer.placed)) },
         )
     }
 

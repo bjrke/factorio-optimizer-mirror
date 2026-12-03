@@ -11,8 +11,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.usesFluid
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FIRST_MACHINE_X
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.NORTH_MARGIN
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertEveryFluidPortIsPlumbed
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidNetworkProblems
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.layoutFromUrl
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
@@ -263,7 +261,6 @@ class BlueprintFluidPortLayoutTest : BaseGameCtxTest() {
                 { assertElectrolyteIngredients(layout, plants, listOf(heavyOil, holmiumSolution)) },
                 { assertEquals(emptyList(), layout.failures) },
                 { assertEquals(emptyList(), validateLayout(layout.entities)) },
-                { assertEveryFluidPortIsPlumbed(layout) },
                 { assertEquals(emptyList(), seamPipes, "a pipe stands between the plants") },
                 {
                     assertEquals(
@@ -299,7 +296,6 @@ class BlueprintFluidPortLayoutTest : BaseGameCtxTest() {
             },
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
-            { assertEveryFluidPortIsPlumbed(layout) },
         )
     }
 
@@ -330,8 +326,6 @@ class BlueprintFluidPortLayoutTest : BaseGameCtxTest() {
             assertAll(
                 { assertEquals(emptyList(), layout.failures, url) },
                 { assertEquals(emptyList(), validateLayout(layout.entities)) },
-                { assertEquals(emptyList(), fluidNetworkProblems(layout.entities)) },
-                { assertEveryFluidPortIsPlumbed(layout) },
                 { assertEquals(emptyList(), mixedRows, "$url mixes electromagnetic plants") },
             )
         }

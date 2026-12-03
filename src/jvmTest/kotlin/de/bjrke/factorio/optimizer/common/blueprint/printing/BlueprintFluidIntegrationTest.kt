@@ -1,9 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.printing
 
-import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertEveryFluidPortIsPlumbed
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidNetworkProblems
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.lubricant
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
@@ -16,9 +13,8 @@ import kotlin.test.assertEquals
 class BlueprintFluidIntegrationTest : BaseGameCtxTest() {
 
     /**
-     * One layout per target feeds both fluid checks: plumbing validity and network connectivity.
-     * Only the fluid findings count here, because `utility-science-pack` has a pre-existing belt
-     * side-load.
+     * One layout per target feeds the finished-layout checks: plumbing validity, network
+     * connectivity and every fluid port. The failures list carries all of them.
      */
     @Test
     fun realBlueprintsHaveValidPlumbingAndConnectedNetworks() =
@@ -35,16 +31,7 @@ class BlueprintFluidIntegrationTest : BaseGameCtxTest() {
             "petroleum-gas",
         ) { target ->
             val layout = Layout(target)
-            val plumbing =
-                validateLayout(layout.entities).filter {
-                    it.message.contains("fluid") || it.message.contains("unpaired")
-                }
-            assertAll(
-                { assertEquals(emptyList(), layout.failures) },
-                { assertEquals(emptyList(), plumbing) },
-                { assertEquals(emptyList(), fluidNetworkProblems(layout.entities)) },
-                { assertEveryFluidPortIsPlumbed(layout) },
-            )
+            assertEquals(emptyList(), layout.failures)
         }
 
     @Test

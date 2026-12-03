@@ -249,6 +249,26 @@ class LayoutValidationTransportTest : BaseGameCtxTest() {
         )
     }
 
+    /**
+     * A belt tile may hold both lanes of its own materials, but a second material may not pour into
+     * one of its lanes: that merge would discard the lane already there.
+     */
+    @Test
+    fun twoMaterialsDoNotMergeIntoOneSingleMaterialBelt() {
+        val entities: List<LayoutEntity> =
+            listOf(
+                belt(0, 1, material = ironOre),
+                belt(1, 1, material = ironOre),
+                belt(1, 0, material = ironPlate, direction = Direction.SOUTH),
+            )
+
+        val errors = validateLayout(entities)
+        assertTrue(
+            errors.any { "foreign side-load" in it.message },
+            errors.joinToString { it.message },
+        )
+    }
+
     @Test
     fun aMixedSplitterChecksBothOfItsOutputs() {
         val mixed = LaneLoad.mixed(left = ironOre, right = ironPlate)

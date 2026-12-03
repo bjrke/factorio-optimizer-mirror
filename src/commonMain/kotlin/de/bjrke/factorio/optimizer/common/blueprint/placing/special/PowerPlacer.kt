@@ -40,11 +40,16 @@ internal class PowerPlacer(
     private val wireReach = stats?.wireReach ?: 0.0
     private val wireReachSq = wireReach * wireReach
 
-    fun place() {
+    /**
+     * Places the poles and, unless [wire] is false, wires them. A caller that still moves entities
+     * afterwards passes false and calls [wirePoles] against the final list, because the entity list
+     * position is the blueprint's `entity_number`.
+     */
+    fun place(wire: Boolean = true) {
         if (pole == PowerPole.NONE) return
         requireNotNull(stats) { "${pole.identifier} has no electric-pole prototype" }
         placePoles()
-        wirePoles()
+        if (wire) wirePoles()
     }
 
     /**
@@ -255,10 +260,17 @@ internal class PowerPlacer(
 
     /**
      * Wires every pair of poles within reach. A blueprint does not rebuild pole wires on its own,
-     * so they have to be part of it.
+     * so they have to be part of it. It runs again after the final stretch because the underground
+     * stretcher reorders the placed entities, which changes every pole's blueprint entity number.
      */
-    private fun wirePoles() {
+    fun wirePoles() {
         val poles = placer.placed.withIndex().filter { it.value is PoleEntity }
+        // a previous wiring pass used the old list order; rebuild the lists from this one
+        for ((index, entity) in poles) {
+            val pole = entity as PoleEntity
+            if (pole.neighbors.isNotEmpty())
+                placer.replaceAt(index, pole.copy(neighbors = emptyList()))
+        }
         for (i in poles.indices) {
             for (j in i + 1 until poles.size) {
                 val a = poles[i]

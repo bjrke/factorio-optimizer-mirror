@@ -10,7 +10,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedSource
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertNoLoaderOverTunnel
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.layoutFromUrl
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.gear
@@ -59,7 +58,6 @@ class BlueprintProductRowTest : BaseGameCtxTest() {
             { assertNotNull(outputLoader.firstOrNull(), "no target output loader") },
             { assertEquals(emptyList(), foreignOnRow, "a foreign belt runs on the product row") },
             { assertEquals(emptyList(), eastOfLoader, "a belt runs east of the output loader") },
-            { assertNoLoaderOverTunnel(layout) },
             {
                 assertEquals(
                     emptyList(),

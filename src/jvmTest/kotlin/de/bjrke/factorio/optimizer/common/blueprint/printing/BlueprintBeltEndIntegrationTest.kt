@@ -3,10 +3,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.printing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.ChestEntity
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertConnectedUndergroundBelts
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertNoOverlap
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertNonNegativeOrigin
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertPolesCoverAndConnect
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.chestMarkers
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.test.assertAll
@@ -27,7 +24,6 @@ class BlueprintBeltEndIntegrationTest : BaseGameCtxTest() {
             val layout = Layout("electronic-circuit", beltEnd = beltEnd)
             assertAll(
                 { assertEquals(emptyList(), layout.failures) },
-                { assertNoOverlap(layout.blueprint.entities) },
                 { assertNonNegativeOrigin(layout.blueprint.entities) },
             )
         }
@@ -40,11 +36,8 @@ class BlueprintBeltEndIntegrationTest : BaseGameCtxTest() {
     fun realChestMarkerBlueprintsHaveConnectedBeltsAndPower() =
         assertTable(chestMarkers) { beltEnd ->
             val layout = Layout("advanced-circuit", beltEnd = beltEnd)
-            val entities = layout.blueprint.entities
             assertAll(
                 { assertEquals(emptyList(), layout.failures) },
-                { assertConnectedUndergroundBelts(entities) },
-                { assertPolesCoverAndConnect(entities) },
             )
         }
 

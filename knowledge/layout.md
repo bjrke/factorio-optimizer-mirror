@@ -25,16 +25,21 @@ after the other routes so it can go around them, the import trim before the
 underground stretch, compaction before the poles. `blueprint/layout/validation` also
 requires every routed underground belt end to connect through a same-material
 belt or the previous run (an output end may feed the next input directly), every
-splitter to be fed on its back face, and no belt to circle back into itself
-(`LayoutValidationFlow.kt`); compaction rejects a corridor that would leave an
+splitter to be fed on its back face, no belt to circle back into itself
+(`LayoutValidationFlow.kt`), no loader standing above a tunnel span, and every
+fluid network to end at a source, a machine output or a drain
+(`LayoutValidationFluid.kt`); compaction rejects a corridor that would leave an
 entrance or exit orphaned (connector ends are recognized by their 2/4-tile partner
-pattern).
+pattern). After power placement `rowLayout` also runs `validatePower` (every
+powered entity in a pole supply area, every pole wired into one network), and
+`LayoutValidationPorts.kt` checks that every fluid port of a plan machine holds a
+pipe. Both append to the same `LayoutIssue` list.
 `LayoutResult.layoutDump()` is the one read-back of a finished layout
 (`LayoutDump`: placed `LayoutEntity`s plus `LayoutIssue`s, each a message with the `Area` it
 blames); row-budget and target-output
-failures, route failures and any `validateLayout` errors of the finished layout share that list,
-so a pre-existing error that switches compaction off is reported instead of silently shipping an
-uncompacted layout. `LayoutResult.issues` exposes the same list to the web preview, which draws a red
+failures, route failures, `validateLayout` errors and the finished layout's port/power errors share
+that list, so a pre-existing error that switches compaction off is reported instead of silently
+shipping an uncompacted layout. `LayoutResult.issues` exposes the same list to the web preview, which draws a red
 box over every issue's area and shows the message on hover. The CLI's `--layout` renders the dump
 and the `jvmTest` suites assert
 on it through the `Layout` fixture in

@@ -128,11 +128,10 @@ whenever they apply.
   `Layout` fixture is not the answer: a shared cache is not safe once suites run in
   parallel.
 - **A belt fed by several materials is only a merge when its own lanes cannot hold
-  them.** `assertNoMergingBelts` takes the `LaneLoad` of every belt tile
-  (`layout.beltLoads`) next to `layout.beltMaterials`: a planned mixed input belt
-  joins two single-material lanes on purpose, while a merge into an occupied lane
-  stays a failure. Passing materials alone flagged the mixed rows of
-  `utility-science-pack`.
+  them.** The validation's ahead/side-load checks compare the `LaneLoad` of every
+  belt tile against the material it receives: a planned mixed input belt joins two
+  single-material lanes on purpose, while a merge into an occupied lane is reported.
+  `LayoutValidationTransportTest` pins both sides.
 - `commonTest` runs on JVM **and** JS: keep it platform-neutral; target specifics
   go in `src/jvmTest` / `src/jsTest`.
 - The Gradle-run rule is in `AGENTS.md` §Testing. `./gradlew check` runs

@@ -40,6 +40,7 @@ internal fun validateUndergrounds(
     for (output in entities.filterIsInstance<UndergroundEntity>().filter { it.io == Io.OUTPUT }) {
         if (output is UndergroundBeltEntity) checkBeltExit(index, output, errors)
     }
+    validateLoaderSpans(index, entities, errors)
 }
 
 /**

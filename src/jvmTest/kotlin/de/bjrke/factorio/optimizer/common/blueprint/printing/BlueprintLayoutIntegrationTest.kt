@@ -17,15 +17,8 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.oneLaneCapacit
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowInputs
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowOutputs
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertConnectedUndergroundBelts
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertNoDanglingInserter
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertNoLoaderOverTunnel
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertNoMergingBelts
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertNoOverlap
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertNonNegativeOrigin
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertOneBeltSourcePerMaterial
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertSplittersOnlyFeedSurface
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertTunnelEndsAreFed
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertUndergroundRunsAreStretched
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.layoutFromUrl
 import de.bjrke.factorio.optimizer.common.core.model.manhattanDist
@@ -75,12 +68,6 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
             val entities = layout.blueprint.entities
             assertAll(
                 { assertEquals(emptyList(), layout.failures) },
-                { assertNoOverlap(entities) },
-                { assertNoDanglingInserter(entities) },
-                { assertConnectedUndergroundBelts(entities) },
-                { assertTunnelEndsAreFed(entities) },
-                { assertSplittersOnlyFeedSurface(entities) },
-                { assertNoMergingBelts(entities) },
                 {
                     assertUndergroundRunsAreStretched(
                         entities,
@@ -103,8 +90,6 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
             val layout = Layout(target, beltEnd = BeltEnd.INFINITY_CHEST)
             assertAll(
                 { assertEquals(emptyList(), layout.failures) },
-                { assertNoOverlap(layout.blueprint.entities) },
-                { assertNoLoaderOverTunnel(layout) },
                 { assertNonNegativeOrigin(layout.blueprint.entities) },
             )
         }
@@ -182,12 +167,9 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
     @Test
     fun splitterBranchesStartOnTheSurface() {
         val layout = layoutFromUrl("http://localhost:8080/#/4.5/advanced-circuit/CFSXbmr/1/1")
-        val blueprintEntities = layout.blueprint.entities
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
-            { assertSplittersOnlyFeedSurface(blueprintEntities) },
-            { assertConnectedUndergroundBelts(blueprintEntities) },
         )
     }
 
@@ -489,7 +471,6 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
     fun reportedUraniumRoundsUrlIsFullyCompactedAndFed() {
         val layout =
             layoutFromUrl("http://localhost:8080/#/0.3/uranium-rounds-magazine/CFSXbmr/1/1")
-        val blueprintEntities = layout.blueprint.entities
         val (width, height) = layout.dimension
 
         assertAll(
@@ -507,8 +488,6 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
                     "the long piercing-rounds belt was not collapsed: layout is $height rows tall",
                 )
             },
-            { assertConnectedUndergroundBelts(blueprintEntities) },
-            { assertTunnelEndsAreFed(blueprintEntities) },
         )
     }
 

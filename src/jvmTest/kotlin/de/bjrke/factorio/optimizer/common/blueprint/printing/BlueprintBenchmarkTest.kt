@@ -6,9 +6,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLa
 import de.bjrke.factorio.optimizer.common.blueprint.planning.blueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlanResult
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertEveryFluidPortIsPlumbed
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.decode
-import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.fluidNetworkProblems
 import de.bjrke.factorio.optimizer.common.blueprint.printing.json.toJson
 import de.bjrke.factorio.optimizer.common.blueprint.printing.output.blueprintString
 import de.bjrke.factorio.optimizer.common.game.production.RecipeLoader
@@ -502,8 +500,6 @@ private fun assertCase(spaceAge: Boolean, surface: Surface, case: SweepCase) {
     assertAll(
         { assertEquals(emptyList(), layout.failures) },
         { assertEquals(emptyList(), validateLayout(layout.entities)) },
-        { assertEquals(emptyList(), fluidNetworkProblems(layout.entities)) },
-        { assertEveryFluidPortIsPlumbed(layout) },
         { assertNotEquals(emptyList(), layout.machineEntities, "no machine placed") },
         { assertTrue(recipes.size > 1, "a single-recipe plan on $surface benchmarks nothing") },
         { assertEquals(json, decode(blueprintString(json))) },

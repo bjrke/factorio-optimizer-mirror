@@ -2,6 +2,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.compaction
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIndex
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InfinityPipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InserterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
@@ -238,7 +239,13 @@ class LayoutCompactionTest : BaseGameCtxTest() {
 
     @Test
     fun differentFluidsAreNeverMerged() {
-        val entities = listOf(marker(-1, 0), pipe(0, 0, water), pipe(5, 0, crudeOil), marker(6, 0))
+        val entities =
+            listOf(
+                InfinityPipeEntity(areaTile(-1, 0), "infinity-pipe", water),
+                pipe(0, 0, water),
+                pipe(5, 0, crudeOil),
+                InfinityPipeEntity(areaTile(6, 0), "infinity-pipe", crudeOil),
+            )
         val result = assertNotNull(nextCompaction(LayoutIndex(entities), SeamOrientation.VERTICAL))
         val pipes = result.entities.filterIsInstance<PipeEntity>().sortedBy { it.area.x }
 

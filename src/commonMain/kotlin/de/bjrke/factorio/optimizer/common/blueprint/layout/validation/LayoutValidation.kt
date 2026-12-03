@@ -8,12 +8,14 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 /**
  * The invariant checks a compacted layout has to keep. It is deliberately absolute rather than a
  * diff: the original layout satisfies these, so any corridor that keeps them cannot merge two
- * materials, split a fluid network, misalign an underground run, leave an inserter without a source
- * or target, starve a splitter or loop a belt back into itself.
+ * materials, split a fluid network or leave it without a source, misalign an underground run, put a
+ * loader above a tunnel span, leave an inserter without a source or target, starve a splitter or
+ * loop a belt back into itself.
  *
  * Each check group lives in its own file (`LayoutValidationTransport.kt`,
- * `LayoutValidationUnderground.kt`, `LayoutValidationInserter.kt`, `LayoutValidationFlow.kt`) and
- * appends to the shared error list; their order is the order the errors are reported in.
+ * `LayoutValidationUnderground.kt`, `LayoutValidationInserter.kt`, `LayoutValidationFlow.kt`,
+ * `LayoutValidationFluid.kt`, `LayoutValidationLoader.kt`) and appends to the shared error list;
+ * their order is the order the errors are reported in.
  */
 internal fun validateLayout(entities: List<LayoutEntity>): List<LayoutIssue> {
     val errors = mutableListOf<LayoutIssue>()
@@ -22,6 +24,7 @@ internal fun validateLayout(entities: List<LayoutEntity>): List<LayoutIssue> {
     validateUndergrounds(index, entities, errors)
     validateInserters(index, entities, errors)
     validateBeltFlow(index, entities, errors)
+    validateFluidNetworks(entities, errors)
     return errors
 }
 

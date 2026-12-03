@@ -110,7 +110,10 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   tile. That route takes the port the table assigns the flow (not the machine's first output
   port, which may give the other result) and uses the same A* path;
   a blocked output port is reported instead of left as a stub, while a source such as the offshore
-  pump has no port table and is skipped.
+  pump has no port table and is skipped. The finished layout is validated again:
+  `LayoutValidationFluid.kt` requires every network to end at a source, a machine output or a drain,
+  and `LayoutValidationPorts.kt` checks that every fluid port of a plan machine holds a pipe, with
+  the port tile as the issue's area.
 - `blueprint/placing/plumbing/FluidOutputColumn.kt` — puts every unreused drain on the shared
   output column east of the factory and routes a drain whose straight run is blocked;
   `FluidRouting.kt` holds the free-tile predicate and the start-and-route helpers it shares

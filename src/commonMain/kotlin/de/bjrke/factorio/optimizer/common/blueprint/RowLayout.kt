@@ -5,6 +5,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PowerPole
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
+import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validatePower
 import de.bjrke.factorio.optimizer.common.blueprint.placing.compaction.CompactionPass
 import de.bjrke.factorio.optimizer.common.blueprint.placing.compaction.UndergroundStretcher
 import de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing.FluidFeeder
@@ -90,12 +91,19 @@ internal fun rowLayout(
     deliveryRouter.placeTargetOutput(rows)
     val poleStats =
         if (powerPole == PowerPole.NONE) null else logistics.poles.getValue(powerPole.identifier)
-    PowerPlacer(placer, imports.poleWestBound, powerPole, poleStats).place()
+    val powerPlacer = PowerPlacer(placer, imports.poleWestBound, powerPole, poleStats)
+    powerPlacer.place(wire = false)
     // a pole can claim a belt tile and bury the belt under itself, which is the last run the layout
     // gains; stretch it along the plain belts on either side like every other run
     UndergroundStretcher(placer).stretchAll()
+    // the stretcher rewrites the placed list, so wire the poles against the final entity numbers
+    if (poleStats != null) powerPlacer.wirePoles()
     // compaction accepts a corridor only when the whole layout validates, so an earlier
     // error silently turns the pass off; surface it instead of shipping a broken layout
     failures += validateLayout(placer.placed)
+    // the finished layout has to feed every fluid port and power every machine, which the
+    // entity-only checks cannot see
+    failures += validateFluidPorts(plan, placer.placed)
+    if (poleStats != null) validatePower(placer.placed, poleStats.supplyRadius, failures)
     return LayoutResult(plan, placer.placed, logistics, failures)
 }
