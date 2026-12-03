@@ -15,12 +15,6 @@ import de.bjrke.factorio.optimizer.common.core.model.area
 import de.bjrke.factorio.optimizer.common.core.model.distanceSq
 import de.bjrke.factorio.optimizer.common.game.prototype.PoleStats
 import de.bjrke.factorio.optimizer.common.util.connectedComponents
-import kotlin.math.ceil
-import kotlin.math.round
-import kotlin.math.sqrt
-
-/** Bound on the pole-connection rounds, so a gap that cannot be bridged terminates. */
-private const val MAX_POLE_CONNECT_ATTEMPTS = 40
 
 /**
  * Covers every powered entity with the configured [pole] and wires the poles into one network.
@@ -193,69 +187,32 @@ internal class PowerPlacer(
             }
         }
 
-    /** Adds poles until every pole can reach another, so the whole set is one wire network. */
+    /**
+     * Adds poles until every pole can reach another, so the whole set is one wire network. The
+     * larger cluster is the search's start and the nearest other cluster its target, so every
+     * bridge grows the network that already covers the most ground; see [PoleBridge.path].
+     */
     private fun connectPoles(poles: MutableSet<Coordinate>) {
-        val components =
-            connectedComponents(poles) { center ->
+        val bridge = PoleBridge(placer, westBound, inserterEnds, wireReach)
+        while (true) {
+            val components =
+                connectedComponents(poles) { center ->
                     poles.filter { it.distanceSq(center) <= wireReachSq }
                 }
-                .mapTo(mutableListOf()) { it.toMutableSet() }
-        repeat(MAX_POLE_CONNECT_ATTEMPTS) {
-            val bridge = closestBridge(components) ?: return
-            if (!placeBridgeSteps(bridge, poles, components)) return
-            components[bridge.fromIndex] += components[bridge.toIndex]
-            components.removeAt(bridge.toIndex)
-        }
-    }
-
-    /** The closest pair of poles in two different components, with the components' indices. */
-    private fun closestBridge(components: List<Set<Coordinate>>): Bridge? {
-        var best: Bridge? = null
-        for (i in components.indices) {
-            for (j in i + 1 until components.size) {
-                val bridge = closestPair(components[i], components[j], i, j) ?: continue
-                if (best == null || bridge.distanceSq < best.distanceSq) best = bridge
+            if (components.size < 2) return
+            val start = components.maxBy { it.size }
+            val target =
+                components
+                    .filter { it !== start }
+                    .minBy { other ->
+                        start.minOf { from -> other.minOf { to -> from.distanceSq(to) } }
+                    }
+            val path = bridge.path(start, target) ?: return
+            for (spot in path) {
+                poles += spot
+                placer.placePole(spot, pole)
             }
         }
-        return best
-    }
-
-    /**
-     * Places the intermediate poles on the line between the bridge ends. Returns whether it placed
-     * any, so a line with no free tile stops the connection rounds instead of looping.
-     */
-    private fun placeBridgeSteps(
-        bridge: Bridge,
-        poles: MutableSet<Coordinate>,
-        components: List<MutableSet<Coordinate>>,
-    ): Boolean {
-        var added = false
-        val steps =
-            ceil(sqrt(bridge.distanceSq.toDouble()) / (wireReach - 1)).toInt().coerceAtLeast(1)
-        for (step in 1 until steps) {
-            val fraction = step.toDouble() / steps
-            val x = round(bridge.from.x + (bridge.to.x - bridge.from.x) * fraction).toInt()
-            val y = round(bridge.from.y + (bridge.to.y - bridge.from.y) * fraction).toInt()
-            val spot = freeNear(Coordinate(x, y)) ?: continue
-            poles += spot
-            placer.placePole(spot, pole)
-            components[bridge.fromIndex] += spot
-            added = true
-        }
-        return added
-    }
-
-    /** The nearest free tile within one tile of ([c]), if any. */
-    private fun freeNear(c: Coordinate): Coordinate? {
-        for (radius in 0..1) {
-            for (dx in -radius..radius) {
-                for (dy in -radius..radius) {
-                    val toTest = Coordinate(c.x + dx, c.y + dy)
-                    if (placer.isFree(toTest) && toTest.x >= westBound) return toTest
-                }
-            }
-        }
-        return null
     }
 
     /**
@@ -292,16 +249,6 @@ internal class PowerPlacer(
     }
 }
 
-/** The two poles a bridge joins. */
-private data class Bridge(
-    val from: Coordinate,
-    val to: Coordinate,
-    val fromIndex: Int,
-    val toIndex: Int,
-) {
-    val distanceSq = from.distanceSq(to)
-}
-
 /** The Chebyshev distance from [tile] to the closest tile of [area], zero inside it. */
 private fun tileDistance(tile: Coordinate, area: Area): Int =
     maxOf(
@@ -311,16 +258,3 @@ private fun tileDistance(tile: Coordinate, area: Area): Int =
         tile.y - area.endY + 1,
         0,
     )
-
-/** The closest pair of poles in two different components, with the components' indices. */
-private fun closestPair(
-    left: Set<Coordinate>,
-    right: Set<Coordinate>,
-    leftIndex: Int,
-    rightIndex: Int,
-): Bridge? =
-    left
-        .flatMap { a ->
-            right.map { b -> Bridge(a, b, leftIndex, rightIndex) }
-        }
-        .minByOrNull { it.distanceSq }

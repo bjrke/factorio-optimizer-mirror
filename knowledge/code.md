@@ -132,8 +132,8 @@ CLI (JVM) from one shared core.
       — `Delivery*`, `Import*`, `FluidFeedLinker`, `SplitDeliveryRouter`,
       `BeltRouteRules` and `MixedTurnFeeds`),
       `plumbing` (the fluid feed and drain column — `FluidFeeder`, `FluidLaneFeed`,
-      `FluidOutputColumn`, `FluidRouting`), `special` (the path, power,
-      material-search and belt-end passes — `PathPlacer`, `PowerPlacer`,
+      `FluidOutputColumn`, `FluidRouting`), `special` (the path, power and pole-bridge,
+      material-search and belt-end passes — `PathPlacer`, `PowerPlacer`, `PoleBridge`,
       `MaterialSearch`, `BeltEndConnector`) and `compaction` (`LayoutCompaction`,
       `CompactionPass`, `SeamGrid`, `UndergroundSpans`, `UndergroundStretcher`).
     - `blueprint/printing` — emitting the artifact: `model` (the planned
@@ -180,7 +180,7 @@ target-specific `loadRecipe.kt`/`index.kt` files (the `loadRecipe.kt` ones are
 `expect`/`actual` pairs with the common declaration, both in
 `common.production`).
 
-Package sizes (files, verified 2026-11-30). The budget rule lives in
+Package sizes (files, verified 2026-12-03). The budget rule lives in
 `conventions.md`; recheck a count with
 `find src/commonMain/…/<package> -maxdepth 1 -name '*.kt' | wc -l`.
 
@@ -189,31 +189,31 @@ Package sizes (files, verified 2026-11-30). The budget rule lives in
 | core.model | 4 |
 | util | 4 |
 | game.context | 2 |
-| game.prototype | 9 |
+| game.prototype | 10 |
 | game.production | 10 |
 | game.selection | 4 |
 | model | 4 |
 | optimize | 3 |
-| blueprint | 2 |
+| blueprint | 3 |
 | blueprint.layout | 11 |
 | blueprint.layout.entity | 5 |
 | blueprint.layout.validation | 8 |
 | blueprint.planning | 3 |
-| blueprint.planning.plan | 6 |
+| blueprint.planning.plan | 5 |
 | blueprint.planning.row | 13 |
 | blueprint.planning.band | 7 |
 | blueprint.placing.route | 4 |
 | blueprint.placing.routing | 8 |
 | blueprint.placing.plumbing | 4 |
-| blueprint.placing.special | 4 |
-| blueprint.placing.compaction | 5 |
+| blueprint.placing.special | 5 |
+| blueprint.placing.compaction | 6 |
 | blueprint.printing.model | 1 |
 | blueprint.printing.json | 3 |
 | blueprint.printing.inspection | 3 |
 | blueprint.printing.output | 3 |
 
-`game.production` is at 10 files — the warn line itself, so split it before adding a
-file; `blueprint.layout` (11) and `blueprint.planning.row` (13) are next.
+`game.prototype` and `game.production` are at 10 files — the warn line itself, so split one
+before adding a file; `blueprint.layout` (11) and `blueprint.planning.row` (13) are next.
 
 ## Package dependencies
 

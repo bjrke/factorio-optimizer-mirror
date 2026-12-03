@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.special
 
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PowerPole
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InserterEntity
@@ -11,6 +12,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placePipe
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
+import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validatePower
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
@@ -147,6 +149,31 @@ class PowerPlacerTest : BaseGameCtxTest() {
                 )
             },
             { assertTrue(inserterEnds.none(poleTiles::contains), "a pole took an inserter end") },
+        )
+    }
+
+    /**
+     * The reported Vulcanus heat-exchanger shape: a wall of belts hides the straight line between
+     * two pole clusters, so the bridge must follow the free tiles around the wall instead of
+     * stopping. Both clusters have to end up in one wired network.
+     */
+    @Test
+    fun aBridgeDetoursWhenTheStraightLineIsWalledOff() {
+        val placer = testPlacer()
+        val mediumPole = PoleStats(supplyRadius = 3, wireReach = 9.0)
+        placer.place(MachineEntity(Factory.ASSEMBLING_MACHINE_3, Area(0, 3, 3, 3), "battery"))
+        placer.place(MachineEntity(Factory.ASSEMBLING_MACHINE_3, Area(12, 3, 3, 3), "battery"))
+        for (y in 1..3) {
+            for (x in 4..9) placer.placeBelt(Coordinate(x, y), ironPlate, Direction.EAST)
+        }
+
+        PowerPlacer(placer, 0, PowerPole.MEDIUM_ELECTRIC_POLE, mediumPole).place()
+
+        val errors = mutableListOf<LayoutIssue>()
+        validatePower(placer.placed, supplyRadius = 3, errors)
+        assertAll(
+            { assertEquals(emptyList(), errors) },
+            { assertEquals(emptyList(), validateLayout(placer.placed)) },
         )
     }
 

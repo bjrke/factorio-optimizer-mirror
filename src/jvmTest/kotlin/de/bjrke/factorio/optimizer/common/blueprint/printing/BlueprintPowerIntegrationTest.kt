@@ -67,6 +67,18 @@ class BlueprintPowerIntegrationTest : BaseGameCtxTest() {
     }
 
     /**
+     * The reported Vulcanus heat-exchanger URL: two 5x5 foundries fill the straight line between
+     * the main pole network and the east cluster, so the bridge has to detour over the free row
+     * above.
+     */
+    @Test
+    fun theReportedHeatExchangerUrlConnectsOnePoleNetwork() {
+        val layout = layoutFromUrl("http://localhost:8080/#/0.5/heat-exchanger/CFLSbmrv/1/1/50/-")
+
+        assertEquals(emptyList(), layout.failures)
+    }
+
+    /**
      * The reported splitter URLs: excluding copper ore does not change the blueprint because the
      * plan imports it either way. A one-ULP machine count used to draw a third band inserter and
      * move the poles.

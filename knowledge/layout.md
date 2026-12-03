@@ -170,7 +170,9 @@ and fluid-lane stages are in `lanes-fluids.md`.
   an early-game assembling machine 1 on Nauvis, the medium pole otherwise. A burner machine is
   unpowered (`MachineEntity.isPowered` follows `Factory.needsPower`), so a furnace or biochamber
   row gets poles only for its inserters. When no free tile is in reach it buries a belt under the
-  pole (see the trap below); `rowLayout` stretches the underground runs once more after this pass.
+  pole (see the trap below); when two pole clusters are farther apart than one wire reach,
+  `blueprint/placing/special/PoleBridge.kt` bridges them over free tiles (see the trap below);
+  `rowLayout` stretches the underground runs once more after this pass.
 - `blueprint/placing/special/BeltEndConnector.kt` — the label, infinity-chest and chest belt ends,
   their connector width/offset, and the chest circuit wires.
 - `blueprint/placing/routing/DeliveryRouter.kt` — routes the solid imports first and the produced
@@ -517,6 +519,17 @@ trusting this paragraph. The `./gradlew check` gate is described in
   inserters stay powered and the lane keeps its load. It may not take an inserter's pickup or drop
   tile, and the belts on both sides must run straight with the same load. Evidence:
   `aFullyPackedInserterRowTunnelsTheBeltUnderItsPole`.
+- **A pole bridge follows free tiles, not the straight line.** The old bridge sampled the line
+  between the two closest poles within one tile; in the reported Vulcanus heat-exchanger layout two
+  5x5 foundries filled every sampled tile and its 3x3 neighborhood, so `placeBridgeSteps` placed
+  nothing and `connectPoles` returned with the east cluster separate (`power pole network at
+  (52,38) is not wired to the rest`). `PoleBridge` now starts at the larger cluster and runs a
+  best-first search over free tiles ordered by the squared Euclidean distance to the nearest target
+  pole, expanding every free tile in reach so a dead end backtracks. Every step and the final
+  connection must stay within `wireReach`; a pole tile must be free, inside the placer's rectangle,
+  east of `poleWestBound` and not an inserter end. Evidence:
+  `theReportedHeatExchangerUrlConnectsOnePoleNetwork`,
+  `aBridgeDetoursWhenTheStraightLineIsWalledOff`.
 - **A real chest needs ground; a space platform allows the label and the infinity chest.**
   `BeltEnd.allowedOn(Surface.SPACE)` is false for the buffer, storage, wooden and steel chests,
   because their inserters need ground. The infinity chest is a cheat entity and may be built
