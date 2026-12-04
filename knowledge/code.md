@@ -69,12 +69,13 @@ CLI (JVM) from one shared core.
     pays for and the blueprint feeds. Its output models now live in
     `model`, so the blueprint planner can consume an optimizer result without
     depending on the optimizer itself. `Optimizer` takes a `maxIntermediates`
-    limit: it keeps the least-used produced materials (from `ParsedRecipe.usage`)
+    limit: it keeps the least-used crafted materials (from `ParsedRecipe.usage`)
     and turns the rest into imports before solving the LP, so the result cache is
     per limit. It also takes `excludedMaterials`: every recipe producing one is
     dropped before reachability and the LP, so the material is imported and the
     plan neither calculates nor lays out its production. The target is never
-    excluded.
+    excluded, and neither is a material a map-extraction recipe supplies: it is
+    always extracted and never counts toward the limit.
   - `model` — the shared result models: `OptimizationResult`, `FactoryProduction`
     (per-machine production), `IndexedRecipe` (the post-optimizer recipe
     identity), `ProductionMap.kt` (`ProductionMap` plus its dense

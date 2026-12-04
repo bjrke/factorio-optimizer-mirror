@@ -52,6 +52,18 @@ val extractionCategories =
         Category.ASTEROID_COLLECTION,
     )
 
+/**
+ * [extractionCategories] without the synthetic [Category.IMPORT] source: the recipes that take a
+ * material from the map (mine it, pump it, harvest it or collect it) instead of building it. Such a
+ * material never needs an import, so an exclusion naming it is ignored and it does not count toward
+ * the intermediate limit.
+ */
+val mapExtractionCategories = extractionCategories - Category.IMPORT
+
+/** Whether this recipe takes its results from the map instead of building them. */
+val Recipe.extractsFromMap: Boolean
+    get() = categories.any(mapExtractionCategories::contains)
+
 private val categoryMap = Category.entries.associateBy { it.identifier }
 
 /** Resolves a prototype category identifier, or `null` when it is unknown. */

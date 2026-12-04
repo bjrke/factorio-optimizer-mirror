@@ -10,6 +10,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.MIN_INTERMEDIATE_LIMIT
 import de.bjrke.factorio.optimizer.common.game.prototype.ParsedRecipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Subgroup
+import de.bjrke.factorio.optimizer.common.game.prototype.extractsFromMap
 import de.bjrke.factorio.optimizer.common.game.prototype.unplannedRecipes
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.factorio.optimizer.common.model.FullProductionMap
@@ -33,27 +34,35 @@ private const val IMPORT_DISPLAY_EPSILON = 1e-4
  * intermediates.
  *
  * [maxIntermediates] bounds how many produced materials besides the target the plan may build. The
- * least-used materials are kept, so a hub such as an ore or a plate becomes an import first; the
- * target is always built and never counts.
+ * least-used materials are kept, so a hub such as a plate becomes an import first; the target is
+ * always built and never counts, and neither does a material a map-extraction recipe supplies.
  *
  * [excludedMaterials] are imported instead of built: every recipe that produces one is dropped
  * before the LP, so the plan neither calculates nor lays out its production. The target is never
- * excluded, and a recipe that also produces the target keeps running, so an excluded material can
- * still appear as its byproduct.
+ * excluded, a recipe that also produces the target keeps running, so an excluded material can still
+ * appear as its byproduct, and a material a map-extraction recipe supplies is never excluded: it is
+ * always taken from the map.
  */
 class Optimizer(
     private val parsedRecipe: ParsedRecipe,
     factories: Set<Factory> = FactoryConfig().defaults,
     maxIntermediates: Int = DEFAULT_INTERMEDIATE_LIMIT,
-    private val excludedMaterials: Set<Material> = emptySet(),
+    excludedMaterials: Set<Material> = emptySet(),
 ) {
     private val cache = mutableMapOf<Material, OptimizationResult>()
     private val machine = MachineCatalog(parsedRecipe, factories)
 
     /**
+     * The requested exclusions minus the materials a map-extraction recipe supplies: extracting a
+     * material is free and outside the blueprint, so excluding it would only import a material the
+     * plan already takes from the map.
+     */
+    private val excludedMaterials = excludedMaterials - parsedRecipe.extractedMaterials
+
+    /**
      * How many produced materials besides the target the plan may build. The least-used materials
-     * are kept, so a hub such as an ore or a plate becomes an import first; the target is always
-     * built and never counts.
+     * are kept, so a hub such as a plate becomes an import first; the target is always built and
+     * never counts, and neither does a material a map-extraction recipe supplies.
      */
     private val maxIntermediates =
         maxIntermediates.coerceIn(MIN_INTERMEDIATE_LIMIT, MAX_INTERMEDIATE_LIMIT)
@@ -109,17 +118,26 @@ class Optimizer(
 
     /**
      * Drops the recipes of the most-used produced materials until at most [maxIntermediates]
-     * remain. The target is always kept. A material used by many recipes is a hub (ores, plates)
-     * and becomes an import first; the least-used materials near the target are built.
+     * remain. The target is always kept. A material used by many recipes is a hub (plates) and
+     * becomes an import first; the least-used materials near the target are built. A material a
+     * map-extraction recipe supplies does not count and its extraction recipe is never dropped: it
+     * enters from outside the blueprint, so a low limit must not turn an ore into an import.
      */
     private fun limitProducedMaterials(
         target: Material,
         materials: Set<Material>,
         recipes: List<Recipe>,
     ): List<Recipe> {
+        val extracted = buildSet {
+            for (recipe in recipes) {
+                if (recipe.extractsFromMap) addAll(recipe.result.keys)
+            }
+        }
         val produced =
             materials.filterTo(mutableSetOf()) { material ->
-                material != target && recipes.any { material in it.result.keys }
+                material != target &&
+                    material !in extracted &&
+                    recipes.any { material in it.result.keys }
             }
         if (produced.size <= maxIntermediates) return recipes
         val kept =
@@ -128,7 +146,9 @@ class Optimizer(
                 .filter { it in produced }
                 .take(maxIntermediates)
                 .toSet()
-        return recipes.filter { recipe -> recipe.result.keys.any { it == target || it in kept } }
+        return recipes.filter { recipe ->
+            recipe.extractsFromMap || recipe.result.keys.any { it == target || it in kept }
+        }
     }
 
     /**

@@ -28,6 +28,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.copperCable
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
 import de.bjrke.factorio.optimizer.common.fixtures.electricEngineUnit
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuit
+import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.recipes
 import de.bjrke.factorio.optimizer.common.fixtures.rocketSilo
 import de.bjrke.factorio.optimizer.common.fixtures.sulfuricAcid
@@ -304,8 +305,8 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
 
     /**
      * The reported advanced-circuit URL must still replay without a single failed feed. Greedy
-     * pairing mixes more inputs, so the plastic feed now tunnels where it used to run on the
-     * surface; the tunnel is the only one and its ends are fed.
+     * pairing mixes more inputs, so the plastic feed tunnels; with extraction out of the
+     * intermediate count, copper plate and cable are built too and their feeds tunnel as well.
      */
     @Test
     fun advancedCircuitUrlRoutesEveryFeed() {
@@ -317,33 +318,34 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
             {
                 assertEquals(
-                    setOf("plastic-bar"),
+                    setOf("copper-cable", "copper-plate", "plastic-bar"),
                     tunnels.map { it.material.name }.toSet(),
-                    "only the plastic feed tunnels",
+                    "unexpected feed tunnels",
                 )
             },
         )
     }
 
     /**
-     * The imported copper plate reaches its lane without a tunnel, and the trimmer still moves all
-     * markers to one column close to the factory edge. (Uranium-238 is produced by the planned
-     * centrifuging row now, so it is no longer an import.)
+     * The imported iron plate reaches its lanes without a tunnel, and the trimmer still moves all
+     * markers to one column close to the factory edge. Copper plate is smelted now that extraction
+     * does not count toward the intermediate limit, so iron plate is the import here. (Uranium-238
+     * is produced by the planned centrifuging row, so it is no longer an import.)
      *
-     * The target-last row order gives the copper plate its own full lane instead of pairing it with
-     * iron plate, so its import stays a straight run. The markers still share one column.
+     * The target-last row order keeps the imported plate on its own runs, so its import stays a
+     * straight run. The markers still share one column.
      */
     @Test
-    fun reportedUraniumRoundsUrlKeepsItsCopperImportTrimmed() {
+    fun reportedUraniumRoundsUrlKeepsItsIronImportTrimmed() {
         val layout =
             layoutFromUrl("http://localhost:8080/#/0.3/uranium-rounds-magazine/CFSXbmr/1/1")
         val belts =
             layout.entities.filterIsInstance<BeltEntity>().filter {
-                it.material == copperPlate
+                it.material == ironPlate
             }
         val tunnels =
             layout.entities.filterIsInstance<UndergroundBeltEntity>().filter {
-                it.material == copperPlate
+                it.material == ironPlate
             }
         val inputChests =
             layout.entities.filterIsInstance<InfinityChestEntity>().filter {
@@ -353,17 +355,17 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
             layout.entities.filterIsInstance<MachineEntity>().minOf {
                 it.area.x
             }
-        val copperChest = inputChests.single { it.settings.item == copperPlate }
+        val ironChests = inputChests.filter { it.settings.item == ironPlate }
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
-            { assertEquals(emptyList(), tunnels, "the copper plate import tunnels") },
-            { assertTrue(belts.isNotEmpty(), "no copper plate belt was placed") },
+            { assertEquals(emptyList(), tunnels, "the iron plate import tunnels") },
+            { assertTrue(belts.isNotEmpty(), "no iron plate belt was placed") },
             {
                 assertEquals(
                     emptyList(),
                     belts.filter { it.load.isMixed },
-                    "the copper plate import shares a mixed lane",
+                    "the iron plate import shares a mixed lane",
                 )
             },
             {
@@ -375,7 +377,7 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
             },
             {
                 assertTrue(
-                    machineLeft - copperChest.area.x <= 8,
+                    machineLeft - ironChests.maxOf { it.area.x } <= 8,
                     "the import prefix was not trimmed",
                 )
             },

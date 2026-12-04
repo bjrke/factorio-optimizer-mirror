@@ -102,28 +102,33 @@ the limit. `plannedSources` sums whole machines and must not multiply by `scale`
 
 **Decision.** The optimizer takes `excludedMaterials`; every recipe producing one is dropped before
 reachability and the LP, so the material becomes an import and the plan neither calculates nor lays
-out its production. The exclusions travel in the URL's `excluded` segment and the CLI's
-`--exclude`, and the result view offers a checkbox on every built row plus a checked one on the
-import row that replaces an excluded material.
+out its production. A material a map-extraction recipe supplies is never excluded: it is taken
+from the map, so the exclusion is dropped and the result view hides its checkbox. The exclusions
+travel in the URL's `excluded` segment and the CLI's `--exclude`, and the result view offers a
+checkbox on every built row plus a checked one on the import row that replaces an excluded
+material.
 
 **Guardrail.** The target is never excluded, and a recipe that produces the target keeps running
 even when it also produces an excluded material, so that material can still appear as a byproduct.
-Excluding a material drops all its producers, not just the row that was clicked.
+Excluding a material drops all its producers, not just the row that was clicked — except an
+extraction recipe, which stays so the material is still taken from the map.
 
 **See.** `optimize/Optimizer.kt`, `game/selection/ExcludedSelection.kt`,
 `js/component/OptimizationResultPresenter.kt`.
 
 ## 2026-11-12 — The intermediate limit keeps the least-used materials
 
-**Decision.** `Optimizer` takes a `maxIntermediates` limit and keeps the least-used produced
+**Decision.** `Optimizer` takes a `maxIntermediates` limit and keeps the least-used crafted
 materials from `ParsedRecipe.usage`; the rest become imports before the LP is solved. The usage
 index is computed once per surface-filtered recipe set and cached on `ParsedRecipe`, and the limit
 is part of the optimizer's configuration, so its result cache is per limit.
 
 **Guardrail.** The target is always built and never counts toward the limit; when a recipe produces
-it, it must not be importable even if it sits in a cycle, or the LP imports the whole plan. The
-limit is a size heuristic, not a hard guarantee: a multi-output recipe can still produce an
-excluded material as a byproduct.
+it, it must not be importable even if it sits in a cycle, or the LP imports the whole plan. A
+material a map-extraction recipe supplies does not count either, and its extraction recipe is never
+dropped: extraction enters the blueprint from outside, so the limit must not turn an ore into an
+import. The limit is a size heuristic, not a hard guarantee: a multi-output recipe can still
+produce an excluded material as a byproduct.
 
 **See.** `game/prototype/RecipeUsage.kt`, `optimize/Optimizer.kt`,
 `blueprint/planning/band/RecipeFilter.kt`.

@@ -188,15 +188,33 @@ class OptimizationResultPresenterTest :
     @Test
     fun everyBuiltRowOffersAnExclusionCheckbox() {
         val gears = production(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1)
-        val ore = production(ironOreMiningRecipe, Factory.ELECTRIC_MINING_DRILL)
-        renderResult(optimizationResult(gears, ore))
+        val plates = production(ironPlateSmeltingRecipe, Factory.ELECTRIC_FURNACE)
+        renderResult(optimizationResult(gears, plates))
 
-        val checkbox = exclusionCheckbox("Exclude ${ironOre.name} from the blueprint")
+        val checkbox = exclusionCheckbox("Exclude ${ironPlate.name} from the blueprint")
 
         assertAll(
             { assertEquals(false, checkbox.checked) },
             { assertEquals(false, checkbox.disabled) },
             { assertEquals("visible", computedStyle(checkbox, "visibility")) },
+        )
+    }
+
+    @Test
+    fun anExtractedRowKeepsAHiddenExclusionCheckbox() {
+        val gears = production(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1)
+        val ore = production(ironOreMiningRecipe, Factory.ELECTRIC_MINING_DRILL)
+        renderResult(optimizationResult(gears, ore), extractedMaterials = setOf(ironOre))
+
+        val checkbox =
+            exclusionCheckbox(
+                "${ironOre.name} is extracted from the map, so there is nothing to exclude",
+            )
+
+        assertAll(
+            { assertTrue(checkbox.disabled) },
+            { assertEquals(false, checkbox.checked) },
+            { assertEquals("hidden", computedStyle(checkbox, "visibility")) },
         )
     }
 

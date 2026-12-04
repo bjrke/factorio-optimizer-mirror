@@ -109,7 +109,7 @@ internal fun runCli(
         err("Unknown material '${cli.material}'")
         return 1
     }
-    val excluded =
+    val requestedExclusions =
         try {
             if (cli.excludedNames.isEmpty()) {
                 materialRegistry.excludedMaterialsFromUrl(cli.excludedSegment)
@@ -120,6 +120,8 @@ internal fun runCli(
             err(exception.message ?: "Invalid arguments")
             return 1
         }
+    // a material an extraction recipe supplies is taken from the map, so excluding it is a no-op
+    val excluded = requestedExclusions - parsedRecipes.extractedMaterials
 
     val run = resolve(cli, parsedRecipes, target, excluded)
     val outputs = cli.outputs.ifEmpty { setOf(Output.LISTING) }

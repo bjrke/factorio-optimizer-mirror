@@ -43,6 +43,11 @@ external interface OptimizationResultPresenterStateProps : Props {
     var normalizeTarget: Double
     /** Materials the plan imports instead of building; their import row carries a checked box. */
     var excludedMaterials: Set<Material>
+    /**
+     * Materials a map-extraction recipe supplies on the plan's surface. They are never imported,
+     * because the plan takes them from the map, so their row cannot be excluded.
+     */
+    var extractedMaterials: Set<Material>
 }
 
 external interface OptimizationResultPresenterDispatchProps : Props {
@@ -205,10 +210,11 @@ private val COLUMN_WIDTH = 24.rem
 /**
  * The exclusion checkbox of one production row. A built row offers to exclude its material; an
  * import row only unchecks to build the material again. The target is never excludable, and a
- * material that is already imported has nothing to exclude, so their box is hidden but keeps its
- * space; the wrapper carries the reason on hover, because a hidden box cannot be hovered. Keeping
- * the space matters: a missing box would narrow the row's inline group and break the alignment of
- * the columns.
+ * material a map-extraction recipe supplies is taken from the map rather than imported, so a hidden
+ * box keeps its space for the target, an already imported material and an extracted one; the
+ * wrapper carries the reason on hover, because a hidden box cannot be hovered. Keeping the space
+ * matters: a missing box would narrow the row's inline group and break the alignment of the
+ * columns.
  */
 private fun ChildrenBuilder.exclusionCheckbox(
     props: OptimizationResultPresenterProps,
@@ -217,12 +223,16 @@ private fun ChildrenBuilder.exclusionCheckbox(
 ) {
     val excluded = material in props.excludedMaterials
     val target = material == props.optimizationResult.target
-    val enabled = !target && (!imported || excluded)
+    val extracted = material in props.extractedMaterials
+    val enabled = !target && !extracted && (!imported || excluded)
     span {
         title =
             when {
-                excluded -> "Include ${material.prototypeName} in the blueprint"
                 target -> "The target cannot be excluded from the blueprint"
+                extracted ->
+                    "${material.prototypeName} is extracted from the map, so there is nothing " +
+                        "to exclude"
+                excluded -> "Include ${material.prototypeName} in the blueprint"
                 imported ->
                     "${material.prototypeName} is already imported, so there is nothing to exclude"
                 else -> "Exclude ${material.prototypeName} from the blueprint"
@@ -447,10 +457,11 @@ internal val optimizationResult =
         }
 
         // an exclusion can outlive the plan that showed it (a target change, or a byproduct that
-        // covers the demand), so keep a checked row for every excluded material without a row
+        // covers the demand), so keep a checked row for every excluded material without a row; an
+        // extracted material is never excluded, so it renders nothing even from an old URL
         val shown = props.optimizationResult.factories.values.mapTo(mutableSetOf()) { it.material }
         props.excludedMaterials
-            .filterNot { it in shown }
+            .filterNot { it in shown || it in props.extractedMaterials }
             .sortedBy { it.name }
             .forEach { material ->
                 div {
@@ -485,6 +496,7 @@ fun ChildrenBuilder.urlOptimizationResultPresenter(props: FactorioOptimizerProps
         logistics = props.logistics
         normalizeTarget = props.normalizeTarget
         excludedMaterials = props.excludedMaterials
+        extractedMaterials = props.parsedRecipes.extractedMaterials
         changeMaterial = { props.changeUrl { target = it } }
         changeNormalizeTo = { props.changeUrl { normalizeTarget = 1 / it } }
         editNormalizeTo = { props.changeUrl(replace = true) { normalizeTarget = 1 / it } }

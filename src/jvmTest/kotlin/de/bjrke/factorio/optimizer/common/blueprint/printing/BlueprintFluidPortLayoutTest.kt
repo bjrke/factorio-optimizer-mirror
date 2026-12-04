@@ -302,8 +302,9 @@ class BlueprintFluidPortLayoutTest : BaseGameCtxTest() {
     /**
      * The reported quantum-processor chains used to band processing units and quantum processors in
      * one row. The quantum processor's hot fluoroketone leaves through a side box, and the
-     * processing unit covers it, so the band search now keeps the fluid-using plants in same-recipe
-     * rows. The benchmark configuration is the full intermediate limit and both belt lanes.
+     * processing unit covers it, so the band search keeps fluid-using plants in same-recipe rows. A
+     * fluid-free plant may share a row, so the check only flags a fluid-using plant beside another
+     * recipe. The benchmark configuration is the full intermediate limit and both belt lanes.
      */
     @Test
     fun theReportedQuantumProcessorLayoutsPlumbEveryPlant() =
@@ -318,9 +319,8 @@ class BlueprintFluidPortLayoutTest : BaseGameCtxTest() {
                 layout.plan.rows.filter { row ->
                     val plants = row.machines.filter { it.factory == Factory.ELECTROMAGNETIC_PLANT }
                     plants.size >= 2 &&
-                        (row.machines.any { it.factory != Factory.ELECTROMAGNETIC_PLANT } ||
-                            (plants.any { it.usesFluid() } &&
-                                plants.map { it.recipe.name }.distinct().size > 1))
+                        plants.any { it.usesFluid() } &&
+                        row.machines.map { it.recipe.name }.distinct().size > 1
                 }
 
             assertAll(

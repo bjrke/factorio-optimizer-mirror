@@ -4,9 +4,9 @@ import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.GameCtxTestMixin
 import de.bjrke.factorio.optimizer.common.fixtures.gear
 import de.bjrke.factorio.optimizer.common.fixtures.ironGearWheelRecipe
-import de.bjrke.factorio.optimizer.common.fixtures.ironOre
 import de.bjrke.factorio.optimizer.common.fixtures.ironOreMiningRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
+import de.bjrke.factorio.optimizer.common.fixtures.ironPlateSmeltingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.optimizationResult
 import de.bjrke.factorio.optimizer.common.fixtures.production
 import de.bjrke.factorio.optimizer.common.game.prototype.BeltTier
@@ -177,12 +177,12 @@ class OptimizationResultInteractionTest :
     @Test
     fun checkingTheExclusionBoxReportsTheMaterial() {
         val gears = production(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1)
-        val ores = production(ironOreMiningRecipe, Factory.ELECTRIC_MINING_DRILL)
-        renderResult(optimizationResult(gears, ores))
+        val plates = production(ironPlateSmeltingRecipe, Factory.ELECTRIC_FURNACE)
+        renderResult(optimizationResult(gears, plates))
 
-        fireEvent.click(exclusionCheckbox("Exclude ${ironOre.name} from the blueprint"))
+        fireEvent.click(exclusionCheckbox("Exclude ${ironPlate.name} from the blueprint"))
 
-        assertEquals(listOf(ironOre to true), changedExclusions)
+        assertEquals(listOf(ironPlate to true), changedExclusions)
     }
 
     @Test

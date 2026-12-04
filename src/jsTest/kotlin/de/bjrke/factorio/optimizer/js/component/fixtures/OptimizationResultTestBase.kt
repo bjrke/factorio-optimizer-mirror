@@ -24,11 +24,13 @@ abstract class OptimizationResultTestBase : ComponentTest() {
         calculator: LogisticsCalculator = logistics,
         normalizeTarget: Double = 1.0,
         excludedMaterials: Set<Material> = emptySet(),
+        extractedMaterials: Set<Material> = emptySet(),
     ) = optimizationResult.create {
         optimizationResult = result
         logistics = calculator
         this.normalizeTarget = normalizeTarget
         this.excludedMaterials = excludedMaterials
+        this.extractedMaterials = extractedMaterials
         changeMaterial = { changedMaterials += it }
         changeNormalizeTo = { normalizedTo += it }
         editNormalizeTo = { normalizedTo += it }
@@ -40,7 +42,17 @@ abstract class OptimizationResultTestBase : ComponentTest() {
         calculator: LogisticsCalculator = logistics,
         normalizeTarget: Double = 1.0,
         excludedMaterials: Set<Material> = emptySet(),
-    ) = render(resultElement(result, calculator, normalizeTarget, excludedMaterials))
+        extractedMaterials: Set<Material> = emptySet(),
+    ) =
+        render(
+            resultElement(
+                result,
+                calculator,
+                normalizeTarget,
+                excludedMaterials,
+                extractedMaterials,
+            ),
+        )
 
     protected fun blockWidths(container: Element): List<Double> {
         val blocks = container.querySelectorAll(":scope > div")

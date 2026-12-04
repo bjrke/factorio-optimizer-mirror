@@ -31,6 +31,19 @@ data class ParsedRecipe(
 
     /** The cached transitive usage counts and ordering of [recipes]. */
     val usage: RecipeUsage by lazy { RecipeUsage(recipes) }
+
+    /**
+     * Every material a map-extraction recipe in [recipes] supplies. Such a material is never
+     * imported: it can always be extracted, so an exclusion naming it is ignored and it does not
+     * count toward the intermediate limit.
+     */
+    val extractedMaterials: Set<Material> by lazy {
+        buildSet {
+            for (recipe in recipes) {
+                if (recipe.extractsFromMap) addAll(recipe.result.keys)
+            }
+        }
+    }
 }
 
 /** The crafting-relevant stats of a machine prototype. */

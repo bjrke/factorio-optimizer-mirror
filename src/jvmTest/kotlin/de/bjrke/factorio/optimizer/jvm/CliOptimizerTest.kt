@@ -426,7 +426,7 @@ class CliOptimizerTest : BaseGameCtxTest() {
     }
 
     @Test
-    fun theListingPrintsPrototypeIdentifiers() {
+    fun anExcludedMinedMaterialIsStillExtracted() {
         val output = mutableListOf<String>()
         val errors = mutableListOf<String>()
 
@@ -441,9 +441,30 @@ class CliOptimizerTest : BaseGameCtxTest() {
         assertAll(
             { assertEquals(0, code) },
             { assertEquals(emptyList(), errors) },
-            { assertContains(text, "in electric-furnace", message = text) },
+            { assertContains(text, "in electric-mining-drill", message = text) },
+            { assertContainsNot(text, "in infinity-chest", message = text) },
+        )
+    }
+
+    @Test
+    fun theListingPrintsPrototypeIdentifiers() {
+        val output = mutableListOf<String>()
+        val errors = mutableListOf<String>()
+
+        val code =
+            runCli(
+                arrayOf("iron-gear-wheel", "--base-game", "--exclude=iron-plate"),
+                out = { output += it },
+                err = { errors += it },
+            )
+        val text = output.joinToString("\n")
+
+        assertAll(
+            { assertEquals(0, code) },
+            { assertEquals(emptyList(), errors) },
+            { assertContains(text, "in assembling-machine-3", message = text) },
             { assertContains(text, "in infinity-chest", message = text) },
-            { assertContainsNot(text, "ELECTRIC_FURNACE", message = text) },
+            { assertContainsNot(text, "ASSEMBLING_MACHINE_3", message = text) },
             { assertContainsNot(text, "NO_FACTORY", message = text) },
         )
     }

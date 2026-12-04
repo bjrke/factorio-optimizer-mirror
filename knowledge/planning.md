@@ -21,6 +21,14 @@ the belted pass can still copy a production with its whole-machine amount; the c
 shares the recipe identity but differs in `amount`, and stays a distinct production
 value in its own row.
 
+## Imports and extraction
+
+A material a map-extraction recipe supplies on the surface is never imported: `Optimizer` drops
+an exclusion naming it, the intermediate limit neither counts it nor drops its extraction recipe,
+and the result view hides its checkbox. Extraction recipes enter a blueprint from outside like
+imports (`buildable` skips them), so the plan keeps the drill/pump row instead of replacing it
+with an infinity chest. The rule and its guardrail are in `decisions.md` (2026-11-12).
+
 ## Direct feed and bands
 
 `blueprint/planning/band/DirectFeed.kt` (pure, commonMain) decides which recipes a plan builds as
