@@ -470,6 +470,25 @@ class CliOptimizerTest : BaseGameCtxTest() {
     }
 
     @Test
+    fun theListingNamesAnInterplanetaryImportsSource() =
+        assertTableOf(
+            listOf("copper-ore", "--planet=fulgora") to "in cargo-landing-pad",
+            listOf("wood", "--planet=p") to "in space-platform-hub",
+        ) { (args, expected) ->
+            val output = mutableListOf<String>()
+            val errors = mutableListOf<String>()
+
+            val code = runCli(args.toTypedArray(), out = { output += it }, err = { errors += it })
+            val text = output.joinToString("\n")
+
+            assertAll(
+                { assertEquals(0, code) },
+                { assertEquals(emptyList(), errors) },
+                { assertContains(text, expected, message = text) },
+            )
+        }
+
+    @Test
     fun theListingShowsTheBiochamberNutrientFuel() {
         val output = mutableListOf<String>()
         val errors = mutableListOf<String>()

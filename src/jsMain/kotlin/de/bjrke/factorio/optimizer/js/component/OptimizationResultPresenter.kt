@@ -5,8 +5,10 @@ import de.bjrke.factorio.optimizer.common.game.production.validNormalizeTarget
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
+import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
 import de.bjrke.factorio.optimizer.common.model.factoryProductionComparator
+import de.bjrke.factorio.optimizer.common.model.sourceIdentifier
 import de.bjrke.factorio.optimizer.common.util.superRound
 import de.bjrke.factorio.optimizer.js.FactorioOptimizerProps
 import emotion.react.css
@@ -48,6 +50,14 @@ external interface OptimizationResultPresenterStateProps : Props {
      * because the plan takes them from the map, so their row cannot be excluded.
      */
     var extractedMaterials: Set<Material>
+    /**
+     * The surface the plan is built on; it selects the entity an interplanetary import arrives by.
+     */
+    var surface: Surface
+    /** Whether the plan is Space Age; a base-game factory has no landing pad or platform hub. */
+    var spaceAge: Boolean
+    /** Whether the surface can make, mine, pump, harvest or collect [material] at all. */
+    var producesMaterial: (Material) -> Boolean
 }
 
 external interface OptimizationResultPresenterDispatchProps : Props {
@@ -424,7 +434,11 @@ internal val optimizationResult =
                     )
                     amountInputIcon(
                         props,
-                        factoryProduction.factory.identifier,
+                        factoryProduction.sourceIdentifier(
+                            props.surface,
+                            props.producesMaterial(factoryProduction.material),
+                            props.spaceAge,
+                        ),
                         factoryProduction.amount,
                     )
                     // middle-clicking the recipe icon picks the produced material as the target
@@ -497,6 +511,9 @@ fun ChildrenBuilder.urlOptimizationResultPresenter(props: FactorioOptimizerProps
         normalizeTarget = props.normalizeTarget
         excludedMaterials = props.excludedMaterials
         extractedMaterials = props.parsedRecipes.extractedMaterials
+        surface = props.surface
+        spaceAge = props.spaceAgeEnabled
+        producesMaterial = props.parsedRecipes::produces
         changeMaterial = { props.changeUrl { target = it } }
         changeNormalizeTo = { props.changeUrl { normalizeTarget = 1 / it } }
         editNormalizeTo = { props.changeUrl(replace = true) { normalizeTarget = 1 / it } }

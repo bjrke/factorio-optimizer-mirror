@@ -44,6 +44,25 @@ data class ParsedRecipe(
             }
         }
     }
+
+    /**
+     * Every material a recipe in [recipes] produces, mines, pumps, harvests or collects, keyed by
+     * the real prototype it stands for. This is the surface's own supply before a machine
+     * selection, the intermediate limit or an exclusion removes a producer; matching by
+     * [Material.prototypeName] keeps a pseudo plan material (the biochamber's nutrient fuel) with
+     * its real item.
+     */
+    private val producedPrototypeNames: Set<String> by lazy {
+        recipes.flatMapTo(mutableSetOf()) { recipe -> recipe.result.keys.map { it.prototypeName } }
+    }
+
+    /**
+     * Whether some recipe on this surface produces, mines, pumps, harvests or collects [material].
+     * The optimizer's machine selection, intermediate limit and exclusions are not applied: a
+     * material this returns true for is local to the surface, so its import stands for a producer
+     * left out of the plan rather than a delivery from another planet.
+     */
+    fun produces(material: Material): Boolean = material.prototypeName in producedPrototypeNames
 }
 
 /** The crafting-relevant stats of a machine prototype. */

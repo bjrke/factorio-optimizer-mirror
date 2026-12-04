@@ -30,6 +30,7 @@ import de.bjrke.factorio.optimizer.common.game.selection.fullBeltIn
 import de.bjrke.factorio.optimizer.common.game.selection.surfaceFromUrl
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
 import de.bjrke.factorio.optimizer.common.model.factoryProductionComparator
+import de.bjrke.factorio.optimizer.common.model.sourceIdentifier
 import de.bjrke.factorio.optimizer.common.optimize.Optimizer
 import de.bjrke.factorio.optimizer.common.util.superRound
 import kotlin.system.exitProcess
@@ -134,7 +135,9 @@ internal fun runCli(
     if (Output.SETTINGS in outputs) {
         sections += { out(settingsText(cli, run.factories, run.logistics, excluded)) }
     }
-    if (Output.LISTING in outputs) sections += { printListing(run.result, run.logistics, out) }
+    if (Output.LISTING in outputs) {
+        sections += { printListing(run.result, run.logistics, parsedRecipes, cli.spaceAge, out) }
+    }
     sections.addBlueprintSections(outcome, blueprintOutputs, run, cli, out)
     sections.forEach { it() }
     return 0
@@ -278,6 +281,8 @@ private fun layout(layoutResult: LayoutResult) = layoutAscii(layoutResult.layout
 private fun printListing(
     result: OptimizationResult,
     logistics: LogisticsCalculator,
+    parsedRecipes: ParsedRecipe,
+    spaceAge: Boolean,
     out: (String) -> Unit,
 ) {
     fun transport(
@@ -298,7 +303,14 @@ private fun printListing(
         val name =
             if (Category.IMPORT in production.recipe.categories) production.material.prototypeName
             else production.recipe.name
-        out("${superRound(production.amount)} x $name in ${production.factory.identifier}")
+        out(
+            "${superRound(production.amount)} x $name in " +
+                production.sourceIdentifier(
+                    parsedRecipes.surface,
+                    parsedRecipes.produces(production.material),
+                    spaceAge,
+                ),
+        )
         production.recipe.ingredients.keys.forEach { material ->
             val rate = production.consumption(material)
             val transport = transport(production.factory, material, rate, isOutput = false)

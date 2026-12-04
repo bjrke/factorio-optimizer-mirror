@@ -29,6 +29,14 @@ and the result view hides its checkbox. Extraction recipes enter a blueprint fro
 imports (`buildable` skips them), so the plan keeps the drill/pump row instead of replacing it
 with an infinity chest. The rule and its guardrail are in `decisions.md` (2026-11-12).
 
+The result view and the CLI listing name a true interplanetary import after the entity that
+delivers it: the cargo landing pad on a planet and the space platform hub on a space platform. An
+import the surface could produce keeps `Factory.NO_FACTORY`'s infinity-chest placeholder: it stands
+for a producer the machine selection, the intermediate limit or the filter removed, not for another
+planet. `ParsedRecipe.produces` is the test (the surface's own recipes, extraction included; a pseudo
+material matches by `Material.prototypeName`) and `FactoryProduction.sourceIdentifier` maps it to the
+label. The blueprint marker is unchanged: it stays the selected `BeltEnd`.
+
 ## Direct feed and bands
 
 `blueprint/planning/band/DirectFeed.kt` (pure, commonMain) decides which recipes a plan builds as
@@ -173,10 +181,13 @@ nutrients per second at its dump energy usage.
 - **The biochamber's fuel is a pseudo import, not real nutrients.** Booking `nutrients`
   directly would close the nutrients ↔ bioflux cycle, because bioflux is also made in a
   biochamber. `biochamberFuel` is a distinct key that the LP imports; it must stay out of
-  blueprint item names through `Material.prototypeName`. Evidence:
+  blueprint item names through `Material.prototypeName`. The import marker follows the same
+  rule: `ParsedRecipe.produces` matches the pseudo key by its real prototype, so nutrients stay
+  a local infinity-chest import on Gleba instead of becoming an interplanetary one. Evidence:
   `aBiochamberConsumesQuarterNutrientsPerSecond`,
   `glebaNutrientAndBiofluxPlansStayCycleFree`,
-  `glebaNutrientPlansNameTheRealItemInTheBlueprint`. See `biochamberFuel` and
+  `glebaNutrientPlansNameTheRealItemInTheBlueprint`,
+  `producesMatchesAPseudoMaterialByItsRealPrototype`. See `biochamberFuel` and
   `MachineCatalog.fuelled`.
 - **A cycle that contains the target must not make the target importable.** `importableMaterials`
   allows a cycle member to be imported so the LP stays feasible, but the target must be built when

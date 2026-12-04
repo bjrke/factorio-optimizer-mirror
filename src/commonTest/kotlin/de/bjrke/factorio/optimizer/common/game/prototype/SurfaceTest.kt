@@ -3,16 +3,21 @@ package de.bjrke.factorio.optimizer.common.game.prototype
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.ammoniacalSolutionPumpingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.coalMiningRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.copperOre
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlateSmeltingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.foundryRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.heavyOilPumpingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironBacteriaRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironBacteriaSpoilingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironGearWheelRecyclingRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.ironOre
 import de.bjrke.factorio.optimizer.common.fixtures.ironOreMiningRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
+import de.bjrke.factorio.optimizer.common.fixtures.ironPlateSmeltingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.jellynutHarvestingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.lavaPumpingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.moltenIronFromLavaRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.nutrientsFromBiterEggRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.quantumProcessorRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.stoneMiningRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.tungstenOreMiningRecipe
@@ -325,6 +330,53 @@ class SurfaceTest : BaseGameCtxTest() {
         ) { (surface, expected) ->
             assertEquals(expected, parsed.forSurface(surface).recipes.map(Recipe::name).toSet())
         }
+    }
+
+    @Test
+    fun anInterplanetaryImportArrivesThroughTheSurfacesOwnSource() =
+        assertTableOf(
+            Surface.NAUVIS to "cargo-landing-pad",
+            Surface.VULCANUS to "cargo-landing-pad",
+            Surface.GLEBA to "cargo-landing-pad",
+            Surface.FULGORA to "cargo-landing-pad",
+            Surface.AQUILO to "cargo-landing-pad",
+            Surface.SPACE to "space-platform-hub",
+        ) { (surface, expected) ->
+            assertEquals(expected, surface.importSource)
+        }
+
+    @Test
+    fun producesFollowsTheSurfaceRecipesAndExtraction() {
+        val parsed =
+            ParsedRecipe(
+                materials = emptyList(),
+                recipes = listOf(ironOreMiningRecipe, ironPlateSmeltingRecipe),
+                gameCtx = gameCtx,
+            )
+        val nauvis = parsed.forSurface(Surface.NAUVIS)
+        val vulcanus = parsed.forSurface(Surface.VULCANUS)
+
+        assertAll(
+            // extraction and crafting both count as the surface's own supply
+            { assertTrue(nauvis.produces(ironOre)) },
+            { assertTrue(nauvis.produces(ironPlate)) },
+            // no recipe produces it on either surface in this set
+            { assertFalse(nauvis.produces(copperOre)) },
+            // iron ore is mined only where the resource spawns
+            { assertFalse(vulcanus.produces(ironOre)) },
+        )
+    }
+
+    @Test
+    fun producesMatchesAPseudoMaterialByItsRealPrototype() {
+        val parsed =
+            ParsedRecipe(
+                materials = emptyList(),
+                recipes = listOf(nutrientsFromBiterEggRecipe),
+                gameCtx = gameCtx,
+            )
+
+        assertTrue(parsed.produces(materialRegistry.biochamberFuel()))
     }
 
     @Test

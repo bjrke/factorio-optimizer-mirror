@@ -18,6 +18,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
+import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
 import de.bjrke.factorio.optimizer.js.component.fixtures.OptimizationResultTestBase
 import de.bjrke.test.assertAll
@@ -245,6 +246,28 @@ class OptimizationResultPresenterTest :
             { assertEquals(false, checkbox.checked) },
             { assertEquals("hidden", computedStyle(checkbox, "visibility")) },
         )
+    }
+
+    @Test
+    fun anInterplanetaryImportShowsTheCargoLandingPad() {
+        val rendered = renderResult(resultWithImport(), producesMaterial = { false })
+
+        assertContains(imageTitles(rendered.container), "cargo-landing-pad")
+    }
+
+    @Test
+    fun anInterplanetaryImportOnASpacePlatformShowsTheHub() {
+        val rendered =
+            renderResult(resultWithImport(), surface = Surface.SPACE, producesMaterial = { false })
+
+        assertContains(imageTitles(rendered.container), "space-platform-hub")
+    }
+
+    @Test
+    fun anImportTheSurfaceCanProduceKeepsTheInfinityChest() {
+        val rendered = renderResult(resultWithImport())
+
+        assertContains(imageTitles(rendered.container), Factory.NO_FACTORY.identifier)
     }
 
     @Test

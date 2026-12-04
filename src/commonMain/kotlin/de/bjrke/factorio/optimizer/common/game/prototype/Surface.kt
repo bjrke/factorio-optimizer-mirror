@@ -1,5 +1,8 @@
 package de.bjrke.factorio.optimizer.common.game.prototype
 
+private const val CARGO_LANDING_PAD = "cargo-landing-pad"
+private const val SPACE_PLATFORM_HUB = "space-platform-hub"
+
 /** A physical property a [SurfaceCondition] can compare. */
 enum class SurfaceProperty(val identifier: String) {
     PRESSURE("pressure"),
@@ -172,5 +175,13 @@ enum class Surface(
             SurfaceProperty.GRAVITY to 0,
             SurfaceProperty.MAGNETIC_FIELD to 0,
         ),
-    ),
+    );
+
+    /**
+     * The prototype an interplanetary import arrives through: the cargo landing pad on a planet and
+     * the space platform hub on a space platform. The result view shows it for a material the
+     * surface cannot produce, mine, pump, harvest or collect at all.
+     */
+    val importSource: String
+        get() = if (this == SPACE) SPACE_PLATFORM_HUB else CARGO_LANDING_PAD
 }

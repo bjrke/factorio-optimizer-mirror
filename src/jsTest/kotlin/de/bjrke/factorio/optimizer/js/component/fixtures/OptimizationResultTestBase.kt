@@ -3,6 +3,7 @@ package de.bjrke.factorio.optimizer.js.component.fixtures
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.fixtures.calculator
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
+import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
 import de.bjrke.factorio.optimizer.js.component.optimizationResult
 import de.bjrke.test.ComponentTest
@@ -25,12 +26,18 @@ abstract class OptimizationResultTestBase : ComponentTest() {
         normalizeTarget: Double = 1.0,
         excludedMaterials: Set<Material> = emptySet(),
         extractedMaterials: Set<Material> = emptySet(),
+        surface: Surface = Surface.NAUVIS,
+        spaceAge: Boolean = true,
+        producesMaterial: (Material) -> Boolean = { true },
     ) = optimizationResult.create {
         optimizationResult = result
         logistics = calculator
         this.normalizeTarget = normalizeTarget
         this.excludedMaterials = excludedMaterials
         this.extractedMaterials = extractedMaterials
+        this.surface = surface
+        this.spaceAge = spaceAge
+        this.producesMaterial = producesMaterial
         changeMaterial = { changedMaterials += it }
         changeNormalizeTo = { normalizedTo += it }
         editNormalizeTo = { normalizedTo += it }
@@ -43,6 +50,9 @@ abstract class OptimizationResultTestBase : ComponentTest() {
         normalizeTarget: Double = 1.0,
         excludedMaterials: Set<Material> = emptySet(),
         extractedMaterials: Set<Material> = emptySet(),
+        surface: Surface = Surface.NAUVIS,
+        spaceAge: Boolean = true,
+        producesMaterial: (Material) -> Boolean = { true },
     ) =
         render(
             resultElement(
@@ -51,6 +61,9 @@ abstract class OptimizationResultTestBase : ComponentTest() {
                 normalizeTarget,
                 excludedMaterials,
                 extractedMaterials,
+                surface,
+                spaceAge,
+                producesMaterial,
             ),
         )
 
