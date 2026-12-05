@@ -26,11 +26,14 @@ import de.bjrke.factorio.optimizer.common.fixtures.scrap
 import de.bjrke.factorio.optimizer.common.fixtures.solidFuel
 import de.bjrke.factorio.optimizer.common.fixtures.spaceScience
 import de.bjrke.factorio.optimizer.common.fixtures.spoilage
+import de.bjrke.factorio.optimizer.common.fixtures.steam
 import de.bjrke.factorio.optimizer.common.fixtures.sulfur
 import de.bjrke.factorio.optimizer.common.fixtures.uranium235
 import de.bjrke.factorio.optimizer.common.fixtures.wood
 import de.bjrke.factorio.optimizer.common.fixtures.yumako
 import de.bjrke.factorio.optimizer.common.game.production.ALL_SCIENCE_PACKS
+import de.bjrke.factorio.optimizer.common.game.production.STEAM_BOILING
+import de.bjrke.factorio.optimizer.common.game.production.STEAM_HEATING
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.FactoryConfig
@@ -40,6 +43,7 @@ import de.bjrke.test.TOLERANCE
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertContainsNot
 import de.bjrke.test.assertTable
+import de.bjrke.test.assertTableOf
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -365,6 +369,42 @@ class OptimizerSurfaceTest : BaseGameCtxTest() {
         assertEquals(
             Factory.CHEMICAL_PLANT,
             optimizer[lubricant].production(lubricant).factory,
+        )
+    }
+
+    /**
+     * The steam machine is picked by surface: boiler on the water planets, heat exchanger in space.
+     */
+    @Test
+    fun steamComesFromTheSurfacesSteamMachine() =
+        assertTableOf(
+            Triple(Surface.NAUVIS, Factory.BOILER, STEAM_BOILING),
+            Triple(Surface.GLEBA, Factory.BOILER, STEAM_BOILING),
+            Triple(Surface.FULGORA, Factory.BOILER, STEAM_BOILING),
+            Triple(Surface.AQUILO, Factory.BOILER, STEAM_BOILING),
+            Triple(Surface.VULCANUS, Factory.CRYOGENIC_PLANT, "acid-neutralisation"),
+            Triple(Surface.SPACE, Factory.HEAT_EXCHANGER, STEAM_HEATING),
+        ) { (surface, factory, recipe) ->
+            val config = FactoryConfig(spaceAge = true, surface = surface)
+            val production =
+                Optimizer(forSurface(surface), config.defaults)[steam].production(steam)
+            assertEquals(
+                factory to recipe,
+                production.factory to production.recipe.name,
+                "$surface",
+            )
+        }
+
+    /** The steam machine group is user-selectable, so a planet can use the heat exchanger too. */
+    @Test
+    fun aPlanetCanSelectTheHeatExchanger() {
+        val config = FactoryConfig(spaceAge = true, surface = Surface.NAUVIS)
+        val factories = config.add(config.defaults, Factory.HEAT_EXCHANGER)
+        val production = Optimizer(forSurface(Surface.NAUVIS), factories)[steam].production(steam)
+
+        assertAll(
+            { assertEquals(Factory.HEAT_EXCHANGER, production.factory) },
+            { assertEquals(STEAM_HEATING, production.recipe.name) },
         )
     }
 

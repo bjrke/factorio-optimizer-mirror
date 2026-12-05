@@ -56,16 +56,27 @@ internal class FluidFeeder(
     /** The recipe-to-port assignment, shared with [FluidLaneFeed] and read here for the reports. */
     private val model = RowFluidLane()
 
+    /** The chained side inputs, fed by a source marker or by a touching neighbour. */
+    private val sideFeed =
+        ChainedFluidFeed(placer, router, model, lanes, failures) { material, port, io, edge ->
+            fluidMarker(material, port, io, edge)
+        }
+
     /**
      * Places every fluid lane and source marker. A machine input or output a lane did not reach is
      * reported: the lane is the only feed for a port on a row edge, so there is nothing left to
      * route. A machine's output on a side edge is skipped here, because [placeDrains] drains it
      * like the plan target's output.
+     *
+     * A [Factory.chainedFluid] machine takes its water through a side box that a touching machine
+     * passes on. Only the row's first machine needs a source marker; the following machines are fed
+     * by their west neighbour, so they are not reported as missing.
      */
     fun placeImports(rows: List<Row>) {
         // the row lanes go in first: they are placed before any solid import, so a route cannot
         // take a tile of one, and every port a lane reaches is left to the lane
         lanes.place(rows)
+        sideFeed.feed(rows)
         for (row in rows) {
             for (machine in row.machines) {
                 reportMissingInputs(machine)
@@ -84,6 +95,8 @@ internal class FluidFeeder(
             if (prototypeFluidPorts(factory).isEmpty()) "(no fluid port)" else "(no fluid lane)"
         for (material in model.inputMaterials(machine)) {
             if (lanes.portFor(machine, material, Io.INPUT) != null) continue
+            val port = model.assignedPort(machine, material, Io.INPUT)
+            if (port != null && sideFeed.fed(port)) continue
             failures += machine.area.issue("${material.name} to ${factory.identifier} $reason")
         }
     }
@@ -313,3 +326,83 @@ private fun portEdge(machine: PlacedMachine, port: Coordinate) =
         port.x < machine.left -> WEST
         else -> EAST
     }
+
+/**
+ * The side feed of a [Factory.chainedFluid] machine. The first machine of a row gets a source
+ * marker on its west side port; every following machine is fed through the touching east/west boxes
+ * of its neighbour, so only one external water feed is needed per row. The row is kept out of
+ * direct-feed bands by the band search, so the first machine always starts at the west edge.
+ */
+private class ChainedFluidFeed(
+    private val placer: LayoutPlacer,
+    private val router: LayoutRouter,
+    private val model: RowFluidLane,
+    private val lanes: FluidLaneFeed,
+    private val failures: MutableList<LayoutIssue>,
+    private val marker: (Material, Coordinate, Io, Direction) -> Coordinate,
+) {
+    private val fed = mutableSetOf<Coordinate>()
+
+    fun fed(port: Coordinate) = port in fed
+
+    fun feed(rows: List<Row>) {
+        for (row in rows) {
+            for (machine in row.machines) {
+                if (!machine.production.factory.chainedFluid) continue
+                for (material in model.inputMaterials(machine)) feedInput(row, machine, material)
+            }
+        }
+    }
+
+    private fun feedInput(row: Row, machine: PlacedMachine, material: Material) {
+        if (lanes.portFor(machine, material, Io.INPUT) != null) return
+        val port = model.assignedPort(machine, material, Io.INPUT) ?: return
+        if (chainedInput(row, machine, material, port)) {
+            fed += port
+            return
+        }
+        if (portEdge(machine, port) != WEST) return
+        fed += port
+        place(machine, material, port)
+    }
+
+    private fun place(machine: PlacedMachine, material: Material, port: Coordinate) {
+        val source = marker(material, port, Io.INPUT, WEST)
+        placer.reserve(source, material)
+        val segment = placer.fluidRoute(router, source, EAST, port, material)
+        if (segment == null) {
+            failures +=
+                port.issue(
+                    "${material.name} to ${machine.production.factory.identifier} (no pipe route)",
+                )
+            return
+        }
+        placer.placePath(material, listOf(source) + segment)
+    }
+
+    /**
+     * Whether [port] lies in a touching chained neighbour that passes [material] through its
+     * matching side port. The two fluid boxes connect directly, so no pipe is needed.
+     */
+    private fun chainedInput(
+        row: Row,
+        machine: PlacedMachine,
+        material: Material,
+        port: Coordinate,
+    ): Boolean {
+        val neighbour =
+            row.machines.firstOrNull { it !== machine && port in it.area } ?: return false
+        val production = neighbour.production
+        if (!production.factory.chainedFluid) return false
+        if (production.recipe.ingredients.keys.count { it.isFluid } != 1) return false
+        if (material !in production.recipe.ingredients) return false
+        val ports = prototypeFluidPorts(production.factory, neighbour.direction, neighbour.mirror)
+        return ports.any { candidate ->
+            val other = neighbour.topLeft + candidate.tile
+            Io.INPUT in candidate.flow.io &&
+                other in machine.area &&
+                other.y == port.y &&
+                abs(other.x - port.x) == 1
+        }
+    }
+}

@@ -31,6 +31,9 @@ enum class Category(val identifier: String) {
     HARVESTING("harvesting"),
     // custom category for spoilable items spoiling into another item
     SPOILING("spoiling"),
+    // custom categories for the steam machines; a boiler burns fuel, a heat exchanger needs heat
+    BOILING("boiling"),
+    HEATING("heating"),
 }
 
 /**

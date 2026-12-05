@@ -346,10 +346,15 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   shows up as a fluid that never arrives while the machine's other fluid works. With one material on
   several ports the west port is the ingredient and the east port the result, so an ingredient and a
   result never share an edge; a machine whose only input port is the west one has no lane and is
-  **reported** instead of fed — that restriction is deliberate. A turn or a mirror moves a port by
-  tile index around `Factory.size`, so it assumes a square footprint: every machine with a port
-  table is square, pinned by `everyMachineWithAPortTableIsSquare`. Evidence: the four
-  reported URLs in `BlueprintFluidPortLayoutTest`. See `decisions.md` (2026-10-27).
+  **reported** instead of fed — that restriction is deliberate. A quarter turn moves a port by tile
+  index around `Factory.size`, so it assumes a square footprint. The boiler and heat exchanger are
+  non-square port machines, so they are placed north or south only (the 180° turn is valid for a
+  rectangle), pinned by `everyNonSquarePortMachineIsPlacedNorthOrSouth`; both are placed south, with
+  water on the west/east side boxes and steam on the south lane. Their west water port has no lane:
+  `Factory.chainedFluid` lets the feed place one source marker on the first machine's west port and
+  treats the following machines as fed through the touching east/west boxes. Evidence: the four
+  reported URLs in `BlueprintFluidPortLayoutTest`, `chainedSteamMachinesShareOneWaterFeed`. See
+  `decisions.md` (2026-10-27).
 - **Never merge a row's fluid lanes by material alone.** A fluid can be both an
   input and an output of the same machine (vanilla `coal-liquefaction` takes and
   gives heavy oil), and the input and output ports usually sit on opposite edges.

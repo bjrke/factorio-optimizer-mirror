@@ -14,6 +14,8 @@ class FactoryTest {
 
     private val base = FactoryConfig(spaceAge = false)
     private val spaceAge = FactoryConfig(spaceAge = true)
+    private val space = FactoryConfig(spaceAge = true, surface = Surface.SPACE)
+    private val vulcanus = FactoryConfig(spaceAge = true, surface = Surface.VULCANUS)
 
     private val spaceAgeOnlyFactories =
         listOf(
@@ -177,6 +179,59 @@ class FactoryTest {
             { assertContainsNot(spaceAge.singles, Factory.SCIENCE_LAB) },
         )
 
+    /**
+     * The boiler and heat exchanger are a mutually exclusive, surface-aware steam machine group.
+     */
+    @Test
+    fun theSteamMachineGroupFollowsTheSurface() =
+        assertAll(
+            { assertContains(base.defaults, Factory.BOILER) },
+            { assertContains(base.available, Factory.HEAT_EXCHANGER) },
+            { assertContainsNot(base.defaults, Factory.HEAT_EXCHANGER) },
+            { assertContains(space.defaults, Factory.HEAT_EXCHANGER) },
+            { assertContainsNot(space.available, Factory.BOILER) },
+            { assertContainsNot(space.defaults, Factory.BOILER) },
+            { assertContainsNot(vulcanus.available, Factory.BOILER) },
+            { assertContainsNot(vulcanus.available, Factory.HEAT_EXCHANGER) },
+        )
+
+    /** A space platform has no atmosphere, so no burner device can be placed there. */
+    @Test
+    fun spaceExcludesBurnerMachines() =
+        assertAll(
+            { assertContainsNot(space.available, Factory.STONE_FURNACE) },
+            { assertContainsNot(space.available, Factory.STEEL_FURNACE) },
+            { assertContainsNot(space.available, Factory.BURNER_MINING_DRILL) },
+            { assertContainsNot(space.available, Factory.BOILER) },
+            { assertContains(space.available, Factory.ELECTRIC_FURNACE) },
+            { assertContains(space.available, Factory.HEAT_EXCHANGER) },
+        )
+
+    @Test
+    fun theSteamMachineGroupIsMutuallyExclusive() {
+        val withHeatExchanger = spaceAge.add(spaceAge.defaults, Factory.HEAT_EXCHANGER)
+        val withBoiler = spaceAge.add(withHeatExchanger, Factory.BOILER)
+
+        assertAll(
+            { assertContains(withHeatExchanger, Factory.HEAT_EXCHANGER) },
+            { assertContainsNot(withHeatExchanger, Factory.BOILER) },
+            { assertContains(withBoiler, Factory.BOILER) },
+            { assertContainsNot(withBoiler, Factory.HEAT_EXCHANGER) },
+        )
+    }
+
+    @Test
+    fun theHeatExchangerSelectionRoundTripsOnAPlanet() {
+        val selected = spaceAge.add(spaceAge.defaults, Factory.HEAT_EXCHANGER)
+        val encoded = spaceAge.toUrlParam(selected)
+
+        assertAll(
+            { assertContains(encoded, "h") },
+            { assertEquals(selected, spaceAge.fromUrl(encoded)) },
+            { assertEquals(space.defaults, space.fromUrl(space.toUrlParam(space.defaults))) },
+        )
+    }
+
     @Test
     fun spaceAgeMachinesAreHiddenWithoutSpaceAge() =
         assertTable(spaceAgeOnlyFactories) { factory ->
@@ -315,7 +370,8 @@ class FactoryTest {
             val expected =
                 when (factory) {
                     Factory.STONE_FURNACE,
-                    Factory.STEEL_FURNACE -> FactoryFuel.BURNING
+                    Factory.STEEL_FURNACE,
+                    Factory.BOILER -> FactoryFuel.BURNING
                     Factory.BIOCHAMBER -> FactoryFuel.NUTRIENTS
                     else -> null
                 }
@@ -333,6 +389,8 @@ class FactoryTest {
         setOf(
             Factory.STONE_FURNACE,
             Factory.STEEL_FURNACE,
+            Factory.BOILER,
+            Factory.HEAT_EXCHANGER,
             Factory.BIOCHAMBER,
             Factory.CAPTIVE_BITER_SPAWNER,
             Factory.BURNER_MINING_DRILL,

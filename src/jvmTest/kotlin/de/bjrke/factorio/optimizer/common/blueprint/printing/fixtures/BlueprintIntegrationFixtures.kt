@@ -63,7 +63,7 @@ private fun GameCtxTestMixin.optimize(
 internal fun GameCtxTestMixin.layoutFromUrl(url: String): Layout {
     val cli = parseArgs(arrayOf(url))
     val parsedRecipes = forSurface(cli.surface, cli.spaceAge)
-    val factoryConfig = FactoryConfig(cli.spaceAge)
+    val factoryConfig = FactoryConfig(cli.spaceAge, cli.surface)
     val factories =
         cli.factories
             .filter { it in factoryConfig.available }
@@ -249,7 +249,7 @@ fun GameCtxTestMixin.Layout(
     scale: Double = 1.0,
     beltEnd: BeltEnd = BeltEnd.CONSTANT_COMBINATOR,
     surface: Surface = Surface.NAUVIS,
-    factories: Set<Factory> = FactoryConfig().defaults,
+    factories: Set<Factory> = FactoryConfig(spaceAge = true, surface = surface).defaults,
 ): Layout {
     val parsedRecipes = forSurface(surface)
     return Layout(

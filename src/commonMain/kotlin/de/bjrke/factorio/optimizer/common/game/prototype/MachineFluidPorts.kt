@@ -27,8 +27,9 @@ data class FluidPort(val tile: Coordinate, val flow: PortFlow) {
  * The machine's pipe connections, turned to [direction] and mirrored when the blueprint mirrors it.
  * The entries are curated in the prototype's north-facing orientation; [Factory.size] is only the
  * pivot that turns and reflects their coordinates. [direction] defaults to the facing a row gives
- * the machine ([Factory.placedDirection]). A turn or a mirror moves a port by tile index around
- * that pivot, so it assumes a square footprint; every machine with a port table is square, and
+ * the machine ([Factory.placedDirection]). A quarter turn moves a port by tile index around that
+ * pivot, so it assumes a square footprint. A non-square port machine (the boiler and the heat
+ * exchanger) is therefore only placed north or south, where the 180° turn is valid;
  * `BlueprintMachinePortTest` pins that.
  *
  * [mirror] flips east and west (a mirror across the machine's north-south axis). A blueprint stores
@@ -64,6 +65,16 @@ fun prototypeFluidPorts(
 /** The curated table, in the prototype's north-facing orientation. */
 private fun prototypePortTable(factory: Factory): List<FluidPort> =
     when (factory) {
+        // the boiler and heat exchanger take water through their west/east boxes and pass it on to
+        // a touching neighbour; the first machine of a row is fed from the west. Their steam leaves
+        // on the north edge in the prototype and on the south edge in the placed row.
+        Factory.BOILER,
+        Factory.HEAT_EXCHANGER ->
+            listOf(
+                FluidPort(-1, 1, PortFlow.INPUT),
+                FluidPort(3, 1, PortFlow.INPUT),
+                FluidPort(1, -1, PortFlow.OUTPUT),
+            )
         Factory.ASSEMBLING_MACHINE_2,
         Factory.ASSEMBLING_MACHINE_3 ->
             listOf(FluidPort(1, -1, PortFlow.INPUT), FluidPort(1, 3, PortFlow.OUTPUT))

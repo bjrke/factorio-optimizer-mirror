@@ -68,10 +68,10 @@ class FactorioOptimizerProps {
     var normalizeTarget = normalizeTargetFromUrl(params[ParamName("normalizeTarget")])
     private val selection = params[ParamName("selection")]
     var spaceAgeEnabled = spaceAgeIn(selection)
-    val factoryConfig = FactoryConfig(spaceAgeEnabled)
-    var factories = factoryConfig.fromUrl(selection)
     var surface =
         if (spaceAgeEnabled) surfaceFromUrl(selection) ?: Surface.NAUVIS else Surface.NAUVIS
+    val factoryConfig = FactoryConfig(spaceAgeEnabled, surface)
+    var factories = factoryConfig.fromUrl(selection)
     var intermediateLimit = validIntermediateLimit(params[ParamName("intermediates")])
 
     val parsedRecipes = RecipeLoader.forSurface(spaceAgeEnabled, surface)

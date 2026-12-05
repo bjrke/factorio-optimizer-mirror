@@ -27,7 +27,8 @@ CLI (JVM) from one shared core.
     `game.prototype` reads the registry through `ParsedRecipe.gameCtx`, so it
     depends on this package.
   - `game/prototype` — the Factorio rulebook: `Recipe.kt` (`ParsedRecipe`,
-    `MachineStats`, `Recipe`, `Subgroup`), `Factory.kt`, `Category.kt`,
+    `MachineStats`, `Recipe`, `Subgroup`), `Factory.kt` (`Factory`, `FactorySpec`, and
+    the surface-aware `FactoryConfig` with the boiler/heat exchanger group), `Category.kt`,
     `Logistics.kt` (`BeltStats`/`InserterStats`/`PoleStats`, `Logistics` and
     `LogisticsConfig`), `LogisticsCalculator.kt` (the layout's belt/inserter rates
     from a selected tier, `LogisticsCalculatorSelection`, `InserterRate`,
@@ -54,8 +55,9 @@ CLI (JVM) from one shared core.
     declaration and the immutable `PrototypeDump` facade decoded once per
     process), `RecipePrototype.kt`,
     `JsonFields.kt`, `resourceRecipes.kt`, `customRecipes.kt`
-    (`ALL_SCIENCE_PACKS` from `lab.inputs`, plus the silo's launch cycle in
-    either game), `spoilageRecipes.kt`, `utils.kt` (normalization) and
+    (`ALL_SCIENCE_PACKS` from `lab.inputs`, the silo's launch cycle in either
+    game, and the boiler/heat exchanger steam conversions), `spoilageRecipes.kt`,
+    `utils.kt` (normalization) and
     `prototypeStats.kt` (`machineStats`/`logisticsStats`: machine energy use,
     belt speed and underground reach, inserter and pole stats); `recipeParser.kt`
     also reads the `fuelValues` of burnable items and the per-surface

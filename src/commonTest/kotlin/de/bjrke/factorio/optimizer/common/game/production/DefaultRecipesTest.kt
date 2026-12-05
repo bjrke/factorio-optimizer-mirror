@@ -8,6 +8,8 @@ import de.bjrke.factorio.optimizer.common.fixtures.rocketFuel
 import de.bjrke.factorio.optimizer.common.fixtures.rocketPart
 import de.bjrke.factorio.optimizer.common.fixtures.satellite
 import de.bjrke.factorio.optimizer.common.fixtures.spaceScience
+import de.bjrke.factorio.optimizer.common.fixtures.steam
+import de.bjrke.factorio.optimizer.common.fixtures.water
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.factorio.optimizer.common.game.prototype.SurfaceCondition
@@ -253,6 +255,32 @@ class DefaultRecipesTest : BaseGameCtxTest() {
         assertContainsNot(
             recipes(dump(spaceAgeSciencePacks, spaceAgeRecipes)),
             "space-science-pack",
+        )
+    }
+
+    /** One boiler unit of water makes ten steam, so 6 water/s becomes the boiler's 60 steam/s. */
+    @Test
+    fun theBoilerTurnsSixWaterIntoSixSteam() {
+        val boiler = recipes(dump(baseSciencePacks)).getValue(STEAM_BOILING)
+
+        assertAll(
+            { assertEquals(mapOf(water to 6.0), boiler.ingredients) },
+            { assertEquals(mapOf(steam to 60.0), boiler.result) },
+            { assertEquals(setOf(Category.BOILING), boiler.categories) },
+            { assertEquals(1.0, boiler.time) },
+        )
+    }
+
+    /** The heat exchanger keeps the ten-to-one ratio and moves 103 steam per second. */
+    @Test
+    fun theHeatExchangerMovesOneHundredThreeSteam() {
+        val exchanger = recipes(dump(baseSciencePacks)).getValue(STEAM_HEATING)
+
+        assertAll(
+            { assertEquals(mapOf(water to 10.3), exchanger.ingredients) },
+            { assertEquals(mapOf(steam to 103.0), exchanger.result) },
+            { assertEquals(setOf(Category.HEATING), exchanger.categories) },
+            { assertEquals(1.0, exchanger.time) },
         )
     }
 }

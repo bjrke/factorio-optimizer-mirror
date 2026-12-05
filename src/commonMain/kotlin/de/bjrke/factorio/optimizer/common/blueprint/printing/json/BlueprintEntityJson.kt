@@ -43,7 +43,8 @@ internal fun LayoutEntity.toJson(entityNumber: Int) = buildJsonObject {
         ?.let {
             put("direction", it.blueprintNumber)
         }
-    if (entity is MachineEntity) put("recipe", entity.recipe)
+    // a boiler or heat exchanger converts its fluid by itself; its prototype has no recipe setting
+    if (entity is MachineEntity && entity.factory.writesRecipe) put("recipe", entity.recipe)
     entity.wireType()?.let { put("type", it.typeName) }
     entity.putSettings(this)
     if (entity is PoleEntity && entity.neighbors.isNotEmpty()) {

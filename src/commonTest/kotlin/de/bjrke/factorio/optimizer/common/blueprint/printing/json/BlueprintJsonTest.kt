@@ -193,6 +193,19 @@ class BlueprintJsonTest : BaseGameCtxTest() {
         assertEquals(JsonPrimitive("iron-gear-wheel"), entityJson(entity)["recipe"])
     }
 
+    /**
+     * The boiler and heat exchanger convert by themselves; their prototype has no recipe setting.
+     */
+    @Test
+    fun aSteamMachineWritesNoRecipe() =
+        assertTableOf(
+            Factory.BOILER to "steam-boiling",
+            Factory.HEAT_EXCHANGER to "steam-heating",
+        ) { (factory, recipe) ->
+            val entity = MachineEntity(factory, areaTile(0, 0), recipe)
+            assertNull(entityJson(entity)["recipe"])
+        }
+
     @Test
     fun infinityChestSettingsWriteTheirFiltersAndVoidFlag() =
         assertTableOf(

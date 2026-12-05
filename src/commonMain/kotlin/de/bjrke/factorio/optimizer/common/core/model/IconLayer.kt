@@ -22,6 +22,9 @@ private fun iconName(s: String) =
         "fluoroketone" -> "fluoroketone-hot"
         // the biochamber's pseudo fuel stands for the real nutrient item
         "nutrients-fuel" -> "nutrients"
+        // the synthetic steam conversions have no prototype icon; show the steam they make
+        "steam-boiling",
+        "steam-heating" -> "steam"
         // these prototypes reuse another prototype's icon file
         "barrel" -> "empty-barrel"
         "heat-exchanger" -> "heat-boiler"

@@ -168,18 +168,22 @@ internal class FeedNode(
      * solid-fuel policies keep them out of the direct-feed graph.
      */
     val ingredients by lazy {
-        recipe.ingredients.keys
-            .filterNot { it.isFluid }
-            .flatMap { ctx.producers[it].orEmpty() }
-            .map { ctx.feedLink(it, production) }
+        if (production.factory.chainedFluid) emptyList()
+        else
+            recipe.ingredients.keys
+                .filterNot { it.isFluid }
+                .flatMap { ctx.producers[it].orEmpty() }
+                .map { ctx.feedLink(it, production) }
     }
 
     /** Every plan consumer that takes this production's material. */
     val consumers: List<FeedLink> by lazy {
-        recipe.result.keys
-            .filterNot { it.isFluid }
-            .flatMap { ctx.consumers[it].orEmpty() }
-            .map { ctx.feedLink(production, it) }
+        if (production.factory.chainedFluid) emptyList()
+        else
+            recipe.result.keys
+                .filterNot { it.isFluid }
+                .flatMap { ctx.consumers[it].orEmpty() }
+                .map { ctx.feedLink(production, it) }
     }
 
     /**
@@ -246,15 +250,18 @@ internal data class DirectFeedContext(
         factories.values
             .flatMap { factory -> factory.recipe.result.keys.map { it to factory } }
             // stone is a byproduct of Vulcanus' lava recipes, so it is always imported instead of
-            // being fed from one of several producers.
-            .filter { (m, p) -> m.name != "stone" && buildable(p.recipe) }
+            // being fed from one of several producers. A chained steam machine must start its own
+            // row at the west edge, where its side water port can be fed.
+            .filter { (m, p) ->
+                m.name != "stone" && buildable(p.recipe) && !p.factory.chainedFluid
+            }
             .groupBy({ (m, _) -> m }, { (_, p) -> p })
             .filterKeys { !it.isFluid }
 
     val consumers =
         factories.values
             .flatMap { factory -> factory.recipe.ingredients.keys.map { it to factory } }
-            .filter { (_, p) -> buildable(p.recipe) }
+            .filter { (_, p) -> buildable(p.recipe) && !p.factory.chainedFluid }
             .groupBy({ (m, _) -> m }, { (_, p) -> p })
             .filterKeys { !it.isFluid }
 

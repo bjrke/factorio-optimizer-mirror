@@ -159,6 +159,32 @@ class SurfaceTest : BaseGameCtxTest() {
         }
 
     @Test
+    fun boilingNeedsWaterAndABurner() =
+        assertTableOf(
+            Surface.NAUVIS to true,
+            Surface.GLEBA to true,
+            Surface.FULGORA to true,
+            Surface.AQUILO to true,
+            Surface.VULCANUS to false,
+            Surface.SPACE to false,
+        ) { (surface, expected) ->
+            assertEquals(expected, surface.accepts(Category.BOILING), "$surface")
+        }
+
+    @Test
+    fun heatExchangingNeedsWaterButNotCombustion() =
+        assertTableOf(
+            Surface.NAUVIS to true,
+            Surface.GLEBA to true,
+            Surface.FULGORA to true,
+            Surface.AQUILO to true,
+            Surface.VULCANUS to false,
+            Surface.SPACE to true,
+        ) { (surface, expected) ->
+            assertEquals(expected, surface.accepts(Category.HEATING), "$surface")
+        }
+
+    @Test
     fun asteroidCollectionIsAvailableInSpace() =
         assertTrue(Surface.SPACE.accepts(Category.ASTEROID_COLLECTION))
 

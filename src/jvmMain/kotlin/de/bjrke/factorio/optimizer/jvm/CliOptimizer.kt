@@ -169,7 +169,7 @@ private fun resolve(
     target: Material,
     excluded: Set<Material>,
 ): Run {
-    val factoryConfig = FactoryConfig(cli.spaceAge)
+    val factoryConfig = FactoryConfig(cli.spaceAge, cli.surface)
     val factories =
         cli.factories
             .filter { it in factoryConfig.available }

@@ -144,7 +144,7 @@ private data class SweepCase(
         val selection =
             selectionString(
                     Selection(
-                        factories = FactoryConfig(spaceAge).defaults,
+                        factories = FactoryConfig(spaceAge, surface).defaults,
                         spaceAge = spaceAge,
                         surface = surface,
                         fullBelt = sweepLogistics.lanes == BeltTier.MAX_LANES,
@@ -513,7 +513,7 @@ private fun assertCase(spaceAge: Boolean, surface: Surface, case: SweepCase) {
  */
 private fun layoutOf(spaceAge: Boolean, surface: Surface, case: SweepCase): Layout {
     val recipes = RecipeLoader.forSurface(spaceAge, surface)
-    val factories = FactoryConfig(spaceAge).defaults
+    val factories = FactoryConfig(spaceAge, surface).defaults
     val result =
         Optimizer(recipes, factories, MAX_INTERMEDIATE_LIMIT)[
             recipes.gameCtx.materialRegistry.Material(case.material)]

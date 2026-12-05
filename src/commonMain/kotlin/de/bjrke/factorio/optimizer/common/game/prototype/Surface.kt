@@ -58,15 +58,19 @@ private val resourceSurfaces =
 fun Surface.accepts(subgroup: Subgroup) = subgroupSurface(subgroup.name)?.let { it == this } ?: true
 
 /**
- * Some recipe categories only run on one surface: asteroid collection and crushing happen in space,
- * and the captive biter spawner (biter eggs) can only be built on Nauvis, so its product is
- * imported everywhere else.
+ * Some recipe categories only run on some surfaces: asteroid collection and crushing happen in
+ * space, the captive biter spawner (biter eggs) can only be built on Nauvis, and the steam machines
+ * need water and a place for their heat source. A boiler is a burner, so it cannot go on a space
+ * platform; a heat exchanger is not combustion and can. Vulcanus has no water and makes its steam
+ * from acid, so it offers neither.
  */
 fun Surface.accepts(category: Category) =
     when (category) {
         Category.CRUSHING -> this == Surface.SPACE
         Category.ASTEROID_COLLECTION -> this == Surface.SPACE
         Category.CAPTIVE_SPAWNER_PROCESS -> this == Surface.NAUVIS
+        Category.BOILING -> this != Surface.VULCANUS && this != Surface.SPACE
+        Category.HEATING -> this != Surface.VULCANUS
         else -> true
     }
 

@@ -69,8 +69,41 @@ internal fun validateFluidPorts(
             ) {
                 return@mapNotNull null
             }
+            if (
+                io == Io.INPUT &&
+                    connectsToChainedNeighbour(machine, tile, material, machines, productions)
+            ) {
+                return@mapNotNull null
+            }
             tile.issue("${material.name} at $tile has no pipe")
         }
+    }
+}
+
+/**
+ * A [Factory.chainedFluid] machine's side input is fed by a touching neighbour of the same kind
+ * that passes the same fluid through its matching side port. The two fluid boxes connect directly,
+ * so the port needs no pipe of its own.
+ */
+private fun connectsToChainedNeighbour(
+    machine: MachineEntity,
+    tile: Coordinate,
+    material: Material,
+    machines: List<MachineEntity>,
+    productions: Map<Pair<Factory, String>, FactoryProduction>,
+): Boolean {
+    if (!machine.factory.chainedFluid) return false
+    val neighbour = machines.firstOrNull { it !== machine && tile in it.area } ?: return false
+    if (!neighbour.factory.chainedFluid) return false
+    val production = productions[neighbour.factory to neighbour.recipe] ?: return false
+    if (production.recipe.ingredients.keys.count { it.isFluid } != 1) return false
+    if (material !in production.recipe.ingredients) return false
+    return prototypeFluidPorts(neighbour.factory, neighbour.direction, neighbour.mirror).any {
+        val other = neighbour.area.topLeft + it.tile
+        Io.INPUT in it.flow.io &&
+            other in machine.area &&
+            other.y == tile.y &&
+            abs(other.x - tile.x) == 1
     }
 }
 

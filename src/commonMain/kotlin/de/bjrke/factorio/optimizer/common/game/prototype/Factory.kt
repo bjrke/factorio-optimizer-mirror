@@ -43,10 +43,10 @@ data class FactorySpec(
     val stacksOnBelt: Boolean = false,
     /**
      * The fuel the machine needs to run a recipe, so the optimizer adds it to its recipes. The
-     * furnaces burn the surface's fuel; the biochamber consumes nutrients, which are not a burning
-     * fuel. The burner mining drill also burns fuel, but it is an early-game machine that feeds a
-     * furnace directly and is never laid out (a mining drill source is imported), so its fuel stays
-     * out of the plan.
+     * furnaces and the boiler burn the surface's fuel; the biochamber consumes nutrients, which are
+     * not a burning fuel. The burner mining drill also burns fuel, but it is an early-game machine
+     * that feeds a furnace directly and is never laid out (a mining drill source is imported), so
+     * its fuel stays out of the plan.
      */
     val fuel: FactoryFuel? = null,
     /**
@@ -69,6 +69,18 @@ data class FactorySpec(
      * the prototype's north-facing ports to it.
      */
     val placedDirection: Direction = Direction.NORTH,
+    /**
+     * Whether a side fluid port can be fed through a touching machine of the same kind, so a row
+     * only needs one external feed on its west end. The boiler's and heat exchanger's water boxes
+     * pass water through their west/east ports. Such a machine is kept out of direct-feed bands:
+     * its row must start at the row's west edge, where the first machine's side port is free.
+     */
+    val chainedFluid: Boolean = false,
+    /**
+     * Whether the blueprint entity carries a `recipe` setting. A boiler or heat exchanger converts
+     * water by itself and has no recipe prototype, so writing one would be invalid.
+     */
+    val writesRecipe: Boolean = true,
 )
 
 /**
@@ -138,6 +150,35 @@ enum class Factory(
         ),
     ),
     ELECTRIC_FURNACE(null, "electric-furnace", smelterCategories, FactorySpec(speed = 2.0)),
+    // the steam machines are a surface-aware mutually exclusive choice in FactoryConfig; the boiler
+    // is the default where both fit, the heat exchanger where combustion is banned (space)
+    BOILER(
+        null,
+        "boiler",
+        setOf(Category.BOILING),
+        FactorySpec(
+            fuel = FactoryFuel.BURNING,
+            needsPower = false,
+            energyUsage = 1_800_000.0,
+            size = Dimension(3, 2),
+            placedDirection = Direction.SOUTH,
+            chainedFluid = true,
+            writesRecipe = false,
+        ),
+    ),
+    HEAT_EXCHANGER(
+        'h',
+        "heat-exchanger",
+        setOf(Category.HEATING),
+        FactorySpec(
+            needsPower = false,
+            energyUsage = 10_000_000.0,
+            size = Dimension(3, 2),
+            placedDirection = Direction.SOUTH,
+            chainedFluid = true,
+            writesRecipe = false,
+        ),
+    ),
     BIOCHAMBER(
         'b',
         "biochamber",
@@ -284,6 +325,12 @@ enum class Factory(
     val placedDirection: Direction
         get() = spec.placedDirection
 
+    val chainedFluid: Boolean
+        get() = spec.chainedFluid
+
+    val writesRecipe: Boolean
+        get() = spec.writesRecipe
+
     companion object {
         internal val factoriesByCode =
             Factory.entries.filter { it.code != null }.associateBy { it.code }
@@ -291,32 +338,52 @@ enum class Factory(
 }
 
 /**
- * The machines that can be selected for a given mod set. Without Space Age the DLC-only machines
- * are hidden. The rocket silo is available in both games: the base game's dump gives it the
- * space-science launch, Space Age's dump the rocket-part recipe.
+ * Whether the machine has a burner energy source. The burner mining drill burns fuel too, but its
+ * fuel is deliberately not part of a plan, so [FactorySpec.fuel] alone does not identify it.
  */
-class FactoryConfig(val spaceAge: Boolean = true) {
+private fun Factory.burnsFuel() = fuel == FactoryFuel.BURNING || this == Factory.BURNER_MINING_DRILL
 
-    val available = Factory.entries.filter { !it.spaceAgeOnly || spaceAge }.toSet()
+/**
+ * The machines that can be selected for a given mod set and surface. Without Space Age the DLC-only
+ * machines are hidden. The rocket silo is available in both games: the base game's dump gives it
+ * the space-science launch, Space Age's dump the rocket-part recipe.
+ *
+ * The boiler and the heat exchanger are a mutually exclusive steam-machine group. The surface
+ * decides which of them can be picked: a burner cannot be placed on a space platform, while a heat
+ * exchanger is not combustion. Vulcanus has no water and makes its steam from acid, so it offers
+ * neither. The boiler is the default where both fit, the heat exchanger where only it fits.
+ */
+class FactoryConfig(val spaceAge: Boolean = true, val surface: Surface = Surface.NAUVIS) {
+
+    val available =
+        Factory.entries
+            .filter {
+                (!it.spaceAgeOnly || spaceAge) &&
+                    // a space platform has no atmosphere, so every burner device is unavailable
+                    (surface != Surface.SPACE || !it.burnsFuel()) &&
+                    (it !in steamFactories || it in steamMachinesFor(surface))
+            }
+            .toSet()
 
     private val smelters = available.filter { it.categories == smelterCategories }.toSet()
     private val assemblers = available.filter { it.categories.contains(Category.CRAFTING) }.toSet()
     private val miners = available.filter { it in minerFactories }.toSet()
+    private val steam = available.filter { it in steamFactories }.toSet()
 
     val alwaysEnabled = alwaysEnabledFactories intersect available
 
-    private val tech = available - smelters - assemblers - miners - alwaysEnabled
+    private val tech = available - smelters - assemblers - miners - steam - alwaysEnabled
 
     /** Mutually exclusive choices; rendered as icon options, exactly one stays selected. */
     val groups: List<List<Factory>> =
-        listOf(assemblers, smelters, miners).filter { it.isNotEmpty() }.map { it.sorted() }
+        listOf(assemblers, smelters, miners, steam).filter { it.isNotEmpty() }.map { it.sorted() }
 
     private val groupDefaults =
-        setOf(
+        (setOf(
             Factory.ASSEMBLING_MACHINE_3,
             Factory.ELECTRIC_FURNACE,
             if (spaceAge) Factory.BIG_MINING_DRILL else Factory.ELECTRIC_MINING_DRILL,
-        ) intersect available
+        ) intersect available) + listOfNotNull(steamDefault(surface)?.takeIf { it in available })
 
     val defaults = groupDefaults + alwaysEnabled + tech
 
@@ -331,6 +398,7 @@ class FactoryConfig(val spaceAge: Boolean = true) {
             in smelters -> current - smelters
             in assemblers -> current - assemblers
             in miners -> current - miners
+            in steam -> current - steam
             else -> current - factory
         } + alwaysEnabled
 
@@ -361,6 +429,27 @@ class FactoryConfig(val spaceAge: Boolean = true) {
         (factories - groupDefaults).mapNotNull { it.code }.sorted().joinToString("")
 
     companion object {
+        private val steamFactories = setOf(Factory.BOILER, Factory.HEAT_EXCHANGER)
+
+        /**
+         * The steam machines [surface] can place: no burner in space, no steam machines on
+         * Vulcanus.
+         */
+        private fun steamMachinesFor(surface: Surface) =
+            when (surface) {
+                Surface.VULCANUS -> emptySet()
+                Surface.SPACE -> setOf(Factory.HEAT_EXCHANGER)
+                else -> steamFactories
+            }
+
+        /** The default of the steam group on [surface]. */
+        private fun steamDefault(surface: Surface) =
+            when (surface) {
+                Surface.VULCANUS -> null
+                Surface.SPACE -> Factory.HEAT_EXCHANGER
+                else -> Factory.BOILER
+            }
+
         private val minerFactories =
             setOf(
                 Factory.BURNER_MINING_DRILL,

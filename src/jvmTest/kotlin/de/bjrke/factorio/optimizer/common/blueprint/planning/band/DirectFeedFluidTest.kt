@@ -4,6 +4,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.batteryRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.calculator
+import de.bjrke.factorio.optimizer.common.fixtures.coal
 import de.bjrke.factorio.optimizer.common.fixtures.electricEngineUnitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.engineUnitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.gear
@@ -17,9 +18,14 @@ import de.bjrke.factorio.optimizer.common.fixtures.plasticBarRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.processingUnitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.production
 import de.bjrke.factorio.optimizer.common.fixtures.splitterRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.steam
 import de.bjrke.factorio.optimizer.common.fixtures.sulfuricAcidRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.transportBelt
 import de.bjrke.factorio.optimizer.common.fixtures.transportBeltRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.water
+import de.bjrke.factorio.optimizer.common.game.prototype.Category
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
+import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.test.assertAll
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -196,6 +202,35 @@ class DirectFeedFluidTest : BaseGameCtxTest() {
             )
 
         // a fluid link would need a pipe, so the acid stays a fluid source and never a link
+        assertEquals(emptyList(), feed.bands)
+    }
+
+    /** A chained steam machine must keep its own row, even when its solid fuel has a producer. */
+    @Test
+    fun aChainedSteamMachineIsNeverBanded() {
+        val boilerRecipe =
+            Recipe(
+                name = "test-steam-boiling",
+                ingredients = mapOf(water to 6.0, coal to 1.0),
+                result = mapOf(steam to 60.0),
+                time = 1.0,
+                categories = setOf(Category.BOILING),
+            )
+        val coalRecipe =
+            Recipe(
+                name = "test-coal",
+                ingredients = mapOf(ironPlate to 1.0),
+                result = mapOf(coal to 1.0),
+                time = 1.0,
+                categories = setOf(Category.CRAFTING),
+            )
+        val target = production(boilerRecipe, Factory.BOILER)
+        val feed =
+            directFeed(
+                optimizationResult(target, production(coalRecipe, Factory.ASSEMBLING_MACHINE_1)),
+                logistics = calculator(),
+            )
+
         assertEquals(emptyList(), feed.bands)
     }
 }

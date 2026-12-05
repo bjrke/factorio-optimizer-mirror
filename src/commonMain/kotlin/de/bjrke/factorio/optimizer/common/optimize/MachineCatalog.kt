@@ -25,9 +25,10 @@ internal class MachineCatalog(
     private val fuelledRecipes = mutableMapOf<Recipe, Recipe>()
 
     /**
-     * The fuel [factory] needs: the surface's burning fuel for a furnace, the pseudo nutrient fuel
-     * for the biochamber. The pseudo material has no fuel value of its own, so [nutrients] supplies
-     * the energy. Null when the machine is not fuelled or the fuel has no known value.
+     * The fuel [factory] needs: the surface's burning fuel for a furnace or the boiler, the pseudo
+     * nutrient fuel for the biochamber. The pseudo material has no fuel value of its own, so
+     * [nutrients] supplies the energy. Null when the machine is not fuelled or the fuel has no
+     * known value.
      */
     private fun fuelOf(factory: Factory): Fuel? {
         val (ingredient, burned) =

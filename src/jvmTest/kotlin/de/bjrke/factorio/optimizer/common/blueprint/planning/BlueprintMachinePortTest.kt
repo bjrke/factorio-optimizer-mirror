@@ -20,6 +20,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * The machine fluid-port table and its edges.
@@ -81,7 +82,9 @@ class BlueprintMachinePortTest {
                         ports.filter {
                             it.flow == PortFlow.INPUT &&
                                 it.edge != Direction.NORTH &&
-                                it.edge != Direction.SOUTH
+                                it.edge != Direction.SOUTH &&
+                                // a chained machine's side input is fed through its neighbour
+                                !factory.chainedFluid
                         },
                         "$factory has an input port no lane can reach",
                     )
@@ -168,17 +171,17 @@ class BlueprintMachinePortTest {
         }
 
     /**
-     * The turn and the mirror move a port by tile index around `Factory.size`, so they only fit a
-     * square footprint. A non-square machine with a pipe connection would need the placed footprint
-     * and its moved top-left first; this keeps such a table from slipping in unnoticed.
+     * A quarter turn moves a port by tile index around `Factory.size`, so it only fits a square
+     * footprint. A 180° turn is valid for any rectangle, so a non-square port machine (the boiler
+     * and heat exchanger) is placed north or south only.
      */
     @Test
-    fun everyMachineWithAPortTableIsSquare() =
-        assertTable(machines) { factory ->
-            assertEquals(
-                factory.size.width,
-                factory.size.height,
-                "$factory has fluid ports on a non-square footprint",
+    fun everyNonSquarePortMachineIsPlacedNorthOrSouth() =
+        assertTable(machines.filter { it.size.width != it.size.height }) { factory ->
+            assertTrue(
+                factory.placedDirection == Direction.NORTH ||
+                    factory.placedDirection == Direction.SOUTH,
+                "$factory has fluid ports on a non-square footprint and a quarter turn",
             )
         }
 
@@ -246,6 +249,20 @@ class BlueprintMachinePortTest {
                 ),
         ) { (factory, expected) ->
             assertEquals(expected, prototypeFluidPorts(factory).map { it.tile to it.flow })
+        }
+
+    /** Both steam machines are placed south: water on the sides, steam on the south edge. */
+    @Test
+    fun theSteamMachinesMatchTheirCuratedPortTable() =
+        assertTableOf(Factory.BOILER, Factory.HEAT_EXCHANGER) { factory ->
+            assertEquals(
+                listOf(
+                    Coordinate(3, 0) to PortFlow.INPUT,
+                    Coordinate(-1, 0) to PortFlow.INPUT,
+                    Coordinate(1, 2) to PortFlow.OUTPUT,
+                ),
+                prototypeFluidPorts(factory).map { it.tile to it.flow },
+            )
         }
 
     /**
@@ -334,11 +351,11 @@ class BlueprintMachinePortTest {
             )
         }
 
-    /** Every facing and mirror keeps each port on the perimeter, within the edge's extent. */
+    /** Every valid facing and mirror keeps each port on the perimeter, within the edge's extent. */
     @Test
     fun everyPortStaysOnItsMachinesEdgeForEveryFacing() =
         assertTable(machines) { factory ->
-            assertTable(Direction.entries) { direction ->
+            assertTable(factory.validFacings()) { direction ->
                 assertTableOf(false, true) { mirror ->
                     assertEquals(
                         emptyList(),
@@ -350,6 +367,11 @@ class BlueprintMachinePortTest {
                 }
             }
         }
+
+    /** A square machine turns to every facing; a rectangle only to north or south. */
+    private fun Factory.validFacings() =
+        if (size.width == size.height) Direction.entries
+        else listOf(Direction.NORTH, Direction.SOUTH)
 
     /** A machine with no prototype pipe connection has no port, whatever facing is asked for. */
     @Test

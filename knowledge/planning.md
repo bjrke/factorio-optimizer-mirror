@@ -157,7 +157,8 @@ assignment and its guardrail are in `decisions.md` (2026-10-27).
 ## Machine fuel
 
 `MachineCatalog.fuelled` adds the fuel in `FactorySpec.fuel` to a recipe: the surface's
-one burning fuel (`burnerFuel`) for the furnaces, and `biochamberFuel` for the biochamber.
+one burning fuel (`burnerFuel`) for the furnaces and the boiler, and `biochamberFuel` for the
+biochamber.
 The latter is a pseudo material with `prototypeName = "nutrients"`: the biochamber consumes
 nutrients but bioflux is made in a biochamber too, so booking the fuel as real `nutrients`
 would close a nutrients ↔ bioflux cycle. No recipe produces the pseudo material, so the LP
@@ -166,8 +167,40 @@ blueprint use `Material.prototypeName`. The pseudo material has no fuel value of
 the real nutrients item supplies it, so one biochamber consumes `500 kW / 2 MJ = 0.25`
 nutrients per second at its dump energy usage.
 
+## Steam machines
+
+Steam has no prototype recipe. `customRecipes.kt` synthesises two conversions: `steam-boiling`
+(6 water -> 60 steam/s, category `BOILING`) and `steam-heating` (10.3 water -> 103 steam/s,
+category `HEATING`). `Surface.accepts` keeps boiling on the four water planets and heating there
+and in space; Vulcanus makes steam from `acid-neutralisation`, and a space platform cannot place a
+burner.
+
+`Factory.BOILER` and `Factory.HEAT_EXCHANGER` are a mutually exclusive, surface-aware steam-machine
+group in `FactoryConfig`: the boiler is the default where both fit, the heat exchanger where only it
+fits (space). `FactoryConfig` takes the surface because the available machines, the group default
+and the burner ban all depend on it; the web UI, CLI, `Optimizer`'s default and the `Layout` fixture
+pass it. A space platform also hides every burner machine, not only the boiler. The heat
+exchanger's heat supply is not modelled: no heat pipe or reactor is placed, and the blueprint
+leaves the heat hookup to the player like power generation. Neither machine writes a `recipe` key
+(their prototypes have none), see `Factory.writesRecipe`.
+
+Both machines are 3x2 and placed south: water enters through the west/east side boxes and the steam
+leaves on the south edge. A `chainedFluid` machine passes water through a touching neighbour, so
+only the first machine of a row gets a source marker; the following ones are validated as fed by
+the touching pair. The flag also keeps the machine out of direct-feed bands, because the row must
+start at the west edge where the first side port is free. Evidence:
+`chainedSteamMachinesShareOneWaterFeed`, `theDefaultSteamTargetBuildsTheBoiler`,
+`steamComesFromTheSurfacesSteamMachine`, `spaceExcludesBurnerMachines`.
+
 ## Traps
 
+- **A chained steam machine must start its own row.** `Factory.chainedFluid` feeds the first
+  machine's west side port with a source marker and lets every following machine take water through
+  the touching east/west boxes. `DirectFeedModel` filters chained productions out of the band graph
+  (and `FeedNode` yields no links for them), because a band could put another machine west of the
+  boiler and block the port the marker needs. Evidence:
+  `chainedSteamMachinesShareOneWaterFeed`, `aChainedSteamMachineIsNeverBanded`,
+  `theDefaultSteamTargetBuildsTheBoiler`.
 - **Recipe cycles are excluded by the optimizer, not by `buildable`.**
   `game/prototype/RecipePolicy.kt` lists `fish-breeding`, `nutrients-from-fish` and
   `kovarex-enrichment-process` in `unplannedRecipes` and discards them even when one produces the

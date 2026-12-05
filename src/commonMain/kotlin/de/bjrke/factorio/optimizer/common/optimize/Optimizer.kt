@@ -45,7 +45,7 @@ private const val IMPORT_DISPLAY_EPSILON = 1e-4
  */
 class Optimizer(
     private val parsedRecipe: ParsedRecipe,
-    factories: Set<Factory> = FactoryConfig().defaults,
+    factories: Set<Factory> = FactoryConfig(surface = parsedRecipe.surface).defaults,
     maxIntermediates: Int = DEFAULT_INTERMEDIATE_LIMIT,
     excludedMaterials: Set<Material> = emptySet(),
 ) {

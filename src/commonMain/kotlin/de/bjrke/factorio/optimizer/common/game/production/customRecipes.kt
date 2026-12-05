@@ -6,6 +6,8 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Subgroup
 import kotlinx.serialization.json.JsonObject
 
+internal const val STEAM_BOILING = "steam-boiling"
+internal const val STEAM_HEATING = "steam-heating"
 private const val SPACE_SCIENCE_PACK = "space-science-pack"
 private const val ROCKET_SILO = "rocket-silo"
 private const val ROCKET_PART = "rocket-part"
@@ -91,16 +93,47 @@ private fun MaterialRegistry.rocketPartLaunchForSpaceAge(root: JsonObject) =
     if (!root.isSpaceAgeDump()) null else this.launchRecipe(root)
 
 /**
+ * The boiler's conversion: one water becomes ten steam at 165 °C. The 1.8 MW boiler moves 60 steam
+ * per second, so its recipe takes 6 water and makes 60 steam in one second.
+ */
+private fun MaterialRegistry.steamBoiling() =
+    Recipe(
+        name = STEAM_BOILING,
+        ingredients = mapOf(Material("water") to 6.0),
+        result = mapOf(Material("steam") to 60.0),
+        time = 1.0,
+        categories = setOf(Category.BOILING),
+        subgroup = Subgroup("fluid-recipes"),
+    )
+
+/**
+ * The heat exchanger's conversion: the same ten-to-one steam ratio, at 103 steam per second from
+ * 10.3 water. Its 10 MW of heat is not a recipe ingredient; the blueprint treats the heat supply as
+ * external, like power.
+ */
+private fun MaterialRegistry.steamHeating() =
+    Recipe(
+        name = STEAM_HEATING,
+        ingredients = mapOf(Material("water") to 10.3),
+        result = mapOf(Material("steam") to 103.0),
+        time = 1.0,
+        categories = setOf(Category.HEATING),
+        subgroup = Subgroup("fluid-recipes"),
+    )
+
+/**
  * Recipes the optimizer synthesises on top of the game's prototypes: the dummy recipe that consumes
  * every science pack the lab accepts (the default optimisation target), the base game's rocket-silo
- * launch when the lab takes space science but the dump has no recipe for it, and Space Age's launch
- * cycle for a rocket-part target. A dump with no lab adds nothing, so a synthetic test dump is not
- * given recipes it never declared.
+ * launch when the lab takes space science but the dump has no recipe for it, Space Age's launch
+ * cycle for a rocket-part target, and the boiler/heat exchanger steam conversions. A dump with no
+ * lab adds nothing, so a synthetic test dump is not given recipes it never declared.
  */
 internal fun MaterialRegistry.customRecipes(root: JsonObject) = buildList {
     val packs = labInputs(root)
     if (packs.isEmpty()) return@buildList
     add(allSciencePacks(packs))
+    add(steamBoiling())
+    add(steamHeating())
     if (SPACE_SCIENCE_PACK in packs) spaceSciencePackForBaseMod(root)?.let(::add)
     rocketPartLaunchForSpaceAge(root)?.let(::add)
 }
