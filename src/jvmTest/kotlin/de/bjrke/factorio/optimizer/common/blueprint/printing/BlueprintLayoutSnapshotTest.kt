@@ -37,7 +37,7 @@ class BlueprintLayoutSnapshotTest : BaseGameCtxTest() {
         val layout = Layout(basePlan)
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
-            { layout.assertSignature("0a3f55047448973d") },
+            { layout.assertSignature("621d8495f18bd807") },
         )
     }
 
@@ -46,7 +46,7 @@ class BlueprintLayoutSnapshotTest : BaseGameCtxTest() {
         val layout = Layout(basePlan, beltEnd = BeltEnd.BUFFER_CHEST)
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
-            { layout.assertSignature("3deec8c2237f1d1b") },
+            { layout.assertSignature("a288ec35825fcbf1") },
         )
     }
 
@@ -68,7 +68,7 @@ class BlueprintLayoutSnapshotTest : BaseGameCtxTest() {
         val layout = Layout(plan)
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
-            { layout.assertSignature("ecf857b16153ba29") },
+            { layout.assertSignature("96158ab5616fda9f") },
         )
     }
 
@@ -77,7 +77,7 @@ class BlueprintLayoutSnapshotTest : BaseGameCtxTest() {
         val layout = Layout(sixInputPlan())
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
-            { layout.assertSignature("1fa9f6b83a6ef13a") },
+            { layout.assertSignature("c5722777165ac728") },
         )
     }
 
@@ -104,7 +104,7 @@ class BlueprintLayoutSnapshotTest : BaseGameCtxTest() {
         val layout = Layout(plan)
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
-            { layout.assertSignature("daac92cbad217645") },
+            { layout.assertSignature("08e3862f340c6f27") },
         )
     }
 
@@ -127,9 +127,11 @@ class BlueprintLayoutSnapshotTest : BaseGameCtxTest() {
 
     /**
      * The serialized artifact itself, not an entity `toString()`: the hash then pins byte-for-byte
-     * what a blueprint string carries, independent of how the entities are modeled.
+     * what a blueprint string carries, independent of how the entities are modeled. The rules
+     * version is fixed because it is dump data, not layout; `BlueprintSerializationIntegrationTest`
+     * pins the real version.
      */
-    private fun canonical(blueprint: Blueprint) = blueprint.toJson()
+    private fun canonical(blueprint: Blueprint) = blueprint.toJson(version = 0L)
 
     /** A six-input row: three mixed belts plus the product. */
     private fun sixInputPlan(): BlueprintPlan {

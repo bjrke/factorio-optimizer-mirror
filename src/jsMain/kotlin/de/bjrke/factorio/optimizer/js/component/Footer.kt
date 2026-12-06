@@ -2,6 +2,7 @@ package de.bjrke.factorio.optimizer.js.component
 
 import de.bjrke.factorio.optimizer.BuildInfo
 import de.bjrke.factorio.optimizer.buildInfoLine
+import de.bjrke.factorio.optimizer.common.game.production.gameVersion
 import react.FC
 import react.Props
 import react.dom.html.ReactHTML.a
@@ -27,6 +28,7 @@ private const val FACTORIO_URL = "https://www.factorio.com/game/about"
 
 external interface FooterProps : Props {
     var buildInfo: String
+    var factorioVersion: String
     var license: String
 }
 
@@ -60,7 +62,7 @@ internal val footer =
                 }
             }
             span { +" | " }
-            span { +"Icons and Recipes: © " }
+            span { +"Icons and Recipes (Factorio ${props.factorioVersion}): © " }
             a {
                 href = FACTORIO_URL
                 target = WindowTarget._blank
@@ -95,6 +97,7 @@ internal val appFooter =
     FC<Props>("appFooter") {
         footer {
             buildInfo = buildInfoLine(BuildInfo.date, BuildInfo.commit, BuildInfo.branch)
+            factorioVersion = gameVersion.toString()
             license = licenseText
         }
     }

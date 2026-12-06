@@ -23,4 +23,6 @@ fun sanitizePrototypes(rawDir: File, outputDir: File) {
         sanitizePrototypeDump(target)
         LOGGER.lifecycle("Sanitized $target (${target.length()} bytes)")
     }
+
+    writeGameVersion(rawDir, outputDir)
 }

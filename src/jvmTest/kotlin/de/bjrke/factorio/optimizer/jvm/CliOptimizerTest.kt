@@ -7,6 +7,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.calculator
 import de.bjrke.factorio.optimizer.common.fixtures.gear
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.game.production.ALL_SCIENCE_PACKS
+import de.bjrke.factorio.optimizer.common.game.production.GameVersion
 import de.bjrke.factorio.optimizer.common.game.prototype.BeltTier
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
@@ -566,12 +567,14 @@ class CliOptimizerTest : BaseGameCtxTest() {
                 factories = setOf(Factory.ASSEMBLING_MACHINE_3, Factory.FOUNDRY),
                 logistics = logistics,
                 excluded = cli.excludedNames.mapTo(mutableSetOf()) { Material(it) },
+                gameVersion = GameVersion(2, 1, 25),
             )
 
         assertAll(
             { assertTrue(text.startsWith("settings\n"), text) },
             {
                 assertTableOf(
+                    "  gameVersion: 2.1.25",
                     "  material: advanced-circuit",
                     "  beltEnd: constant-combinator",
                     "  belt: express-transport-belt",

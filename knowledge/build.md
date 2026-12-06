@@ -44,6 +44,12 @@ dev server, which must not be running then.
   sanitizePrototypes` regenerates the resources without Factorio. `RecipeLoader`
   (`game/production/`) caches parsed results; the UI and CLI use the base dump,
   or the Space Age dump when Space Age is active.
+- `src/commonMain/resources/prototypes/version.json` records the Factorio
+  version the dumps came from (`{"major":2,"minor":1,"patch":25}`). It is
+  generated, never hand-edited: `sanitizePrototypes` writes it from
+  `build/prototype-dump/{base,space-age}/factorio-current.log`, and
+  `dumpPrototypes` runs that same sanitize step after dumping. The blueprint
+  envelope, the footer and the CLI settings read it.
 - `src/jsMain/resources/icons/*.png` are 64x64 icons cropped from the 120x64
   source sheets of a Linux Factorio Steam install. `./gradlew updateImages` copies
   and optimizes only icons whose top-left 64x64 region changed by more than
@@ -226,11 +232,14 @@ opt-out; the traps below record the failures that layout causes when it drifts.
   although the code compiles.** Verified on 2026-10-24 at `395323f`, both with and
   without working-tree changes: both tasks print `There were 3 compiler errors
   found during analysis. This affects accuracy of reporting.` while `check` (and
-  `compileKotlinJvm`) succeed, and no error names a file. detekt analyzes
-  `commonMain` and `jvmMain` as one fragment, which is a known detekt limitation
-  (issue #9602). Treat it as analysis-only noise unless the count changes or a
-  finding looks wrong; prove a real compile failure with `./gradlew jvmTest`, not
-  with this line.
+  `compileKotlinJvm`) succeed, and no error names a file. Each `expect`/`actual`
+  pair contributes three of these errors (the pair plus the two
+  "same module"/"no corresponding declaration" messages it triggers), so the
+  count grew from 3 to 6 when `loadGameVersionDump` joined `loadPrototypeDump`.
+  detekt analyzes `commonMain` and `jvmMain` as one fragment, which is a known
+  detekt limitation (issue #9602). Treat it as analysis-only noise unless a
+  message names something other than an `expect`/`actual` pair or a finding looks
+  wrong; prove a real compile failure with `./gradlew jvmTest`, not with this line.
 - **A package move can crash `detektTestJvm` with a stale-analysis-index
   `FileNotFoundException`.** After moving `Blueprint` to `blueprint/printing/model`, the
   typed task failed resolving a class from

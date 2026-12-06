@@ -1,15 +1,11 @@
 package de.bjrke.factorio.optimizer.buildlogic
 
 import java.io.File
-import org.gradle.api.logging.Logging
-
-private val LOGGER = Logging.getLogger("de.bjrke.factorio.optimizer.buildlogic.dumpPrototypes")
 
 fun dumpPrototypes(binary: File, rawDir: File, outputDir: File) {
     check(binary.exists()) { "factorio executable not found at $binary" }
 
     rawDir.deleteRecursively()
-    outputDir.mkdirs()
 
     fun dump(variant: String) {
         val spaceAge = variant == "space-age"
@@ -53,13 +49,9 @@ fun dumpPrototypes(binary: File, rawDir: File, outputDir: File) {
 
         val rawTarget = rawDir.resolve("$variant.json")
         dumpFile.copyTo(rawTarget, overwrite = true)
-
-        val target = outputDir.resolve("$variant.json")
-        rawTarget.copyTo(target, overwrite = true)
-        sanitizePrototypeDump(target)
-        LOGGER.lifecycle("Wrote $target (${target.length()} bytes)")
     }
 
     dump("base")
     dump("space-age")
+    sanitizePrototypes(rawDir, outputDir)
 }

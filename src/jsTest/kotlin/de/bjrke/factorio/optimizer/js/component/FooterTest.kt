@@ -13,6 +13,7 @@ import kotlin.test.assertNull
 import react.create
 
 private const val BUILD_INFO = "build 2026-10-10T10:49:10Z · ace16532 · main"
+private const val FACTORIO_VERSION = "2.1.25"
 private const val LICENSE = "Apache License\nVersion 2.0, January 2004"
 
 class FooterTest : ComponentTest() {
@@ -20,6 +21,7 @@ class FooterTest : ComponentTest() {
         render(
             footer.create {
                 buildInfo = BUILD_INFO
+                factorioVersion = FACTORIO_VERSION
                 license = LICENSE
             },
         )
@@ -29,6 +31,16 @@ class FooterTest : ComponentTest() {
         renderFooter()
 
         assertEquals(BUILD_INFO, screen.getByText(BUILD_INFO).textContent)
+    }
+
+    @Test
+    fun showsTheFactorioRulesVersion() {
+        val result = renderFooter()
+
+        assertContains(
+            result.container.textContent.orEmpty(),
+            "Icons and Recipes (Factorio $FACTORIO_VERSION)",
+        )
     }
 
     @Test

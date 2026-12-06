@@ -13,7 +13,9 @@ import de.bjrke.factorio.optimizer.common.blueprint.rowLayout
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.production.ALL_SCIENCE_PACKS
 import de.bjrke.factorio.optimizer.common.game.production.DEFAULT_NORMALIZE_TARGET
+import de.bjrke.factorio.optimizer.common.game.production.GameVersion
 import de.bjrke.factorio.optimizer.common.game.production.RecipeLoader
+import de.bjrke.factorio.optimizer.common.game.production.gameVersion
 import de.bjrke.factorio.optimizer.common.game.prototype.BeltTier
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.DEFAULT_INTERMEDIATE_LIMIT
@@ -133,7 +135,9 @@ internal fun runCli(
 
     val sections = mutableListOf<() -> Unit>()
     if (Output.SETTINGS in outputs) {
-        sections += { out(settingsText(cli, run.factories, run.logistics, excluded)) }
+        sections += {
+            out(settingsText(cli, run.factories, run.logistics, excluded, gameVersion))
+        }
     }
     if (Output.LISTING in outputs) {
         sections += { printListing(run.result, run.logistics, parsedRecipes, cli.spaceAge, out) }
@@ -238,9 +242,11 @@ internal fun settingsText(
     factories: Set<Factory>,
     logistics: LogisticsCalculator,
     excluded: Set<Material>,
+    gameVersion: GameVersion,
 ) =
     """
     settings
+      gameVersion: $gameVersion
       material: ${cli.material}
       spaceAge: ${cli.spaceAge}
       surface: ${cli.surface.identifier}

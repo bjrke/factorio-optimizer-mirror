@@ -226,7 +226,7 @@ label (default), the infinity chest, or a chest the inserters feed
 the tile east of its strip (`right`), so `BeltEndConnector.width` and that one
 anchor keep the routing corridors, the trimmer and the fluid marker aligned; a
 fluid belt always keeps the combinator/pipe label. `blueprint/printing/json/BlueprintJson.kt` writes the
-blueprint envelope (`label`, `icons`, `entities`, top-level `wires`). The icon strip holds up to
+blueprint envelope (`version`, `label`, `icons`, `entities`, top-level `wires`). The icon strip holds up to
 four entries: the target (a `fluid` signal when it is a fluid), the factory that builds it, and
 the placed belt and inserter; a fluid-only plan therefore omits unused logistics;
 `blueprint/printing/json/BlueprintEntityJson.kt` writes each placed `LayoutEntity` directly
@@ -256,6 +256,11 @@ trusting this paragraph. The `./gradlew check` gate is described in
 
 ## Traps
 
+- **Editors validate the blueprint envelope more strictly than the game.** The game imports a
+  blueprint without `version`, but the JSON schemas editors use require it, so
+  `Blueprint.toJson()` always writes the packed rules version from
+  `commonMain/resources/prototypes/version.json` (generated from the dump logs). Do not drop it
+  to shorten the string.
 - **Do not expose the tile grid again.** `LayoutBoard` is private in `LayoutPlacer.kt`, and the
   placer is the only way in: new stages take the placer, never a board, a `TileGrid` or a second
   grid copy. The placer also owns the prototype facts — the selected belt/inserter, its underground

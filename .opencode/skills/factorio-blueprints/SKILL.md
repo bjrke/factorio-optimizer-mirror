@@ -86,9 +86,9 @@ some circuit connections — when in doubt, check both.
   (label, up to four `BlueprintIcon`s, the placed `LayoutEntity`s and the
   `BlueprintWire`s), `BlueprintIcon`, `BlueprintWire`.
 - `src/commonMain/.../blueprint/printing/json/BlueprintJson.kt` —
-  `Blueprint.toJson()` writes the `blueprint` envelope (`label`, `icons`,
-  `entities`, top-level `wires`). `BlueprintEntityJson.kt` writes one entity's
-  wire fields (`position`, `direction`, `recipe`, `type`, `neighbours`,
+  `Blueprint.toJson()` writes the `blueprint` envelope (`version`, `label`,
+  `icons`, `entities`, top-level `wires`). `BlueprintEntityJson.kt` writes one
+  entity's wire fields (`position`, `direction`, `recipe`, `type`, `neighbours`,
   `control_behavior`; `direction` is `0/4/8/12` for 2.0), and
   `BlueprintSettingsJson.kt` writes `infinity_settings`, `request_filters`, `bar`
   and `mirror`.
@@ -108,8 +108,11 @@ some circuit connections — when in doubt, check both.
   JDK's zlib), and `jvmTest/.../printing/BlueprintSerializationIntegrationTest.kt`
   (end-to-end string round trip).
 
-The repo's own blueprints omit `version` and use stored DEFLATE; both are legal
-and decode fine.
+The repo's own blueprints write the packed version from
+`commonMain/resources/prototypes/version.json` (the Factorio version the recipe
+dump came from; `game/production/GameVersion.kt`) and use stored DEFLATE; both
+are legal and decode fine. Editors validate the JSON schema and require
+`version`, so do not drop it when editing the writer.
 
 ## Workflow when a user pastes a blueprint
 

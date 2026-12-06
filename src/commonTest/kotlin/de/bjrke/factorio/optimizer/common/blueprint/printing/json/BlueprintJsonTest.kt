@@ -29,6 +29,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.petroleum
 import de.bjrke.factorio.optimizer.common.fixtures.water
+import de.bjrke.factorio.optimizer.common.game.production.gameVersion
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
@@ -124,6 +125,14 @@ class BlueprintJsonTest : BaseGameCtxTest() {
     @Test
     fun aBlueprintWithoutIconsOmitsThem() {
         assertNull(blueprintJson(Blueprint("test"))["icons"])
+    }
+
+    @Test
+    fun theBlueprintCarriesThePackedRulesVersion() {
+        assertEquals(
+            JsonPrimitive(gameVersion.packed),
+            blueprintJson(Blueprint("test")).getValue("version"),
+        )
     }
 
     @Test
