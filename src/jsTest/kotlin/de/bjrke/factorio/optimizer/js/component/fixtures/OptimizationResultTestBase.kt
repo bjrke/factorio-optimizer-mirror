@@ -26,6 +26,7 @@ abstract class OptimizationResultTestBase : ComponentTest() {
         normalizeTarget: Double = 1.0,
         excludedMaterials: Set<Material> = emptySet(),
         extractedMaterials: Set<Material> = emptySet(),
+        barrelledFluids: Set<Material> = emptySet(),
         surface: Surface = Surface.NAUVIS,
         spaceAge: Boolean = true,
         producesMaterial: (Material) -> Boolean = { true },
@@ -35,6 +36,7 @@ abstract class OptimizationResultTestBase : ComponentTest() {
         this.normalizeTarget = normalizeTarget
         this.excludedMaterials = excludedMaterials
         this.extractedMaterials = extractedMaterials
+        this.barrelledFluids = barrelledFluids
         this.surface = surface
         this.spaceAge = spaceAge
         this.producesMaterial = producesMaterial
@@ -50,6 +52,7 @@ abstract class OptimizationResultTestBase : ComponentTest() {
         normalizeTarget: Double = 1.0,
         excludedMaterials: Set<Material> = emptySet(),
         extractedMaterials: Set<Material> = emptySet(),
+        barrelledFluids: Set<Material> = emptySet(),
         surface: Surface = Surface.NAUVIS,
         spaceAge: Boolean = true,
         producesMaterial: (Material) -> Boolean = { true },
@@ -61,6 +64,7 @@ abstract class OptimizationResultTestBase : ComponentTest() {
                 normalizeTarget,
                 excludedMaterials,
                 extractedMaterials,
+                barrelledFluids,
                 surface,
                 spaceAge,
                 producesMaterial,

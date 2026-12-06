@@ -9,6 +9,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.copperBacteria
 import de.bjrke.factorio.optimizer.common.fixtures.copperOre
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuit
 import de.bjrke.factorio.optimizer.common.fixtures.gear
+import de.bjrke.factorio.optimizer.common.fixtures.heavyOil
 import de.bjrke.factorio.optimizer.common.fixtures.ironBacteria
 import de.bjrke.factorio.optimizer.common.fixtures.ironOre
 import de.bjrke.factorio.optimizer.common.fixtures.jellynut
@@ -369,6 +370,21 @@ class OptimizerSurfaceTest : BaseGameCtxTest() {
         assertEquals(
             Factory.CHEMICAL_PLANT,
             optimizer[lubricant].production(lubricant).factory,
+        )
+    }
+
+    /** Fulgora pumps its own heavy oil, so no unbarrel recipe may take over that supply. */
+    @Test
+    fun aFluidTheSurfaceHasIsNeverUnbarrelled() {
+        val result =
+            Optimizer(
+                forSurface(Surface.FULGORA),
+                FactoryConfig(spaceAge = true, surface = Surface.FULGORA).defaults,
+            )[heavyOil]
+
+        assertAll(
+            { assertEquals("heavy-oil", result.production(heavyOil).recipe.name) },
+            { assertEquals(Factory.OFFSHORE_PUMP, result.production(heavyOil).factory) },
         )
     }
 

@@ -37,6 +37,18 @@ planet. `ParsedRecipe.produces` is the test (the surface's own recipes, extracti
 material matches by `Material.prototypeName`) and `FactoryProduction.sourceIdentifier` maps it to the
 label. The blueprint marker is unchanged: it stays the selected `BeltEnd`.
 
+A fluid cannot be sent from one surface to another, so a fluid the surface cannot make itself never
+stays a direct import: the parser keeps the dump's `<fluid>-barrel` / `empty-<fluid>-barrel` recipes
+for exactly those fluids (`Recipe.isUnbarrel`; filling a barrel is still dropped), and
+`Optimizer.compute` first solves without them, then enables the unbarrel of every fluid that plan
+actually imported and re-solves until none is left. The solid barrel item is therefore the import
+(named after the landing pad) and the plan builds the unbarrel recipe, which returns the empty barrel
+as a byproduct. `ParsedRecipe.produces` leaves unbarrel recipes out, so the fluid keeps reading as
+"not local", `limitProducedMaterials` never drops one or counts its fluid, and the fluid joins
+`ParsedRecipe.nonExcludableMaterials` because the barrel is its only supply. Keeping the unbarrels
+out of the first solve matters: a plan that satisfies its demand locally must not start importing
+barrels just because the exchange is modelled.
+
 ## Direct feed and bands
 
 `blueprint/planning/band/DirectFeed.kt` (pure, commonMain) decides which recipes a plan builds as
@@ -193,6 +205,19 @@ start at the west edge where the first side port is free. Evidence:
 `steamComesFromTheSurfacesSteamMachine`, `spaceExcludesBurnerMachines`.
 
 ## Traps
+
+- **A non-target unbarrel is planned but not laid out.** `DirectFeedContext.producers` keeps fluids
+  out of the row graph and rows never pipe fluids to each other, so an unbarrel the optimizer picks
+  for an imported fluid input stays in the plan and its listing while the blueprint keeps that
+  fluid's marker. Only a fluid selected as the target is built, through the existing `targetRow`.
+  Do not add a fluid link to the band search for it. Evidence:
+  `crudeOilArrivesInBarrelsOnSpacePlatforms`, `aFluidTargetIsBuiltByUnbarrellingItsBarrel`.
+- **An unbarrel recipe must not compete with a local supply.** The parser keeps only unbarrels for a
+  fluid no kept recipe produces natively, and `Optimizer.compute` enables one only for a fluid the
+  unbarrel-free plan imported. Adding every unbarrel to the recipe set unconditionally makes a
+  local chain such as Gleba's biosulfur sulfur lose against an imported barrel chain once the
+  intermediate limit cuts its own intermediates. Evidence: `glebaSulfurUsesBiosulfur`,
+  `aProducibleFluidIsNotUnbarrelled`, `theLimitKeepsAnUnbarrelRecipe`.
 
 - **A chained steam machine must start its own row.** `Factory.chainedFluid` feeds the first
   machine's west side port with a source marker and lets every following machine take water through

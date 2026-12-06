@@ -14,6 +14,20 @@ points at the owning symbol instead of restating it. No constant values, no layo
 test-function names. Keep an entry under ~10 lines and prepend a new one. A change that supersedes
 an entry rewrites or deletes it — never add a "supersedes" note.
 
+## 2026-12-06 — A fluid the surface cannot make arrives in barrels
+
+**Decision.** A fluid cannot be sent between surfaces, so a plan never imports one directly: the
+parser keeps the dump's unbarrel recipes only for fluids the surface cannot produce itself, and the
+optimizer enables an unbarrel only for a fluid its unbarrel-free plan actually imported. The solid
+barrel item is the interplanetary import; filling a barrel stays dropped.
+
+**Guardrail.** Keep the first solve unbarrel-free and the enabling lazy, or a local chain loses to
+an imported barrel chain. `produces` ignores an unbarrel recipe, the intermediate limit never drops
+one or counts its fluid, and the fluid is non-excludable. A blueprint lays out an unbarrel only as
+the selected target; a non-target fluid keeps its marker because rows do not pipe fluids.
+
+**See.** `game/prototype/SurfaceRecipes.kt`, `optimize/Optimizer.kt`, `Recipe.isUnbarrel`.
+
 ## 2026-11-27 — The grid vocabulary stays a data class
 
 **Decision.** `Coordinate`, `Dimension` and `Area` stay `data class`es. Packing them, or making them

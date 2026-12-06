@@ -51,6 +51,11 @@ external interface OptimizationResultPresenterStateProps : Props {
      */
     var extractedMaterials: Set<Material>
     /**
+     * Fluids an unbarrel recipe supplies because the surface cannot make them. The barrel item is
+     * the only way in, so their row cannot be excluded either.
+     */
+    var barrelledFluids: Set<Material>
+    /**
      * The surface the plan is built on; it selects the entity an interplanetary import arrives by.
      */
     var surface: Surface
@@ -234,7 +239,8 @@ private fun ChildrenBuilder.exclusionCheckbox(
     val excluded = material in props.excludedMaterials
     val target = material == props.optimizationResult.target
     val extracted = material in props.extractedMaterials
-    val enabled = !target && !extracted && (!imported || excluded)
+    val barrelled = material in props.barrelledFluids
+    val enabled = !target && !extracted && !barrelled && (!imported || excluded)
     span {
         title =
             when {
@@ -242,6 +248,9 @@ private fun ChildrenBuilder.exclusionCheckbox(
                 extracted ->
                     "${material.prototypeName} is extracted from the map, so there is nothing " +
                         "to exclude"
+                barrelled ->
+                    "${material.prototypeName} can only be unbarrelled from an imported barrel, " +
+                        "so there is nothing to exclude"
                 excluded -> "Include ${material.prototypeName} in the blueprint"
                 imported ->
                     "${material.prototypeName} is already imported, so there is nothing to exclude"
@@ -475,7 +484,9 @@ internal val optimizationResult =
         // extracted material is never excluded, so it renders nothing even from an old URL
         val shown = props.optimizationResult.factories.values.mapTo(mutableSetOf()) { it.material }
         props.excludedMaterials
-            .filterNot { it in shown || it in props.extractedMaterials }
+            .filterNot {
+                it in shown || it in props.extractedMaterials || it in props.barrelledFluids
+            }
             .sortedBy { it.name }
             .forEach { material ->
                 div {
@@ -511,6 +522,7 @@ fun ChildrenBuilder.urlOptimizationResultPresenter(props: FactorioOptimizerProps
         normalizeTarget = props.normalizeTarget
         excludedMaterials = props.excludedMaterials
         extractedMaterials = props.parsedRecipes.extractedMaterials
+        barrelledFluids = props.parsedRecipes.barrelledFluids
         surface = props.surface
         spaceAge = props.spaceAgeEnabled
         producesMaterial = props.parsedRecipes::produces

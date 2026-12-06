@@ -93,6 +93,20 @@ class IconTest : ComponentTest() {
             assertEquals(listOf("icons/$file.png"), renderIcon(name).sources())
         }
 
+    /** The dump has no barrelled-fluid icon, so the UI draws the fluid inside a barrel. */
+    @Test
+    fun aBarrelledFluidShowsItsFluidInsideTheBarrel() =
+        assertTableOf(
+            "crude-oil-barrel" to "crude-oil",
+            // the unbarrel recipe shows the same pair
+            "empty-crude-oil-barrel" to "crude-oil",
+        ) { (name, fluid) ->
+            assertEquals(
+                listOf("icons/barrel-fill.png", "icons/$fluid.png"),
+                renderIcon(name).sources(),
+            )
+        }
+
     @Test
     fun theAltTextCanOverrideThePrototypeName() {
         val image = renderIcon("space-age", alt = "Space Age").images().single()

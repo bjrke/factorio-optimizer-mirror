@@ -219,6 +219,26 @@ class OptimizationResultPresenterTest :
         )
     }
 
+    /** A fluid only a barrel supplies cannot be excluded either, so its row keeps a hidden box. */
+    @Test
+    fun aBarrelledFluidRowKeepsAHiddenExclusionCheckbox() {
+        val gears = production(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1)
+        val ore = production(ironOreMiningRecipe, Factory.ELECTRIC_MINING_DRILL)
+        renderResult(optimizationResult(ore, gears), barrelledFluids = setOf(gear))
+
+        val checkbox =
+            exclusionCheckbox(
+                "${gear.name} can only be unbarrelled from an imported barrel, " +
+                    "so there is nothing to exclude",
+            )
+
+        assertAll(
+            { assertTrue(checkbox.disabled) },
+            { assertEquals(false, checkbox.checked) },
+            { assertEquals("hidden", computedStyle(checkbox, "visibility")) },
+        )
+    }
+
     @Test
     fun theTargetRowKeepsAHiddenExclusionCheckbox() {
         renderResult(optimizationResult(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1))

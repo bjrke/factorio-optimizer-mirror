@@ -77,10 +77,10 @@ class FactorioOptimizerProps {
     val parsedRecipes = RecipeLoader.forSurface(spaceAgeEnabled, surface)
     val materialRegistry = parsedRecipes.gameCtx.materialRegistry
     var target = materialRegistry.Material(params[ParamName("target")] ?: ALL_SCIENCE_PACKS)
-    // a material an extraction recipe supplies is taken from the map, so excluding it is a no-op
+    // a material an extraction recipe supplies or a barrel unbarrels cannot be excluded
     var excludedMaterials =
         materialRegistry.excludedMaterialsFromUrl(params[ParamName("excluded")]) -
-            parsedRecipes.extractedMaterials
+            parsedRecipes.nonExcludableMaterials
 
     // the limit and the exclusions are part of the optimizer's configuration, so changing either
     // drops its result cache; a target change reuses it

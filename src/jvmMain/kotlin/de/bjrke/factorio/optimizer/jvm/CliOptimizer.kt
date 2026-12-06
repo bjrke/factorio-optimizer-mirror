@@ -121,8 +121,8 @@ internal fun runCli(
             err(exception.message ?: "Invalid arguments")
             return 1
         }
-    // a material an extraction recipe supplies is taken from the map, so excluding it is a no-op
-    val excluded = requestedExclusions - parsedRecipes.extractedMaterials
+    // a material an extraction recipe supplies or a barrel unbarrels cannot be excluded
+    val excluded = requestedExclusions - parsedRecipes.nonExcludableMaterials
 
     val run = resolve(cli, parsedRecipes, target, excluded)
     val outputs = cli.outputs.ifEmpty { setOf(Output.LISTING) }

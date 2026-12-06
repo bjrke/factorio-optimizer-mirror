@@ -11,6 +11,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.ParsedRecipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Subgroup
 import de.bjrke.factorio.optimizer.common.game.prototype.extractsFromMap
+import de.bjrke.factorio.optimizer.common.game.prototype.isUnbarrel
 import de.bjrke.factorio.optimizer.common.game.prototype.unplannedRecipes
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.factorio.optimizer.common.model.FullProductionMap
@@ -35,7 +36,8 @@ private const val IMPORT_DISPLAY_EPSILON = 1e-4
  *
  * [maxIntermediates] bounds how many produced materials besides the target the plan may build. The
  * least-used materials are kept, so a hub such as a plate becomes an import first; the target is
- * always built and never counts, and neither does a material a map-extraction recipe supplies.
+ * always built and never counts, and neither does a material a map-extraction recipe supplies or
+ * one an unbarrel recipe turns an imported barrel into.
  *
  * [excludedMaterials] are imported instead of built: every recipe that produces one is dropped
  * before the LP, so the plan neither calculates nor lays out its production. The target is never
@@ -53,11 +55,11 @@ class Optimizer(
     private val machine = MachineCatalog(parsedRecipe, factories)
 
     /**
-     * The requested exclusions minus the materials a map-extraction recipe supplies: extracting a
-     * material is free and outside the blueprint, so excluding it would only import a material the
-     * plan already takes from the map.
+     * The requested exclusions minus the materials an exclusion cannot replace: extracting a
+     * material is free and a barrel is the only way a fluid the surface cannot make arrives, so
+     * excluding either would only import something the plan already has.
      */
-    private val excludedMaterials = excludedMaterials - parsedRecipe.extractedMaterials
+    private val excludedMaterials = excludedMaterials - parsedRecipe.nonExcludableMaterials
 
     /**
      * How many produced materials besides the target the plan may build. The least-used materials
@@ -122,21 +124,25 @@ class Optimizer(
      * becomes an import first; the least-used materials near the target are built. A material a
      * map-extraction recipe supplies does not count and its extraction recipe is never dropped: it
      * enters from outside the blueprint, so a low limit must not turn an ore into an import.
+     *
+     * An unbarrel recipe is kept for the same reason: its fluid cannot be shipped, so dropping it
+     * would turn the fluid into an import the player cannot deliver. Its fluid therefore does not
+     * count toward the limit either.
      */
     private fun limitProducedMaterials(
         target: Material,
         materials: Set<Material>,
         recipes: List<Recipe>,
     ): List<Recipe> {
-        val extracted = buildSet {
+        val supplied = buildSet {
             for (recipe in recipes) {
-                if (recipe.extractsFromMap) addAll(recipe.result.keys)
+                if (recipe.extractsFromMap || recipe.isUnbarrel) addAll(recipe.result.keys)
             }
         }
         val produced =
             materials.filterTo(mutableSetOf()) { material ->
                 material != target &&
-                    material !in extracted &&
+                    material !in supplied &&
                     recipes.any { material in it.result.keys }
             }
         if (produced.size <= maxIntermediates) return recipes
@@ -147,7 +153,9 @@ class Optimizer(
                 .take(maxIntermediates)
                 .toSet()
         return recipes.filter { recipe ->
-            recipe.extractsFromMap || recipe.result.keys.any { it == target || it in kept }
+            recipe.extractsFromMap ||
+                recipe.isUnbarrel ||
+                recipe.result.keys.any { it == target || it in kept }
         }
     }
 
@@ -194,6 +202,12 @@ class Optimizer(
      * two lexicographic stages so the result is the true optimum and not just any vertex: first
      * minimize imports, then total machines (which also removes the zero-cost cycling recipes the
      * simplex would otherwise leave in the basis).
+     *
+     * A fluid the surface cannot make has to arrive in barrels: the plan first solves without the
+     * unbarrel recipes, and every imported barrellable fluid it finds enables its unbarrel recipe
+     * for the next solve. Only a fluid the plan actually imports is unbarrelled, so a plan that
+     * satisfies its demand locally keeps its recipes. The loop ends because each pass adds a recipe
+     * and there are finitely many.
      */
     private fun compute(target: Material): OptimizationResult {
         // an excluded material is imported: drop its producers, but keep a recipe that produces the
@@ -205,6 +219,29 @@ class Optimizer(
                 allowedRecipes.filter { recipe ->
                     target in recipe.result.keys || recipe.result.keys.none { it in excluded }
                 }
+        val unbarrels = allowed.filter { it.isUnbarrel }
+        val enabledUnbarrels = mutableSetOf<Recipe>()
+        var result = plan(target, allowed - unbarrels)
+        while (true) {
+            val next =
+                result.factories.values
+                    .filter { Category.IMPORT in it.recipe.categories && it.material.isFluid }
+                    .mapNotNull { production ->
+                        unbarrels.firstOrNull { production.material in it.result.keys }
+                    }
+                    .filter { it !in enabledUnbarrels }
+            if (next.isEmpty()) return result
+            enabledUnbarrels += next
+            result =
+                plan(
+                    target,
+                    allowed.filter { !it.isUnbarrel || it in enabledUnbarrels },
+                )
+        }
+    }
+
+    /** The optimal plan for [target] over exactly [allowed] recipes. */
+    private fun plan(target: Material, allowed: List<Recipe>): OptimizationResult {
         val reachable = reachableMaterials(target, allowed)
         val recipes = allowed.filter { it.result.keys.any(reachable::contains) }
         val limitedRecipes = limitProducedMaterials(target, reachable, recipes)

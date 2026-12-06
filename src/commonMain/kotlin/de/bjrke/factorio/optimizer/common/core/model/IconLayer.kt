@@ -52,5 +52,13 @@ fun iconLayers(name: String): List<IconLayer> =
                 IconLayer(iconName(name.removeSuffix("-spoiling"))),
                 IconLayer("spoilage", 0.5, left = 0.5, top = 0.5),
             )
+        // The dump has no icon for a barrelled fluid; the game draws the barrel and puts the
+        // fluid's
+        // own icon inside it. The unbarrel recipe (`empty-<fluid>-barrel`) shows the same pair.
+        name.endsWith("-barrel") && name != "empty-barrel" ->
+            listOf(
+                IconLayer("barrel-fill"),
+                IconLayer(iconName(name.removeSuffix("-barrel").removePrefix("empty-")), 0.5),
+            )
         else -> listOf(IconLayer(iconName(name)))
     }

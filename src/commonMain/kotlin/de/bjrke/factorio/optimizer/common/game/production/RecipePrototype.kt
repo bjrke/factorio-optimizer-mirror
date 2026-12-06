@@ -24,8 +24,12 @@ internal fun MaterialRegistry.recipePrototype(
 ): Recipe? {
     if (element.boolean("parameter") == true) return null
 
+    // Filling a barrel is never planned, because nothing in a plan wants a filled barrel: the
+    // fluid chain uses the fluid itself. Emptying one is kept: a fluid a surface cannot make has to
+    // come in barrels, so the unbarrel recipe is the only way to produce it there. See
+    // `Recipe.isUnbarrel` and `ParsedRecipe.forSurface`, which keep the ones a surface needs.
     val subgroupName = element.string("subgroup")
-    if (subgroupName == "fill-barrel" || subgroupName == "empty-barrel") return null
+    if (subgroupName == "fill-barrel") return null
 
     val result = recipeResults(element)
     if (result.isEmpty()) return null

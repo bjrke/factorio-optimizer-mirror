@@ -46,21 +46,47 @@ data class ParsedRecipe(
     }
 
     /**
+     * Every fluid an unbarrel recipe in [recipes] turns an imported barrel into. The fluid cannot
+     * be shipped, so the unbarrel recipe is its only supply; an exclusion naming the fluid is
+     * ignored.
+     */
+    val barrelledFluids: Set<Material> by lazy {
+        buildSet {
+            for (recipe in recipes) {
+                if (recipe.isUnbarrel) addAll(recipe.result.keys.filter { it.isFluid })
+            }
+        }
+    }
+
+    /**
+     * Materials an exclusion cannot replace: a map extraction or a fluid only a barrel supplies.
+     */
+    val nonExcludableMaterials: Set<Material> by lazy {
+        extractedMaterials + barrelledFluids
+    }
+
+    /**
      * Every material a recipe in [recipes] produces, mines, pumps, harvests or collects, keyed by
      * the real prototype it stands for. This is the surface's own supply before a machine
      * selection, the intermediate limit or an exclusion removes a producer; matching by
      * [Material.prototypeName] keeps a pseudo plan material (the biochamber's nutrient fuel) with
-     * its real item.
+     * its real item. An [Recipe.isUnbarrel] recipe is left out: it only turns an imported barrel
+     * back into its fluid, so the fluid is not native to the surface.
      */
     private val producedPrototypeNames: Set<String> by lazy {
-        recipes.flatMapTo(mutableSetOf()) { recipe -> recipe.result.keys.map { it.prototypeName } }
+        recipes
+            .filterNot { it.isUnbarrel }
+            .flatMapTo(mutableSetOf()) { recipe ->
+                recipe.result.keys.map { it.prototypeName }
+            }
     }
 
     /**
      * Whether some recipe on this surface produces, mines, pumps, harvests or collects [material].
      * The optimizer's machine selection, intermediate limit and exclusions are not applied: a
      * material this returns true for is local to the surface, so its import stands for a producer
-     * left out of the plan rather than a delivery from another planet.
+     * left out of the plan rather than a delivery from another planet. A fluid only an unbarrel
+     * recipe supplies is not local: it stands for a barrel delivered by the cargo landing pad.
      */
     fun produces(material: Material): Boolean = material.prototypeName in producedPrototypeNames
 }
@@ -84,6 +110,15 @@ data class Recipe(
     val subgroup: Subgroup = Subgroup(),
     val surfaceConditions: List<SurfaceCondition> = emptyList(),
 )
+
+/**
+ * Whether this recipe empties a barrel: its `empty-barrel` subgroup turns one filled barrel back
+ * into 50 of its fluid plus the empty barrel. The dump generates one per barrelled fluid; the
+ * optimizer keeps only those whose fluid the surface cannot make itself (see
+ * [ParsedRecipe.forSurface]).
+ */
+val Recipe.isUnbarrel: Boolean
+    get() = subgroup.name == "empty-barrel"
 
 /** The recipe-book subgroup a recipe belongs to, interned per name. */
 @ConsistentCopyVisibility

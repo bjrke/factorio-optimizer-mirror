@@ -6,6 +6,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.coalMiningRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.copperOre
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlateSmeltingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.foundryRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.heavyOil
 import de.bjrke.factorio.optimizer.common.fixtures.heavyOilPumpingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironBacteriaRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironBacteriaSpoilingRecipe
@@ -390,6 +391,67 @@ class SurfaceTest : BaseGameCtxTest() {
             { assertFalse(nauvis.produces(copperOre)) },
             // iron ore is mined only where the resource spawns
             { assertFalse(vulcanus.produces(ironOre)) },
+        )
+    }
+
+    private val heavyOilUnbarrel =
+        Recipe(
+            name = "empty-heavy-oil-barrel",
+            ingredients = mapOf(Material("heavy-oil-barrel") to 1.0),
+            result = mapOf(heavyOil to 50.0, Material("barrel") to 1.0),
+            time = 0.2,
+            categories = setOf(Category.CRAFTING_WITH_FLUID),
+            subgroup = Subgroup("empty-barrel"),
+        )
+
+    /**
+     * A fluid the surface cannot make is turned back out of an imported barrel; a fluid it can pump
+     * itself keeps its own recipe, so the barrel must not compete with it.
+     */
+    @Test
+    fun anUnbarrelRecipeIsOnlyKeptWhereNoRecipeMakesTheFluid() {
+        val parsed =
+            ParsedRecipe(
+                materials = emptyList(),
+                recipes = listOf(heavyOilPumpingRecipe, heavyOilUnbarrel),
+                gameCtx = gameCtx,
+            )
+
+        assertTableOf(
+            Surface.FULGORA to emptyList(),
+            Surface.NAUVIS to listOf(heavyOilUnbarrel),
+        ) { (surface, expected) ->
+            assertEquals(
+                expected,
+                parsed.forSurface(surface).recipes.filter { it == heavyOilUnbarrel },
+                "$surface",
+            )
+        }
+    }
+
+    @Test
+    fun producesIgnoresAnUnbarrelRecipe() {
+        val parsed =
+            ParsedRecipe(
+                materials = emptyList(),
+                recipes = listOf(heavyOilUnbarrel),
+                gameCtx = gameCtx,
+            )
+
+        assertFalse(parsed.produces(heavyOil))
+    }
+
+    /** The real dump keeps the unbarrel for a fluid the surface has no other recipe for. */
+    @Test
+    fun theSpaceSurfaceKeepsTheCrudeOilUnbarrel() {
+        val parsed = forSurface(Surface.SPACE)
+
+        assertAll(
+            { assertContains(parsed.recipes.map(Recipe::name), "empty-crude-oil-barrel") },
+            // neither the fluid nor its barrel is a local supply, so the barrel import is labelled
+            // as delivered from another surface
+            { assertFalse(parsed.produces(Material("crude-oil"))) },
+            { assertFalse(parsed.produces(Material("crude-oil-barrel"))) },
         )
     }
 

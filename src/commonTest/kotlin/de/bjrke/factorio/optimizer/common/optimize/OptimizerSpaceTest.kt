@@ -3,17 +3,21 @@ package de.bjrke.factorio.optimizer.common.optimize
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.biterEgg
 import de.bjrke.factorio.optimizer.common.fixtures.carbonicAsteroidChunk
+import de.bjrke.factorio.optimizer.common.fixtures.crudeOil
 import de.bjrke.factorio.optimizer.common.fixtures.metallicAsteroidChunk
 import de.bjrke.factorio.optimizer.common.fixtures.oxideAsteroidChunk
+import de.bjrke.factorio.optimizer.common.fixtures.producers
 import de.bjrke.factorio.optimizer.common.fixtures.production
 import de.bjrke.factorio.optimizer.common.fixtures.promethiumAsteroidChunk
 import de.bjrke.factorio.optimizer.common.fixtures.quantumProcessor
 import de.bjrke.factorio.optimizer.common.fixtures.rocketPart
 import de.bjrke.factorio.optimizer.common.fixtures.solarPanel
 import de.bjrke.factorio.optimizer.common.fixtures.spaceScience
+import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.FactoryConfig
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
+import de.bjrke.test.assertAll
 import de.bjrke.test.assertTable
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -68,6 +72,29 @@ class OptimizerSpaceTest : BaseGameCtxTest() {
         assertEquals(
             Factory.ELECTROMAGNETIC_PLANT,
             optimizer[quantumProcessor].production(quantumProcessor).factory,
+        )
+    }
+
+    /** A fluid no recipe makes on the surface comes back out of an imported barrel. */
+    @Test
+    fun crudeOilArrivesInBarrelsOnSpacePlatforms() {
+        val result =
+            Optimizer(
+                forSurface(Surface.SPACE),
+                FactoryConfig(spaceAge = true).defaults,
+            )[crudeOil]
+        val barrel = Material("crude-oil-barrel")
+
+        assertAll(
+            { assertEquals("empty-crude-oil-barrel", result.production(crudeOil).recipe.name) },
+            { assertEquals(Category.IMPORT, result.production(barrel).recipe.categories.single()) },
+            {
+                assertEquals(
+                    emptyList(),
+                    result.producers(crudeOil).filter { it.factory == Factory.NO_FACTORY },
+                    "the fluid itself must not be imported",
+                )
+            },
         )
     }
 

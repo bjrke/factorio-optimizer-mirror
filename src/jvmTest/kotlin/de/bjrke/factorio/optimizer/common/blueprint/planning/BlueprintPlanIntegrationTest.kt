@@ -7,6 +7,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuit
 import de.bjrke.factorio.optimizer.common.fixtures.copperCable
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
+import de.bjrke.factorio.optimizer.common.fixtures.crudeOil
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuit
 import de.bjrke.factorio.optimizer.common.fixtures.heavyOil
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
@@ -117,6 +118,28 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertContains(planned.sources.map { it.material }, lightOil) },
+        )
+    }
+
+    /**
+     * A fluid the surface cannot make is a target the planner can build: the unbarrel recipe is the
+     * target row, and the fluid arrives as the solid barrel item that the row consumes.
+     */
+    @Test
+    fun aFluidTargetIsBuiltByUnbarrellingItsBarrel() {
+        val layout = Layout("crude-oil", surface = Surface.SPACE)
+        val planned = layout.plan
+
+        assertAll(
+            { assertEquals(emptyList(), layout.failures) },
+            {
+                assertContains(
+                    planned.rows.flatMap { row -> row.machines }.map { it.recipe.name },
+                    "empty-crude-oil-barrel",
+                )
+            },
+            { assertContains(planned.sources.map { it.material }, Material("crude-oil-barrel")) },
+            { assertContainsNot(planned.sources.map { it.material }, crudeOil) },
         )
     }
 

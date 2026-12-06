@@ -32,6 +32,15 @@ class IconCoverageTest {
             val parsed = RecipeLoader.forActiveMods(spaceAge)
             addAll(parsed.materials.map { it.name })
             addAll(parsed.recipes.map { it.name })
+            // a barrelled fluid is an ingredient, not a produced material, but the result view
+            // shows
+            // its icon on the import row
+            addAll(
+                parsed.recipes
+                    .filter { it.isUnbarrel }
+                    .flatMap { it.ingredients.keys }
+                    .map { it.name },
+            )
         }
         addAll(Factory.entries.map { it.identifier })
         addAll(BeltTier.entries.map { it.identifier })

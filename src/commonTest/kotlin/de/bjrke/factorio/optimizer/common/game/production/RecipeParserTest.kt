@@ -6,6 +6,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.copperPlateSmeltingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.spoilage
 import de.bjrke.factorio.optimizer.common.fixtures.uraniumProcessingRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.water
 import de.bjrke.factorio.optimizer.common.fixtures.yumakoMash
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
@@ -287,5 +288,47 @@ class RecipeParserTest : BaseGameCtxTest() {
                 .single()
 
         assertEquals(setOf(Category.CHEMISTRY, Category.CRYOGENICS), recipe.categories)
+    }
+
+    /** Filling a barrel is never planned; emptying one is how an imported fluid is produced. */
+    @Test
+    fun theParserKeepsTheUnbarrelRecipesOnly() {
+        val recipes =
+            parse(
+                """
+                {"fluid":{"water":{"type":"fluid","name":"water"}},
+                 "recipe":{
+                  "water-barrel":{
+                    "type":"recipe","name":"water-barrel","categories":["crafting-with-fluid"],
+                    "energy_required":0.2,"subgroup":"fill-barrel",
+                    "ingredients":[
+                      {"type":"fluid","name":"water","amount":50},
+                      {"type":"item","name":"barrel","amount":1}],
+                    "results":[{"type":"item","name":"water-barrel","amount":1}]},
+                  "empty-water-barrel":{
+                    "type":"recipe","name":"empty-water-barrel",
+                    "categories":["crafting-with-fluid"],
+                    "energy_required":0.2,"subgroup":"empty-barrel",
+                    "ingredients":[{"type":"item","name":"water-barrel","amount":1}],
+                    "results":[
+                      {"type":"fluid","name":"water","amount":50},
+                      {"type":"item","name":"barrel","amount":1}]}
+                }}
+                """,
+            )
+
+        assertEquals(
+            listOf(
+                Recipe(
+                    name = "empty-water-barrel",
+                    ingredients = mapOf(Material("water-barrel") to 1.0),
+                    result = mapOf(water to 50.0, Material("barrel") to 1.0),
+                    time = 0.2,
+                    categories = setOf(Category.CRAFTING_WITH_FLUID),
+                    subgroup = Subgroup("empty-barrel"),
+                ),
+            ),
+            recipes,
+        )
     }
 }
