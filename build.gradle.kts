@@ -305,7 +305,6 @@ private val factorioDir: File
 
 private val imgDir = "src/jsMain/resources/icons"
 private val prototypesDir = "src/commonMain/resources/prototypes"
-private val prototypeDumpDir = layout.buildDirectory.dir("prototype-dump").get().asFile
 
 tasks.register("updateImages") {
     group = "factorio"
@@ -328,21 +327,21 @@ tasks.register("dumpPrototypes") {
     description =
         "dumps data.raw for the base game and the Space Age DLC mods from the factorio steam installation"
 
-    val outputDir = project.rootDir.resolve(prototypesDir)
+    // The task action runs from the configuration cache and must not close over the build script,
+    // so it captures these locals instead (see `devServer` and `knowledge/build.md`).
+    val outputDir = layout.projectDirectory.dir(prototypesDir).asFile
+    val rawDir = layout.buildDirectory.dir("prototype-dump").get().asFile
     val binary = factorioDir.resolve("bin/x64/factorio")
 
-    doLast {
-        dumpPrototypes(binary, prototypeDumpDir, outputDir)
-    }
+    doLast { dumpPrototypes(binary, rawDir, outputDir) }
 }
 
 tasks.register("sanitizePrototypes") {
     group = "factorio"
     description = "strips the prototype dumps down to the data the optimizer uses"
 
-    val outputDir = project.rootDir.resolve(prototypesDir)
+    val outputDir = layout.projectDirectory.dir(prototypesDir).asFile
+    val rawDir = layout.buildDirectory.dir("prototype-dump").get().asFile
 
-    doLast {
-        sanitizePrototypes(prototypeDumpDir, outputDir)
-    }
+    doLast { sanitizePrototypes(rawDir, outputDir) }
 }
