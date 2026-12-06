@@ -366,6 +366,14 @@ start at the west edge where the first side port is free. Evidence:
   passes. Keep the `-EPS` form when touching `makeFeasible`, and check the optimizer
   suites (`OptimizerMachineTest`, the blueprint integration suites), not just the LP
   unit test.
+- **A recipe below the display epsilon is not a production.** The lexicographic solve's second
+  stage may overshoot the import optimum by `SLACK` (1e-6), and imports are free in the machine
+  stage, so a heavy-oil cycle can ride the slack at a millionth of a machine. `factoryProductions`
+  filtered those rows at `EPSILON` (1e-7), so they reached the result view, where `superRound`
+  showed `0.0` and the amount field could not edit a zero. Filter non-target rows at the shared
+  `DISPLAY_EPSILON` (1e-4); the target's best producer stays exempt because an extremely fast
+  target is legitimately below it. Evidence: `aRecipeBelowTheDisplayEpsilonIsNotListed` for
+  `http://localhost:8080/#/1/lubricant/CFSbghmr/1/1/50/-`.
 - **A badly scaled row needs unit normalization, and only as a retry.**
   `LinearProgram` compares reduced costs against an absolute `EPSILON`, so a matrix
   whose rows span orders of magnitude — `uranium-processing` yields 5.8e-4

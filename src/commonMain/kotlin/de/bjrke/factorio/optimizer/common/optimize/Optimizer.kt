@@ -21,7 +21,14 @@ import de.bjrke.factorio.optimizer.common.model.RecipeIndex
 
 private const val EPSILON = 1e-7
 private const val SLACK = 1e-6
-private const val IMPORT_DISPLAY_EPSILON = 1e-4
+
+/**
+ * A flow below this is a numerical sliver, not a production: the result view renders it as `0.0`
+ * and its amount field cannot be edited. The lexicographic solve's second stage may leave such a
+ * sliver because imports are free there up to [SLACK], so both a recipe and an import are hidden
+ * below it. The target's best producer is exempt.
+ */
+private const val DISPLAY_EPSILON = 1e-4
 
 /**
  * Works out how many machines of each recipe are needed to produce one unit per second of a target.
@@ -362,8 +369,8 @@ class Optimizer(
      *
      * The slot is the entry's position in the emitted list, not the recipe's LP column, so it stays
      * dense for the [FullProductionMap] this returns: recipes come in [finalRecipes] order, then
-     * the imports. The target's best producer is reported even below [EPSILON], so planning always
-     * sees what makes the target; other recipes that merely also yield it stay suppressed.
+     * the imports. The target's best producer is reported even below [DISPLAY_EPSILON], so planning
+     * always sees what makes the target; other recipes that merely also yield it stay suppressed.
      */
     private fun factoryProductions(
         finalRecipes: List<Recipe>,
@@ -398,14 +405,14 @@ class Optimizer(
 
         finalRecipes.forEachIndexed { index, recipe ->
             val amount = solution[index]
-            if (amount <= EPSILON && recipe != targetRecipe) return@forEachIndexed
+            if (amount <= DISPLAY_EPSILON && recipe != targetRecipe) return@forEachIndexed
             val material = representativeOf(recipe, materials, target, consumption)
             add(material, recipe, machine.findFactory(recipe) ?: Factory.NO_FACTORY, amount)
         }
         importMaterials.forEachIndexed { index, material ->
             val imported = solution[recipeVariables + index]
             // the import optimization allows a small slack; only show a meaningful import
-            if (imported <= IMPORT_DISPLAY_EPSILON && material != target) return@forEachIndexed
+            if (imported <= DISPLAY_EPSILON && material != target) return@forEachIndexed
             add(material, freeSource(material), Factory.NO_FACTORY, imported)
         }
     }

@@ -512,6 +512,33 @@ class CliOptimizerTest : BaseGameCtxTest() {
     }
 
     @Test
+    fun aRecipeBelowTheDisplayEpsilonIsNotListed() {
+        val output = mutableListOf<String>()
+        val errors = mutableListOf<String>()
+
+        // Gleba makes lubricant with biolubricant; the solver also leaves the heavy-oil chain at
+        // roughly 1e-6 machines, which the view renders as 0.0 and cannot edit.
+        val code =
+            runCli(
+                arrayOf(
+                    "http://localhost:8080/#/1/lubricant/CFSbghmr/1/1/50/-",
+                    "--listing",
+                ),
+                out = { output += it },
+                err = { errors += it },
+            )
+        val text = output.joinToString("\n")
+
+        assertAll(
+            { assertEquals(0, code) },
+            { assertEquals(emptyList(), errors) },
+            { assertContains(text, "x biolubricant in biochamber", message = text) },
+            { assertContainsNot(text, "x coal-liquefaction", message = text) },
+            { assertContainsNot(text, "x lubricant in chemical-plant", message = text) },
+        )
+    }
+
+    @Test
     fun settingsTextListsTheResolvedConfiguration() {
         val logistics =
             calculator(
