@@ -237,21 +237,6 @@ machine choice, rates and LP result byte-identical.
 Add tests: the existing optimizer suites unchanged; a recipe whose factory
 choice is queried twice returns the same factory.
 
-### Test the chest marker wires
-
-`chestWires` (`.../blueprint/printing/output/ChestWires.kt:14-33`) is the only
-code that adds the inserter→chest circuit wires for a chest belt end, and it has
-no test. The output marker's two inserters must both be wired, or the chest's
-circuit condition reads 0 and the marker stalls.
-
-I verified the current buffer-chest output with
-`./gradlew run --args="iron-plate --belt-end=buffer-chest --json"`: the wires
-are `[[27,1,29,1],[28,1,29,1]]` and the chest is entity 29.
-
-Add a test with `BeltEnd.BUFFER_CHEST` that asserts two wires to the output
-chest, none to the input chest, and that every wired inserter has a circuit
-condition. Keep the connector placement unchanged.
-
 ### Delete the dead layout state and helper
 
 `LayoutBoard.minX` (`.../blueprint/layout/LayoutPlacer.kt:160-168`) is written

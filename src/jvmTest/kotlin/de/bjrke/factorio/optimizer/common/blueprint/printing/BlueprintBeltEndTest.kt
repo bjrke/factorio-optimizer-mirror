@@ -261,6 +261,7 @@ class BlueprintBeltEndTest : BaseGameCtxTest() {
             blueprint.entities.indexOfFirst {
                 it is ChestEntity && it.requestFilter?.name == gear.name
             } + 1
+        val wiredInserters = blueprint.wires.map { blueprint.entities[it.first - 1] }
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
@@ -271,6 +272,15 @@ class BlueprintBeltEndTest : BaseGameCtxTest() {
                         BlueprintWire(chest - 1, 1, chest, 1),
                     ),
                     blueprint.wires,
+                )
+            },
+            {
+                assertEquals(
+                    emptyList(),
+                    wiredInserters.filterNot {
+                        it is InserterEntity && it.circuitCondition != null
+                    },
+                    wiredInserters.toString(),
                 )
             },
         )
