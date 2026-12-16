@@ -5,6 +5,10 @@ file lists open work only.
 
 - https://bjrke.gitlab.io/factorio-optimizer/#/2.4/bioflux/CFSbgmr/1/1/10/- doesn't contain yumako-mash because it has
   by products
+- `glebaBlueprints` fails on `carbon-fiber` at all normalize targets (`0.5`, `1.0`, `2.0`) with "a single-recipe plan
+  on GLEBA benchmarks nothing": `carbon` (spoiling) and `yumako-mash` (yumako-processing has a solid by-product) are
+  imported, leaving only the `carbon-fiber` row. Same by-product/mesh issue as above. Repro:
+  http://localhost:8080/#/1.0/carbon-fiber/CFLSbgmr/1/1/50/- (likewise `0.5` and `2.0`)
 - if one side of the larger machine doesn't use the belt, it can be moved closer (http://localhost:8080/#/3/advanced-circuit/CFSXbmr/1/1/10/-)
 - red blink for errors
 
@@ -253,12 +257,3 @@ selection/stacks) or make the catch-all show a "URL not understood" panel
 instead of the default plan. Add a jsTest that the short URL shows
 advanced-circuit at 4.5.
 
-### Keep the benchmark green on quantum-processor
-
-`BlueprintBenchmarkTest` lists `quantum-processor` on Aquilo and space
-(`:388-429`) but its `knownFailures` (`:434-451`) only holds Fulgora cases. The
-todo baseline says the two runs exit 1 on the quantum-processor cases.
-
-Add the failing quantum-processor cases to `knownFailures` with a comment, or
-fix the layout; keep `./gradlew jvmTest -Pbenchmark` green so the next regression
-is visible.
