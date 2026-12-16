@@ -133,7 +133,7 @@ class BlueprintProductRowTest : BaseGameCtxTest() {
         val layout = layoutFromUrl("http://localhost:8080/#/1.0/exoskeleton-equipment/-/1/1/10")
         val target = Material("exoskeleton-equipment")
         val productBelts =
-            layout.entities.filterIsInstance<TransportEntity>().filter { it.material == target }
+            layout.entities.filterIsInstance<TransportEntity>().filter { it.hasMaterial(target) }
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },

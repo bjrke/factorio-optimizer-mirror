@@ -14,7 +14,13 @@ import kotlin.test.assertEquals
 class LayoutValidationPowerTest : BaseGameCtxTest() {
 
     private val inserter =
-        InserterEntity(areaTile(0, 0), "fast-inserter", ironPlate, direction = EAST, long = false)
+        InserterEntity(
+            areaTile(0, 0),
+            "fast-inserter",
+            setOf(ironPlate),
+            direction = EAST,
+            long = false,
+        )
 
     private fun pole(x: Int, neighbors: List<Int> = emptyList()) =
         PoleEntity(areaTile(x, 0), "medium-electric-pole", neighbors)

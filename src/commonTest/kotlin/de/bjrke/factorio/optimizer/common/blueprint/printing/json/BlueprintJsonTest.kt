@@ -351,7 +351,7 @@ class BlueprintJsonTest : BaseGameCtxTest() {
             InserterEntity(
                 areaTile(0, 0),
                 "fast-inserter",
-                ironPlate,
+                setOf(ironPlate),
                 Direction.NORTH,
                 long = false,
                 circuitCondition = CircuitCondition("advanced-circuit", "<", 200),
@@ -392,7 +392,7 @@ class BlueprintJsonTest : BaseGameCtxTest() {
                     InserterEntity(
                         areaTile(0, 0),
                         "fast-inserter",
-                        ironPlate,
+                        setOf(ironPlate),
                         Direction.NORTH,
                         long = false,
                         mirror = true,
@@ -404,7 +404,7 @@ class BlueprintJsonTest : BaseGameCtxTest() {
                     InserterEntity(
                         areaTile(0, 0),
                         "fast-inserter",
-                        ironPlate,
+                        setOf(ironPlate),
                         Direction.NORTH,
                         long = false,
                     )

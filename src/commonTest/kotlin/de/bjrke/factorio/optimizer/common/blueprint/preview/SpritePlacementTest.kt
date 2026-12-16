@@ -143,7 +143,14 @@ class SpritePlacementTest : BaseGameCtxTest() {
     @Test
     fun aMirroredInserterUsesTheMirroredNorthArtRotated() {
         val inserter =
-            InserterEntity(areaTile(1, 1), "inserter", water, Direction.SOUTH, false, mirror = true)
+            InserterEntity(
+                areaTile(1, 1),
+                "inserter",
+                setOf(water),
+                Direction.SOUTH,
+                false,
+                mirror = true,
+            )
         assertEquals(
             SpritePlacement(entry("inserter/n-m.png"), 180),
             catalog.placement(inserter, NeighbourLookup.EMPTY),

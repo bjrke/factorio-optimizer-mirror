@@ -38,7 +38,7 @@ class LayoutAsciiTest : BaseGameCtxTest() {
                     InserterEntity(
                         Coordinate(2, 1).area(),
                         "fast-inserter",
-                        ironPlate,
+                        setOf(ironPlate),
                         Direction.NORTH,
                         false,
                     ),

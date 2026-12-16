@@ -51,7 +51,7 @@ class SpriteVariantTest : BaseGameCtxTest() {
         PipeToGroundEntity(areaTile(x, y), "pipe-to-ground", water, direction, io)
 
     private fun inserterAt(x: Int, y: Int, direction: Direction, mirror: Boolean = false) =
-        InserterEntity(areaTile(x, y), "inserter", water, direction, false, mirror)
+        InserterEntity(areaTile(x, y), "inserter", setOf(water), direction, false, mirror)
 
     private fun machineAt(direction: Direction = Direction.NORTH, mirror: Boolean = false) =
         MachineEntity(

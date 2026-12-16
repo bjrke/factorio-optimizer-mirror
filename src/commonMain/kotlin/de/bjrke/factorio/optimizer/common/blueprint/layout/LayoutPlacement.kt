@@ -49,7 +49,7 @@ internal fun LayoutPlacer.placeBelt(
 internal fun LayoutPlacer.placeInserter(
     coordinate: Coordinate,
     direction: Direction,
-    material: Material,
+    materials: Set<Material>,
     long: Boolean = false,
     mirror: Boolean = false,
     circuitCondition: CircuitCondition? = null,
@@ -58,7 +58,7 @@ internal fun LayoutPlacer.placeInserter(
         InserterEntity(
             coordinate.area(),
             (if (long) InserterTier.LONG_HANDED_INSERTER else logistics.inserter).identifier,
-            material,
+            materials,
             direction,
             long,
             mirror = mirror,

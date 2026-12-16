@@ -370,7 +370,7 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
                 InserterEntity(
                     Area(4, 2, 1, 1),
                     "long-handed-inserter",
-                    copperPlate,
+                    setOf(copperPlate),
                     Direction.WEST,
                     long = true,
                     mirror = true,

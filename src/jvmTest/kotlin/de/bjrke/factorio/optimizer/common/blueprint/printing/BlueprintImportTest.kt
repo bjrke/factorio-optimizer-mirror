@@ -136,7 +136,7 @@ class BlueprintImportTest : BaseGameCtxTest() {
                 val row =
                     entities
                         .filterIsInstance<TransportEntity>()
-                        .filter { it.material == ironOre }
+                        .filter { it.hasMaterial(ironOre) }
                         .minBy { it.area.x }
                         .area
                         .topLeft

@@ -233,7 +233,7 @@ class UndergroundMergerTest : BaseGameCtxTest() {
         for (y in 5..8) placer.placeBelt(Coordinate(0, y), ironPlate, SOUTH)
         placer.placeTunnel(ironPlate, Coordinate(0, 9), Coordinate(0, 12), SOUTH)
         // an inserter at (1,5) facing west takes from the lane at (0,5) and drops onto (2,5)
-        placer.placeInserter(Coordinate(1, 5), WEST, ironPlate)
+        placer.placeInserter(Coordinate(1, 5), WEST, setOf(ironPlate))
         placer.placeBelt(Coordinate(2, 5), ironPlate, WEST)
 
         placer.merge(setOf(Coordinate(0, 5), Coordinate(2, 5)))

@@ -68,7 +68,8 @@ data class SplitterEntity(
 data class InserterEntity(
     override val area: Area,
     override val name: String,
-    override val material: Material,
+    /** Every material this inserter moves; a real inserter moves at least one. */
+    override val materials: Set<Material>,
     val direction: Direction,
     /** Whether this is a long-handed inserter (reaches two tiles). */
     val long: Boolean,
@@ -77,6 +78,11 @@ data class InserterEntity(
     /** The circuit condition that enables this inserter, if any. */
     val circuitCondition: CircuitCondition? = null,
 ) : TransportEntity {
+
+    init {
+        require(materials.isNotEmpty()) { "an inserter must move at least one material" }
+    }
+
     override val isPowered = true
 
     override fun withArea(area: Area) = copy(area = area)
@@ -85,9 +91,14 @@ data class InserterEntity(
 data class LoaderEntity(
     override val area: Area,
     override val name: String,
-    override val material: Material,
+    val material: Material,
     val io: Io,
     val direction: Direction,
 ) : TransportEntity {
+    override val materials: Set<Material>
+        get() = setOf(material)
+
+    override fun hasMaterial(material: Material) = this.material == material
+
     override fun withArea(area: Area) = copy(area = area)
 }

@@ -188,7 +188,7 @@ data class Layout(
     /** The material each transport entity carries, keyed by tile; tests check nothing merges. */
     val beltMaterials by lazy {
         entities.filterIsInstance<TransportEntity>().associate {
-            it.area.topLeft to it.material
+            it.area.topLeft to it.materials.minBy { material -> material.name }
         }
     }
 

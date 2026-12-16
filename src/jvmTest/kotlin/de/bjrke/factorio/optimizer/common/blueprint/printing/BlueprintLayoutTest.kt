@@ -160,8 +160,8 @@ class BlueprintLayoutTest : BaseGameCtxTest() {
                     val reach = if (inserter.long) 2 else 1
                     val nearby =
                         listOf(pos.north(reach), pos.south(reach), pos.north(1), pos.south(1))
-                            .mapNotNull { (byTile[it] as? TransportEntity)?.material }
-                    inserter.material !in nearby
+                            .flatMap { (byTile[it] as? TransportEntity)?.materials.orEmpty() }
+                    inserter.materials.none { it in nearby }
                 }
                 assertEquals(emptyList(), wrong, "inserter carries the wrong material")
             },

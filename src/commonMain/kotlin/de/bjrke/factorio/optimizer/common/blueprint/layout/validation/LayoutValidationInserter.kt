@@ -7,6 +7,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InserterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MachineEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.TransportEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.materialLabel
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 
 /**
@@ -42,12 +43,8 @@ private fun checkSource(
 ) {
     if (!canHold(source)) {
         errors += inserter.area.issue("inserter at ${inserter.area.topLeft} has no source")
-    } else if (source is TransportEntity && !source.hasMaterial(inserter.material)) {
-        errors +=
-            inserter.area.issue(
-                "inserter at ${inserter.area.topLeft} draws ${source.material.name} " +
-                    "instead of ${inserter.material.name}",
-            )
+    } else if (source is TransportEntity) {
+        checkTransport(inserter, source, "draws", errors)
     }
 }
 
@@ -58,13 +55,24 @@ private fun checkDrop(
 ) {
     if (!canHold(drop)) {
         errors += inserter.area.issue("inserter at ${inserter.area.topLeft} has no drop")
-    } else if (drop is TransportEntity && !drop.hasMaterial(inserter.material)) {
+    } else if (drop is TransportEntity) {
+        checkTransport(inserter, drop, "drops", errors)
+    }
+}
+
+private fun checkTransport(
+    inserter: InserterEntity,
+    transport: TransportEntity,
+    verb: String,
+    errors: MutableList<LayoutIssue>,
+) {
+    val missing = inserter.materials.filterNot { transport.hasMaterial(it) }
+    if (missing.isNotEmpty())
         errors +=
             inserter.area.issue(
-                "inserter at ${inserter.area.topLeft} drops ${drop.material.name} " +
-                    "instead of ${inserter.material.name}",
+                "inserter at ${inserter.area.topLeft} $verb ${transport.materialLabel} " +
+                    "instead of ${materialLabel(missing)}",
             )
-    }
 }
 
 /** Whether an inserter end can take or leave items here: a machine, a transport or a chest. */

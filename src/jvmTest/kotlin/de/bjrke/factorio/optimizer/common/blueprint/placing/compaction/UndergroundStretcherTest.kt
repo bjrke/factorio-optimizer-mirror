@@ -76,7 +76,7 @@ class UndergroundStretcherTest : BaseGameCtxTest() {
         val placer = placer()
         placer.tunnelWithLane()
         // the inserter takes from (3, 0); the run must not swallow that belt
-        placer.placeInserter(Coordinate(3, 1), Direction.NORTH, ironPlate)
+        placer.placeInserter(Coordinate(3, 1), Direction.NORTH, setOf(ironPlate))
 
         UndergroundStretcher(placer).stretchAll()
 

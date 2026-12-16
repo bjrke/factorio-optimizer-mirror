@@ -16,12 +16,16 @@ import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.production
 import de.bjrke.factorio.optimizer.common.fixtures.testPlacer
+import de.bjrke.factorio.optimizer.common.fixtures.uranium235
+import de.bjrke.factorio.optimizer.common.fixtures.uranium238
+import de.bjrke.factorio.optimizer.common.fixtures.uraniumProcessingRecipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** One inserter-pattern case: how many near and far inserters, and the free edge columns. */
@@ -75,6 +79,86 @@ class MachineInserterPlacerTest : BaseGameCtxTest() {
             },
         )
     }
+
+    /**
+     * A mixed input belt carries both materials the circuit recipe needs: every circuit inserter
+     * gets both materials, not only copper cable's larger share.
+     */
+    @Test
+    fun aMixedInputBeltGivesItsInserterBothRecipeMaterials() {
+        val placer = testPlacer()
+        val cable = production(copperCableRecipe, Factory.ASSEMBLING_MACHINE_3)
+        val circuit = production(electronicCircuitRecipe, Factory.ASSEMBLING_MACHINE_3)
+        val failures = mutableListOf<LayoutIssue>()
+        MachineInserterPlacer(placer, failures).place(farBeltRow(cable, circuit))
+
+        val circuitFar =
+            placer.placed.filterIsInstance<InserterEntity>().filter {
+                it.area.x in 4..6 && it.area.y == 15
+            }
+
+        assertAll(
+            { assertEquals(emptyList(), failures) },
+            { assertNotNull(circuitFar.firstOrNull(), "no circuit inserter on the mixed belt") },
+            {
+                assertEquals(
+                    emptyList(),
+                    circuitFar.filterNot { it.materials == setOf(ironPlate, copperCable) },
+                    circuitFar.toString(),
+                )
+            },
+        )
+    }
+
+    /**
+     * A multi-result recipe's output belt carrying both results feeds those results through the
+     * same inserter, so its output inserter carries both result materials.
+     */
+    @Test
+    fun aMultiResultOutputBeltGivesItsInserterBothResultMaterials() {
+        val placer = testPlacer()
+        val uranium = production(uraniumProcessingRecipe, Factory.CENTRIFUGE, material = uranium235)
+        val failures = mutableListOf<LayoutIssue>()
+        MachineInserterPlacer(placer, failures).place(multiResultOutputRow(uranium))
+
+        val outputInserters = placer.placed.filterIsInstance<InserterEntity>()
+
+        assertAll(
+            { assertEquals(emptyList(), failures) },
+            { assertNotNull(outputInserters.firstOrNull(), "no output inserter") },
+            {
+                assertEquals(
+                    emptyList(),
+                    outputInserters.filterNot { it.materials == setOf(uranium235, uranium238) },
+                    outputInserters.toString(),
+                )
+            },
+        )
+    }
+
+    /** A 3-tall centrifuge with one south near output belt carrying both uranium results. */
+    private fun multiResultOutputRow(machine: FactoryProduction) =
+        Row(
+            PlannedRow(machines = listOf(machine)),
+            machines = listOf(PlacedMachine(machine, left = 0, top = 10)),
+            bandHeight = 3,
+            lanes =
+                RowLanes(
+                    factoryTop = 10,
+                    belts =
+                        listOf(
+                            RowBelt(
+                                y = 14,
+                                load = LaneLoad.mixed(uranium235, uranium238),
+                                direction = EAST,
+                                io = Io.OUTPUT,
+                                side = LineSide.SOUTH,
+                                slot = BeltSlot.NEAR,
+                                sideLoadsTurn = false,
+                            ),
+                        ),
+                ),
+        )
 
     /** The one-row band of the far-belt case: a 3-tall cable machine and a 5-tall circuit one. */
     private fun farBeltRow(cable: FactoryProduction, circuit: FactoryProduction) =

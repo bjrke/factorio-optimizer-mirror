@@ -233,7 +233,7 @@ class RowPlacementTest : BaseGameCtxTest() {
             {
                 assertEquals(
                     emptyList(),
-                    interfaces.filterNot { it.material == ironPlate },
+                    interfaces.filterNot { it.materials == setOf(ironPlate) },
                     interfaces.toString(),
                 )
             },

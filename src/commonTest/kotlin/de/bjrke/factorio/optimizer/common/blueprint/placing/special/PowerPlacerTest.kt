@@ -270,7 +270,7 @@ class PowerPlacerTest : BaseGameCtxTest() {
         InserterEntity(
             area = topLeft.area(),
             name = "fast-inserter",
-            material = ironPlate,
+            materials = setOf(ironPlate),
             direction = Direction.EAST,
             long = false,
         )
@@ -279,7 +279,7 @@ class PowerPlacerTest : BaseGameCtxTest() {
         InserterEntity(
             area = topLeft.area(),
             name = if (long) "long-handed-inserter" else "fast-inserter",
-            material = material,
+            materials = setOf(material),
             direction = Direction.NORTH,
             long = long,
         )

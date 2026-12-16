@@ -58,18 +58,27 @@ val LayoutEntity.facingDirection: Direction?
 
 /**
  * Everything the layout moves material with: items on belts, inserters and loaders, fluids in
- * pipes. Each carries the [material] it handles; a belt may carry two, one per lane, so a higher
- * layer reads [materials] instead of assuming a single one.
+ * pipes. Each exposes the set of [materials] it handles; a belt or inserter may carry more than
+ * one, so a higher layer reads [materials] instead of assuming a single one.
  */
 sealed interface TransportEntity : LayoutEntity {
-    val material: Material
-
-    /** Every material the entity can carry. A single-lane entity has exactly one. */
+    /** Every material the entity can carry. */
     val materials: Set<Material>
-        get() = setOf(material)
 
-    fun hasMaterial(material: Material) = this.material == material
+    /** Whether [material] is one of [materials]. */
+    fun hasMaterial(material: Material) = material in materials
+
+    /**
+     * A deterministic label for messages: the material names sorted by name. A single-material
+     * entity yields its one name; a multi-material entity names every material.
+     */
+    val materialLabel: String
+        get() = materialLabel(materials)
 }
+
+/** The deterministic label for [materials]: their names sorted by name, joined with `, `. */
+fun materialLabel(materials: Iterable<Material>): String =
+    materials.sortedBy { it.name }.joinToString(", ") { it.name }
 
 /** A belt, underground belt or splitter: a transport entity that faces a [direction]. */
 sealed interface ConveyorEntity : TransportEntity {
@@ -77,6 +86,9 @@ sealed interface ConveyorEntity : TransportEntity {
 
     /** The two lanes; an underground end and a splitter keep both. */
     val load: LaneLoad
+
+    /** The material the conveyor is labelled with; a mixed or half load uses its first lane. */
+    val material: Material
 
     override val materials: Set<Material>
         get() = load.materials
@@ -88,10 +100,21 @@ sealed interface ConveyorEntity : TransportEntity {
 sealed interface BeltLikeEntity : ConveyorEntity
 
 /** A pipe or pipe-to-ground; both carry the fluid [material] the layout routed through them. */
-sealed interface Plumbing : TransportEntity
+sealed interface Plumbing : TransportEntity {
+    /** The fluid this plumbing carries. */
+    val material: Material
+
+    override val materials: Set<Material>
+        get() = setOf(material)
+
+    override fun hasMaterial(material: Material) = this.material == material
+}
 
 /** One end of an underground run (an underground belt or a pipe-to-ground). */
 sealed interface UndergroundEntity : TransportEntity {
     val direction: Direction
     val io: Io
+
+    /** The material the run carries; an underground belt's primary material when mixed. */
+    val material: Material
 }

@@ -114,13 +114,13 @@ private fun LayoutEntity.transportFacts(): List<String> =
             listOf("lanes left=${load.left?.name ?: "-"} right=${load.right?.name ?: "-"}")
         is InserterEntity ->
             buildList {
-                add("material: ${material.name}")
+                add("material: $materialLabel")
                 if (long) add("long-handed")
             }
         is Plumbing ->
             if (this is InfinityPipeEntity && settings != null) emptyList()
             else listOf("fluid: ${material.name}")
-        is TransportEntity -> listOf("material: ${material.name}")
+        is TransportEntity -> listOf("material: $materialLabel")
         is MachineEntity,
         is MarkerEntity,
         is PoleEntity,

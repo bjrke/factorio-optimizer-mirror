@@ -149,8 +149,10 @@ and fluid-lane stages are in `lanes-fluids.md`.
   geometry (`FixedBeltLocation`, `placerArea`, the row constants). A row is a band as tall as its
   tallest machine, with every `PlacedMachine` on its own row inside it; `RowBelt.slot` says which of
   the two fixed rows beside the band a belt takes, `MachineInserterPlacer` stands a machine's
-  inserters on the row it reaches, and `BandInterfacePlacer` puts a link's inserters on the free
-  rows between the two bodies.
+  inserters on the row it reaches and gives each the set of belt materials the recipe moves there;
+  `BandInterfacePlacer` puts a link's inserters on the free rows between the two bodies (one
+  material each, as do the belt-end connector's). `LayoutValidationInserter` checks every material
+  in an inserter's set against its source and drop.
 - `blueprint/placing/compaction/CompactionPass.kt` — the seam-compaction loop; it re-stretches the
   underground runs after each corridor and shifts the import pins and bounds. A
   candidate that fails only after the stretch is ruled out by its seam path and the

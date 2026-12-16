@@ -82,7 +82,7 @@ class BlueprintFluidPortLayoutTest : BaseGameCtxTest() {
                         Coordinate(FIRST_MACHINE_X + 3, NORTH_MARGIN + 2) to ironPlate,
                         Coordinate(FIRST_MACHINE_X + 7, NORTH_MARGIN + 2) to sulfur,
                     ),
-                    inserters.associateBy({ it.area.topLeft }, { it.material }),
+                    inserters.associateBy({ it.area.topLeft }, { it.materials.single() }),
                 )
             },
             { assertEquals(emptyList(), layout.failures) },

@@ -97,13 +97,18 @@ internal class BeltEndConnector(private val placer: LayoutPlacer, private val be
         when {
             beltEnd == BeltEnd.WOODEN_CHEST || beltEnd == BeltEnd.STEEL_CHEST -> {
                 // both inserters face west, so the chest buffers a pass-through belt
-                placer.placeInserter(Coordinate(right - 4, row), WEST, material)
-                placer.placeInserter(Coordinate(right - 2, row), WEST, material)
+                placer.placeInserter(Coordinate(right - 4, row), WEST, setOf(material))
+                placer.placeInserter(Coordinate(right - 2, row), WEST, setOf(material))
                 placeChest(Coordinate(right - 3, row), bar = 4)
             }
             input -> {
-                placer.placeInserter(Coordinate(right - 4, row), EAST, material)
-                placer.placeInserter(Coordinate(right - 2, row), WEST, material, mirror = true)
+                placer.placeInserter(Coordinate(right - 4, row), EAST, setOf(material))
+                placer.placeInserter(
+                    Coordinate(right - 2, row),
+                    WEST,
+                    setOf(material),
+                    mirror = true,
+                )
                 placeChest(
                     Coordinate(right - 3, row),
                     requestFilter = RequestFilter(material.prototypeName, count, buffer),
@@ -114,13 +119,13 @@ internal class BeltEndConnector(private val placer: LayoutPlacer, private val be
                 placer.placeInserter(
                     Coordinate(right - 4, row),
                     WEST,
-                    material,
+                    setOf(material),
                     circuitCondition = condition,
                 )
                 placer.placeInserter(
                     Coordinate(right - 2, row),
                     EAST,
-                    material,
+                    setOf(material),
                     circuitCondition = condition,
                 )
                 placeChest(

@@ -54,7 +54,7 @@ internal class BandInterfacePlacer(private val placer: LayoutPlacer) {
                 placer.placeInserter(
                     Coordinate(x, y),
                     if (link.producerIsLeft) WEST else EAST,
-                    link.material,
+                    setOf(link.material),
                 )
             }
             cursor += count

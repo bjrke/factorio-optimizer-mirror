@@ -279,7 +279,15 @@ class LayoutCompactionTest : BaseGameCtxTest() {
         ) { case ->
             val entities = buildList {
                 add(machine(0, 0))
-                add(InserterEntity(areaTile(0, -1), "fast-inserter", ironOre, NORTH, long = false))
+                add(
+                    InserterEntity(
+                        areaTile(0, -1),
+                        "fast-inserter",
+                        setOf(ironOre),
+                        NORTH,
+                        long = false,
+                    ),
+                )
                 case.source?.let(::add)
             }
             val errors = validateLayout(entities)

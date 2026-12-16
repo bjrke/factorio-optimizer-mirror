@@ -77,26 +77,6 @@ equal-but-distinct `FactoryProduction` values appear in `group.needs`/`links`
 and must still pair by recipe slot; the existing band, plan and golden layout
 suites unchanged.
 
-### Let an inserter carry more than one material
-
-`InserterEntity.material` (`LayoutTransportEntities.kt:71`) is singular;
-`MachineInserterPlacer`
-(`src/commonMain/kotlin/de/bjrke/factorio/optimizer/common/blueprint/planning/row/MachineInserterPlacer.kt:102`)
-labels the inserter with the biggest share of a mixed belt or a multi-solid-result
-recipe, and `LayoutValidationInserter`
-(`src/commonMain/kotlin/de/bjrke/factorio/optimizer/common/blueprint/layout/validation/LayoutValidationInserter.kt:45`
-and `:61`) checks only that label. A second ingredient/result is invisible to
-validation, and a missing one is never reported. A blueprint encodes no inserter
-material
-(`src/commonMain/kotlin/de/bjrke/factorio/optimizer/common/blueprint/printing/json/BlueprintEntityJson.kt`),
-so this is model-only: give the inserter a material set, check the source/drop
-carries every recipe material it moves, keep one label for messages.
-
-Add tests: a mixed input belt where the recipe needs both lanes' materials but
-the inserter is labelled with one; a multi-solid-result recipe whose output
-inserter must move both results; a missing second material must report instead
-of passing.
-
 ## Audit findings — prompt-ready
 
 Each block below is self-contained: copy one as the task prompt. From the

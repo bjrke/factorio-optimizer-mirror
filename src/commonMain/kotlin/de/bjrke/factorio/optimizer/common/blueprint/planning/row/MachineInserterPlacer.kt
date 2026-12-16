@@ -147,7 +147,8 @@ internal class MachineInserterPlacer(
             }
 
         // A mixed belt may carry two inputs this machine uses; the inserter count is sized by their
-        // combined flow, and the inserter is labeled with the material it mostly moves.
+        // combined flow, and every inserter on the belt carries all the belt materials this machine
+        // moves there.
         fun usedBy(belt: RowBelt): List<Pair<Material, Double>> {
             val recipesMaterials =
                 when (belt.io) {
@@ -175,9 +176,9 @@ internal class MachineInserterPlacer(
                     Io.INPUT -> sideDirection
                 }
 
-            val material = usedBy(belt).maxByOrNull { it.second }?.first ?: belt.material
+            val materials = usedBy(belt).map { it.first }.ifEmpty { listOf(belt.material) }.toSet()
             val coordinate = Coordinate(machine.left + column, reach.y)
-            placer.placeInserter(coordinate, ioDirection, material, reach.long)
+            placer.placeInserter(coordinate, ioDirection, materials, reach.long)
         }
     }
 

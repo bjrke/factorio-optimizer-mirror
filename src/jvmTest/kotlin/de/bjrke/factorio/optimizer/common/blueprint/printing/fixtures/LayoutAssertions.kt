@@ -45,7 +45,7 @@ private fun LayoutEntity.runTile() =
                 else -> null
             },
         type = if (this is UndergroundBeltEntity) io else (this as? LoaderEntity)?.io,
-        material = (this as? TransportEntity)?.material,
+        material = (this as? TransportEntity)?.materials?.minByOrNull { it.name },
         full = (this as? BeltEntity)?.load?.isFull ?: true,
     )
 
