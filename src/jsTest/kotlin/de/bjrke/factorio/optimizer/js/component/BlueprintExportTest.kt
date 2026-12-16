@@ -113,7 +113,8 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
 
     /** The red layout-issue boxes drawn over the tiles, in render order. */
     private fun RenderResult.issues(): List<Element> {
-        val nodes = container.querySelectorAll("div[title]")
+        // entity footprints start their title with "#n"; issue boxes do not
+        val nodes = container.querySelectorAll("div[title]:not([title^=\"#\"])")
         return (0 until nodes.length).mapNotNull { nodes.item(it) }
     }
 
@@ -395,8 +396,15 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
         val result = renderPanel(BlueprintPlanResult.Planned(plan))
 
         val image = assertNotNull(result.image(Factory.ASSEMBLING_MACHINE_3.identifier))
-        val title = assertNotNull(image.getAttribute("title"))
+        val footprint =
+            assertNotNull(
+                result.container.querySelector(
+                    "div[title^=\"#1 ${Factory.ASSEMBLING_MACHINE_3.identifier}\"]",
+                ),
+            )
+        val title = assertNotNull(footprint.getAttribute("title"))
         assertAll(
+            { assertNull(image.getAttribute("title")) },
             {
                 assertEquals(
                     "#1 ${Factory.ASSEMBLING_MACHINE_3.identifier}",

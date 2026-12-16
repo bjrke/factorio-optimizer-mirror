@@ -96,12 +96,15 @@ test:
       - public
       - build/reports/tests
       - build/test-results
+      - buildSrc/build/reports/tests
+      - buildSrc/build/test-results
       - build/reports/detekt
       - build/reports/problems
     reports:
       junit:
         - build/test-results/jvmTest/*.xml
         - build/test-results/jsBrowserTest/*.xml
+        - buildSrc/build/test-results/test/*.xml
 
 pages:
   stage: deploy

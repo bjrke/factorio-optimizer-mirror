@@ -8,7 +8,7 @@ locally, when regenerating prototypes or icons, or when profiling.
 
 `./gradlew devServer` builds `build/dist/js/developmentExecutable` through
 `jsBrowserDevelopmentExecutableDistribution` — one directory holding `index.html`,
-the webpack bundle, `icons/` and `prototypes/` — and serves it on
+the webpack bundle, `icons/`, `sprites/` and `prototypes/` — and serves it on
 http://localhost:8080 with the JDK's own `jwebserver` (part of the JDK 25
 prerequisite, no extra tooling). The server process is started detached, so the
 build ends immediately and holds no lock while it serves; `-Pport=` moves it off
@@ -55,6 +55,17 @@ dev server, which must not be running then.
   and optimizes only icons whose top-left 64x64 region changed by more than
   `imageChangedThreshold` (needs `imagemagick optipng pngquant`). Do not add icons
   by hand.
+- `src/jsMain/resources/sprites/` holds the blueprint preview's baked entity art:
+  one PNG per entity and variant plus `catalog.json` with the variant keys and
+  centre-relative boxes (`blueprint/preview`). `./gradlew updateSprites`
+  composites it from the raw dumps in `build/prototype-dump/` and the entity art
+  of the same Steam install (`__base__`/`__space-age__` paths under its `data/`),
+  then palettises the PNGs with `pngquant`/`optipng` (needs both, like the icons);
+  run `./gradlew dumpPrototypes` first when the dumps are missing. 2.1.25 resolves
+  64 entities into 237 variants (382 PNGs) of about 8 MB in a couple of minutes,
+  because a machine with direction art bakes all four facings and their mirrors.
+  An entity or variant the bake cannot read is warned about and skipped, and the
+  preview keeps that entity's icon. Do not hand-edit the PNGs or `catalog.json`.
 
 ## Profiling
 
@@ -144,6 +155,43 @@ opt-out; the traps below record the failures that layout causes when it drifts.
 
 ## Traps
 
+- **An underground belt's or loader's `structure.direction_out` frame is authored
+  facing into the tunnel, and the frame carries its own shadow.** Turning that
+  layer a half turn moves the hood behind the exit but drags the shadow to the
+  wrong side; flip it north–south (`SpriteLayer.flipY` in `spriteResolver.kt`) so
+  the hood faces back toward the entrance while the shadow stays on the
+  south-east side. The game itself resolves this by picking the opposite-facing
+  column of the sheet.
+- **`draw_as_shadow` layers must bake into a separate image, not the entity's
+  picture.** The preview draws every shadow before every body because a shadow
+  belongs under the neighbouring entity it falls on too; and it never turns a
+  shadow with its picture, because a shadow falls to the same side whatever way
+  the entity faces. `SpriteEntry` and `SpritePlacement` document both rules.
+- **The preview's view is sized from the sprites, not the entity footprints.**
+  Game art overhangs its tile — a belt's curve, a pole's long shadow, the
+  electromagnetic plant's shadow reaching two tiles east — and the foreignObject
+  clips anything past the view. Union `SpritePlacement.bounds(area)` into the
+  box before rounding to whole tiles, or the art ends in a straight cut at the
+  edge. `TileBox` documents the geometry.
+- **Pictures are painted from the plan's top to its bottom.** The layout's entity
+  list is placement order, which has nothing to do with depth. Sorting by the
+  entity centre's y (the blueprint's `position`) draws a southern neighbour over
+  a northern one's overhang, the way the game does; shadows still come before
+  every body.
+- **A machine turns only where its prototype's art has direction frames.** The
+  assemblers, furnaces, cryogenic plant, foundry body and electromagnetic plant
+  are drawn as authored for every facing; the game selects another frame only
+  where the dump has `animation.<direction>` (chemical plant, oil refinery,
+  drills, crusher, recycler) or direction-keyed connection stubs (the foundry's
+  `north_animation`/…). Turning a single-frame machine shows it upside down, so
+  the bake writes `default` for those and the view must not rotate it.
+- **`working_visualisations` carry body art, not only lights.** `always_draw`
+  entries hold the cryogenic plant's glass, the electromagnetic plant's main
+  column and the foundry's pipe connections, and some machines keep a split
+  animation (`filenames`/`lines_per_file`) beside the main one. Skipping them
+  leaves transparent holes in the machine; baking a recipe-tinted mask untinted
+  paints it wrong, so drop the masks and keep the other tinted overlays (an oil
+  refinery's fluid pipes) drawn untinted.
 - **`cache: archive` is not a GitLab CI keyword.** Adding `archive: tar` under
   `cache` fails config validation with `cache config contains unknown keys:
   archive`, which GitLab shows on the pipeline page before any job starts. The

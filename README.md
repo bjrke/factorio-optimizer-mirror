@@ -34,3 +34,11 @@ sudo apt install imagemagick optipng pngquant
 ```
 
 run `./gradlew updateImages` to copy and optimize new or significantly changed resource and recipe icons from all mods into the resource folder.
+
+#### Blueprint preview sprites
+
+The blueprint preview draws the game's own entity art. `./gradlew updateSprites` bakes it from the
+raw prototype dumps (`./gradlew dumpPrototypes`, needs the Factorio install) and the entity art of
+the same Steam install into `src/jsMain/resources/sprites/`: one PNG per entity and variant plus a
+`catalog.json`. It needs the same `pngquant`/`optipng` tools as the icons. Any entity the bake does
+not cover falls back to its icon.

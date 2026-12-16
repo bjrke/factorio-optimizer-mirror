@@ -184,14 +184,20 @@ whenever they apply.
   materials): the JVM test compilation sees the `commonTest` source set as a friend
   module, so both `internal` and public declarations keep compiling — verified by
   moving the suites and rerunning `compileTestKotlinJvm`.
-- Build logic (`buildSrc/**`) has **no** test suite; the root `check` drives buildSrc
-  only up to `jar`, so a buildSrc test would not run from `check` — wire it in
-  separately (`./gradlew -p buildSrc test`) if one is ever added. Such tests are plain
-  `kotlin.test` — the `de.bjrke.test` helpers are app-only. `tasks.test {
-  useJUnitPlatform() }` makes `kotlin("test")` resolve to `kotlin-test-junit5`,
-  which already brings `junit-jupiter-engine`; never declare the engine explicitly.
+- Build logic (`buildSrc/**`) has its own `kotlin.test` suites (`SpriteResolverTest`,
+  `SpriteRendererTest`). The root `check` drives buildSrc only through `:classes`/`:jar`,
+  so it runs them through `buildSrcTest`, a nested `-p buildSrc test` invocation of the
+  current Gradle distribution's `bin/gradle`. Run the same suites directly with
+  `./gradlew -p buildSrc test`. The task is a plain `Exec` with fixed arguments, so it is
+  configuration-cache safe; it has no outputs, so every `check` runs it, and its reports
+  land in `buildSrc/build/reports/tests/test/` and `buildSrc/build/test-results/test/`.
+  Such tests are plain `kotlin.test` — the `de.bjrke.test` helpers are app-only.
+  `tasks.test { useJUnitPlatform() }` makes `kotlin("test")` resolve to
+  `kotlin-test-junit5`, which already brings `junit-jupiter-engine`; never declare the
+  engine explicitly.
 - **Never test agent tooling from the app suites.** `AGENTS.md` §Testing defines
-  what the build covers; `./gradlew check` covers the app only.
+  what the build covers; `./gradlew check` covers the app and `buildSrc` tests, not
+  agent tooling.
 
 ## Component tests (jsTest)
 
@@ -232,12 +238,13 @@ whenever they apply.
   on JVM: put it in `jvmTest` and locate the root by walking up from
   `System.getProperty("user.dir")` (same as `IconCoverageTest`). Prefer a Gradle
   task over such a test for anything that guards the build itself.
-- **A `buildSrc` test suite never runs from the root build.** The root build drives
-  buildSrc only through `:classes`/`:jar`, so `buildSrc/src/test` is dead unless
-  invoked. `tasks.named("jar") { dependsOn(tasks.test) }` fails with a circular
-  dependency (`test → testClasses → compileTestKotlin → jar`), and a root
-  `GradleBuild` task fails with "build name 'buildSrc' … reserved name". See
-  §Testing above.
+- **The root build never runs `buildSrc/src/test` by itself.** It drives buildSrc
+  only through `:classes`/`:jar`, so `check` wires the tests through the explicit
+  nested build `buildSrcTest` (`bin/gradle --no-daemon -p buildSrc test`). Do not
+  make `jar` depend on `test`: `tasks.named("jar") { dependsOn(tasks.test) }` fails
+  with a circular dependency (`test → testClasses → compileTestKotlin → jar`), and
+  a root `GradleBuild` task fails with "build name 'buildSrc' … reserved name".
+  See §Testing above.
 - **A one-line collection assertion becomes a multi-line block and can push a
   test method over `LongMethod` (60).** Converting `assertTrue(x.any { ... })` to
   `assertNotNull(x.firstOrNull { ... })`, or `assertTrue(x.none { ... })` to
@@ -248,3 +255,15 @@ whenever they apply.
   failing `check`. Build repeated rows up front (`val row1 = ...; rows =
   listOf(row1, row2)`) or move plan construction into a fixture before adding the
   assertion blocks — do not suppress the rule.
+- **A component suite that grows past Detekt's `LargeClass` belongs in a new
+  suite by scenario, not under a suppression.** Adding four sprite tests to
+  `BlueprintExportTest` pushed it over the limit; the split into the icon/issues/
+  panel suite and `BlueprintSpriteTest` (baked picture, box, rotation fallback,
+  shadow pass) keeps each one focused. Same rule as an over-long non-component
+  suite (§Test suites and fixtures).
+- **A jsTest that renders baked sprites must give its fake catalog URLs that
+  exist in the test bundle.** The sprites directory holds only the committed art,
+  and the test bundle serves jsMain resources; pointing a fake `SpriteRef` at
+  `../icons/<name>.png` keeps karma from logging a 404 for a picture the bake has
+  not produced. Real sprites are covered by the JVM-side render and the
+  `updateSprites` fixtures, not by asserting generated files in `jsTest`.

@@ -4,6 +4,7 @@ import de.bjrke.factorio.optimizer.buildlogic.dumpPrototypes
 import de.bjrke.factorio.optimizer.buildlogic.sanitizePrototypes
 import de.bjrke.factorio.optimizer.buildlogic.stopDevServer
 import de.bjrke.factorio.optimizer.buildlogic.updateImages
+import de.bjrke.factorio.optimizer.buildlogic.updateSprites
 import org.gradle.api.internal.tasks.testing.filter.DefaultTestFilter
 
 plugins {
@@ -225,8 +226,28 @@ tasks.named<Test>("jvmTest") {
 // of `src` is dropped from `check` because it repeats that work, and the JS sets get
 // their own light per-source-set tasks instead. `detekt` still exists for a one-off
 // whole-tree run, so `check` now analyses each source set exactly once.
+//
+// `buildSrc` is a separate build and the root only drives it through `classes`/`jar`,
+// so its tests run as a nested build using the current Gradle distribution (the wrapper
+// would make CI download a distribution it does not cache). `--no-daemon` keeps the
+// nested invocation from leaving a second daemon behind; the task has no outputs, so
+// every `check` runs the tests.
+tasks.register<Exec>("buildSrcTest") {
+    group = "verification"
+    description = "runs the buildSrc test suite"
+
+    val gradleBinary = gradle.gradleHomeDir?.resolve("bin/gradle")?.absolutePath ?: "./gradlew"
+    commandLine(gradleBinary, "--no-daemon", "-p", "buildSrc", "test")
+}
+
 tasks.named("check") {
-    dependsOn("detektMainJvm", "detektTestJvm", "detektJsMainSourceSet", "detektJsTestSourceSet")
+    dependsOn(
+        "buildSrcTest",
+        "detektMainJvm",
+        "detektTestJvm",
+        "detektJsMainSourceSet",
+        "detektJsTestSourceSet",
+    )
 }
 
 tasks.register<JavaExec>("run") {
@@ -344,4 +365,17 @@ tasks.register("sanitizePrototypes") {
     val rawDir = layout.buildDirectory.dir("prototype-dump").get().asFile
 
     doLast { sanitizePrototypes(rawDir, outputDir) }
+}
+
+tasks.register("updateSprites") {
+    group = "factorio"
+    description = "bakes the blueprint preview's entity art from the factorio steam installation"
+
+    // The task action runs from the configuration cache and must not close over the build script,
+    // so it captures these locals instead (see `devServer` and `knowledge/build.md`).
+    val outputDir = project.rootDir.resolve("src/jsMain/resources/sprites")
+    val rawDir = layout.buildDirectory.dir("prototype-dump").get().asFile
+    val artRoot = factorioDir.resolve("data")
+
+    doLast { updateSprites(rawDir, artRoot, outputDir) }
 }

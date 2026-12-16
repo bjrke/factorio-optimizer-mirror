@@ -9,7 +9,7 @@
         },
         {
             test: /\.json$/i,
-            include: /prototypes/,
+            include: /(prototypes|sprites)/,
             type: 'asset/source'
         }
     );

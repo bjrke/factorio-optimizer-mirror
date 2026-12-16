@@ -150,6 +150,11 @@ CLI (JVM) from one shared core.
       ordered `rowLayout()` pipeline lives in `RowLayout.kt` and its read-back in
       `LayoutResult.kt` at the `blueprint` root, not in this stage (see
       `layout.md`).
+    - `blueprint/preview` — what the web preview draws: the variant keys the bake
+      (`updateSprites`) and the view share (`spriteVariant`), the neighbour lookup
+      behind them, the catalogue lookup with its upright-rotation fallback
+      (`placement`), and the `catalog.json` parser. It reads layout entities and
+      never the wire format.
   - plus the dumped `prototypes/` resources.
 - `src/jsMain` — React web UI (kotlin-wrappers: `react`, the TanStack router
   `tanstack.react.router`, `emotion-react`); entry `js/index.kt`;
@@ -158,7 +163,10 @@ CLI (JVM) from one shared core.
   blueprint preview and its hover text in `BlueprintTooltip.kt` read the blueprint's
   own `LayoutEntity`s, and the title must be passed through `IconProps.title`,
   because `Icon` falls back to its own label and an icon that covers the tile
-  shadows any title on its container.
+  shadows any title on its container. `BlueprintExport.kt` draws the baked sprites
+  from `src/jsMain/resources/sprites/` (`SpriteAssets.kt` imports `catalog.json` as
+  an `asset/source` string) and keeps the icon path for every entity the bake
+  skipped.
 - `src/jvmMain` — CLI entry `jvm/CliOptimizer.kt`, argument parsing
   `jvm/CliArgsParser.kt`/`CliArguments.kt`/`CliUsageException.kt`;
   `jvm/common/game/production/loadRecipe.kt` loads recipes from a classpath
@@ -214,6 +222,7 @@ Package sizes (files, verified 2026-12-03). The budget rule lives in
 | blueprint.printing.json | 3 |
 | blueprint.printing.inspection | 3 |
 | blueprint.printing.output | 3 |
+| blueprint.preview | 5 |
 
 `game.prototype` and `game.production` are at 10 files — the warn line itself, so split one
 before adding a file; `blueprint.layout` (11) and `blueprint.planning.row` (13) are next.

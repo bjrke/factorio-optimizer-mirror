@@ -14,6 +14,23 @@ points at the owning symbol instead of restating it. No constant values, no layo
 test-function names. Keep an entry under ~10 lines and prepend a new one. A change that supersedes
 an entry rewrites or deletes it — never add a "supersedes" note.
 
+## 2026-12-12 — The preview bakes static game art
+
+**Decision.** The blueprint preview draws the game's own entity art, baked once by
+`updateSprites` into `sprites/<entity>/<variant>.png` plus `catalog.json` and composed as
+positioned images in the DOM. It vendors no third-party renderer and shows no animation or
+zoom: the preview answers whether the layout looks right, not what it looks like running.
+The bake reads this repo's own 2.1.25 dumps and the same Steam install, so the frame
+metadata always matches the art.
+
+**Guardrail.** The variant keys in `blueprint/preview` are the only contract between the bake
+and the view: a new entity kind or art shape gets a bake entry, otherwise it falls back to its
+icon. Never hand-write a sprite, never guess at a sheet at runtime, and never bake a
+`draw_as_shadow` layer into the entity's picture.
+
+**See.** `blueprint/preview/SpriteVariant.kt`, `blueprint/preview/SpritePlacement.kt`,
+`buildSrc/.../spriteResolver.kt`, `updateSprites`.
+
 ## 2026-12-06 — A fluid the surface cannot make arrives in barrels
 
 **Decision.** A fluid cannot be sent between surfaces, so a plan never imports one directly: the
