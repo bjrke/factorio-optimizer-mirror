@@ -132,9 +132,12 @@ private fun DirectFeedContext.linksBetween(productions: Collection<FactoryProduc
         .flatMap { consumer ->
             consumer.recipe.ingredients.keys
                 .filterNot { it.isFluid }
-                .flatMap { material -> producers[material].orEmpty() }
-                .filter { it != consumer }
-                .map { feedLink(it, consumer) }
+                .flatMap { material ->
+                    producers[material]
+                        .orEmpty()
+                        .filter { it != consumer }
+                        .map { feedLink(it, consumer, material) }
+                }
         }
         .distinct()
 

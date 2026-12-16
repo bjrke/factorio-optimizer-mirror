@@ -83,32 +83,6 @@ Each block below is self-contained: copy one as the task prompt. From the
 2026-12-06 repository audit; the first three are correctness fixes and should go
 first. The performance blocks reuse the baseline and re-measure commands above.
 
-### Fix the two-material feed-link crash
-
-`DirectFeedContext.feedLink`
-(`src/commonMain/kotlin/de/bjrke/factorio/optimizer/common/blueprint/planning/band/DirectFeedModel.kt:296-305`)
-infers the link material with
-`consumer.recipe.ingredients.keys.intersect(producer.recipe.result.keys).single()`.
-A producer that makes one solid and one fluid which the same consumer takes both
-of has two shared materials, so `.single()` throws.
-
-Reproduce with the Aquilo ice-platform chain:
-`http://localhost:8080/#/1/ice-platform/Sa/1/1/10/-` (or
-`./gradlew run --args="http://localhost:8080/#/1/ice-platform/Sa/1/1/10/- --blueprint"`).
-`ammoniacal-solution-separation` makes ice and ammonia; `ice-platform` takes
-both; the CLI exits 1 with
-`IllegalArgumentException: Collection has more than one element` at
-`DirectFeedModel.kt:302`, and the web preview falls into the error panel.
-
-Pass the material into `feedLink` from every caller (`FeedNode.ingredients` at
-`:170-177`, `FeedNode.consumers` at `:180-187`, `DirectFeed.linksBetween` at
-`DirectFeed.kt:130-139`) and key the link cache by producer, consumer and
-material. Keep the rest of the band search unchanged.
-
-Add tests: the ice-platform URL plans and lays out without throwing; a synthetic
-producer with a solid and a fluid result and a consumer that takes both links the
-solid only; the existing band and plan suites unchanged.
-
 ### Refuse a target recipe with more than one solid result
 
 `blueprintPlan`

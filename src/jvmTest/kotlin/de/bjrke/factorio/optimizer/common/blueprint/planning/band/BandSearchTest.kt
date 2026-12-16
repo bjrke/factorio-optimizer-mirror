@@ -3,17 +3,21 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.band
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.calculator
+import de.bjrke.factorio.optimizer.common.fixtures.copperCable
 import de.bjrke.factorio.optimizer.common.fixtures.copperCableRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.engineUnitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.findProductionByRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.gear as gearMaterial
 import de.bjrke.factorio.optimizer.common.fixtures.ironGearWheelRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlateRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.optimizationResult
 import de.bjrke.factorio.optimizer.common.fixtures.processingUnitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.production
 import de.bjrke.factorio.optimizer.common.fixtures.quantumProcessor
 import de.bjrke.factorio.optimizer.common.fixtures.quantumProcessorRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.water
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
@@ -121,6 +125,47 @@ class BandSearchTest : BaseGameCtxTest() {
     }
 
     @Test
+    fun aProducerWithASolidAndAFluidResultLinksOnlyTheSolid() {
+        // a separation recipe gives ice and ammonia; the consumer takes both, and only the solid
+        // becomes a direct-feed link
+        val producer =
+            production(
+                Recipe(
+                    name = "plate-and-water",
+                    ingredients = emptyMap(),
+                    result = mapOf(ironPlate to 1.0, water to 1.0),
+                    time = 1.0,
+                    categories = setOf(Category.CRAFTING),
+                ),
+                material = ironPlate,
+            )
+        val consumer =
+            production(
+                Recipe(
+                    name = "wet-gear",
+                    ingredients = mapOf(ironPlate to 1.0, water to 1.0),
+                    result = mapOf(gearMaterial to 1.0),
+                    time = 1.0,
+                    categories = setOf(Category.CRAFTING),
+                ),
+            )
+        val result = optimizationResult(consumer, producer)
+        val context = DirectFeedContext(result, logistics = logistics)
+        val indexedProducer = result.findProductionByRecipe(producer.recipe.recipe)
+        val indexedConsumer = result.findProductionByRecipe(consumer.recipe.recipe)
+        val links = context.candidateLinks()
+        val solid = context.feedLink(indexedProducer, indexedConsumer, ironPlate)
+        val fluid = context.feedLink(indexedProducer, indexedConsumer, water)
+
+        assertAll(
+            { assertEquals(listOf(ironPlate), links.map { it.material }) },
+            { assertEquals(solid, links.single()) },
+            { assertEquals(ironPlate, solid.material) },
+            { assertEquals(water, fluid.material) },
+        )
+    }
+
+    @Test
     fun severalMachinesOfOneRecipeStillChain() {
         val result = optimizationResult(quantumProduction())
         val context = DirectFeedContext(result, logistics = logistics)
@@ -214,7 +259,10 @@ class BandSearchTest : BaseGameCtxTest() {
             val circuit = result.findProductionByRecipe(electronicCircuitRecipe)
             val cable = result.findProductionByRecipe(copperCableRecipe)
 
-            assertEquals(expected, context.groupMayFit(listOf(context.feedLink(cable, circuit))))
+            assertEquals(
+                expected,
+                context.groupMayFit(listOf(context.feedLink(cable, circuit, copperCable))),
+            )
         }
 
     @Test
@@ -237,7 +285,11 @@ class BandSearchTest : BaseGameCtxTest() {
             val engine = result.findProductionByRecipe(engineUnitRecipe)
             val gear = result.findProductionByRecipe(ironGearWheelRecipe)
             val plate = result.findProductionByRecipe(ironPlateRecipe)
-            val links = listOf(context.feedLink(plate, gear), context.feedLink(gear, engine))
+            val links =
+                listOf(
+                    context.feedLink(plate, gear, ironPlate),
+                    context.feedLink(gear, engine, gearMaterial),
+                )
 
             assertEquals(expected, context.groupMayFit(links))
         }
@@ -254,6 +306,7 @@ class BandSearchTest : BaseGameCtxTest() {
                 context.feedLink(
                     result.findProductionByRecipe(copperCableRecipe),
                     result.findProductionByRecipe(electronicCircuitRecipe),
+                    copperCable,
                 )
             // the link holds an equal copy of an endpoint, not the instance the context owns; an
             // identity match would never pair it with the canonical machine
@@ -281,6 +334,7 @@ class BandSearchTest : BaseGameCtxTest() {
             context.feedLink(
                 result.findProductionByRecipe(copperCableRecipe),
                 result.findProductionByRecipe(electronicCircuitRecipe),
+                copperCable,
             )
         // the belted pass copies a production with its own amount, so a copy can share the slot
         // but not be value-equal; a value match would miss the slot's machine

@@ -8,6 +8,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.oneLaneCapacit
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.pairsNeeded
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowInputs
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowOutputs
+import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.factorio.optimizer.common.model.IndexSet
@@ -172,8 +173,11 @@ internal class FeedNode(
         else
             recipe.ingredients.keys
                 .filterNot { it.isFluid }
-                .flatMap { ctx.producers[it].orEmpty() }
-                .map { ctx.feedLink(it, production) }
+                .flatMap { material ->
+                    ctx.producers[material].orEmpty().map {
+                        ctx.feedLink(it, production, material)
+                    }
+                }
     }
 
     /** Every plan consumer that takes this production's material. */
@@ -182,8 +186,11 @@ internal class FeedNode(
         else
             recipe.result.keys
                 .filterNot { it.isFluid }
-                .flatMap { ctx.consumers[it].orEmpty() }
-                .map { ctx.feedLink(production, it) }
+                .flatMap { material ->
+                    ctx.consumers[material].orEmpty().map {
+                        ctx.feedLink(production, it, material)
+                    }
+                }
     }
 
     /**
@@ -287,20 +294,15 @@ internal data class DirectFeedContext(
             ?: FeedNode(this, production).also { nodeCache[production.index] = it }
 
     /**
-     * The feed links already built, keyed by the packed producer/consumer slot pair. A plan holds
-     * few actual links, so a sparse map keeps only those instead of the [arraySize]² slots a dense
-     * pair array would allocate per context.
+     * The feed links already built, keyed by the producer and consumer slots and the linked
+     * material: one producer/consumer pair can share a solid and a fluid, and only the material
+     * decides which edge a caller asks for. A plan holds few actual links, so a sparse map keeps
+     * only those instead of a dense per-context table.
      */
-    private val feedLinks = mutableMapOf<Int, FeedLink>()
+    private val feedLinks = mutableMapOf<Triple<Int, Int, Material>, FeedLink>()
 
-    fun feedLink(p: FactoryProduction, c: FactoryProduction): FeedLink {
-        val key = p.index.value * arraySize + c.index.value
-        return feedLinks.getOrPut(key) {
-            FeedLink(
-                nodeOf(p),
-                nodeOf(c),
-                c.recipe.ingredients.keys.intersect(p.recipe.result.keys).single(),
-            )
-        }
+    fun feedLink(p: FactoryProduction, c: FactoryProduction, material: Material): FeedLink {
+        val key = Triple(p.index.value, c.index.value, material)
+        return feedLinks.getOrPut(key) { FeedLink(nodeOf(p), nodeOf(c), material) }
     }
 }

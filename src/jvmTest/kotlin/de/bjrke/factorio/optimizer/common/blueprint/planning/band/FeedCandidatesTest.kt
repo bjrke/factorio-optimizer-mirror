@@ -3,7 +3,9 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.band
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.calculator
+import de.bjrke.factorio.optimizer.common.fixtures.copperCable
 import de.bjrke.factorio.optimizer.common.fixtures.copperCableRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuit
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.findProductionByRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.optimizationResult
@@ -36,8 +38,8 @@ class FeedCandidatesTest : BaseGameCtxTest() {
         val circuit = optimizationResult.findProductionByRecipe(electronicCircuitRecipe)
         val cable = optimizationResult.findProductionByRecipe(copperCableRecipe)
 
-        val intoCircuit = context.feedLink(cable, circuit)
-        val intoAdvanced = context.feedLink(circuit, advanced)
+        val intoCircuit = context.feedLink(cable, circuit, copperCable)
+        val intoAdvanced = context.feedLink(circuit, advanced, electronicCircuit)
 
         assertAll(
             // the processing row also takes circuits, so internalizing the circuit producer leaves

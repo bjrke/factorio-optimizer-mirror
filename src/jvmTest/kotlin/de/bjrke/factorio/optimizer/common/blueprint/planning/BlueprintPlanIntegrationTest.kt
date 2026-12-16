@@ -293,6 +293,23 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
     }
 
     @Test
+    fun theAquiloIcePlatformBuildsBothItsSolidAndFluidInputs() {
+        // ammoniacal-solution-separation gives ice and ammonia, and ice-platform takes both; the
+        // band links ice only instead of failing on two shared materials
+        val layout =
+            assertTimeoutPreemptively(Duration.ofSeconds(30)) {
+                layoutFromUrl("http://localhost:8080/#/1/ice-platform/Sa/1/1/10/-")
+            }
+        val recipes = layout.plan.recipes.map { it.recipe.name }
+
+        assertAll(
+            { assertEquals(emptyList(), layout.failures) },
+            { assertContains(recipes, "ammoniacal-solution-separation") },
+            { assertContains(recipes, "ice-platform") },
+        )
+    }
+
+    @Test
     fun anUnbuiltMultiOutputRecipeStillReportsItsFluidAsASource() {
         // molten-iron-from-lava yields stone as well; this plan does not consume the stone, so no
         // row is built for it, but the layout still imports its molten iron. The reported sources
