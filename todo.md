@@ -12,33 +12,6 @@ file lists open work only.
 
 Each block below is self-contained: copy one as the task prompt.
 
-### Let direct-feed bands pair differently sized machines
-
-Allow a direct-feed band to pair machines with different footprints.
-
-`BandSearch.arrange` bails out with `footPrintsHaveDifferentSize`, and `RowPlanner.planRow`
-advances every machine by one shared `size`, so a 3×3 assembler cannot feed a 5×5 foundry
-machine-to-machine and gets a belt row instead. The row geometry (machine width, band top,
-machine-edge inserters, the near belt reach) must be derived per machine: advance `left` by each
-machine's own width, size the row by the tallest machine, and use a long inserter for a belt that a
-wider/taller machine cannot reach with a fast inserter.
-
-The worked example is a splitter plan at 1.8/s: with the foundry enabled,
-`http://localhost:8080/#/1.8/splitter/CFSXbmr/1/1/10/copper-plate,iron-plate`
-puts iron gear wheels in a 3×3 assembler and transport belts/splitters in the 5×5 foundry, so the
-gear-wheel → transport-belt link should be one interleaved band; without it,
-`http://localhost:8080/#/1.8/splitter/CSXbmr/1/1/10/copper-plate,iron-plate`
-keeps everything 3×3 and must keep behaving exactly as today. Keep the existing band bounds
-(`GROUP_MAX_MACHINES`, `MAX_ROW_BELTS`, `MAX_COPIES`) and the rate model unchanged; only the
-footprint assumption goes.
-
-Add tests: a band-search unit case where a gear-wheel (3×3) link into a transport-belt (5×5)
-production arranges into one band and a mixed-footprint band still fits the belt budget; the
-splitter URL with the foundry where gear-wheel and transport-belt machines share one `PlannedRow`
-with a link, no belt carries the gear wheel, `failures` is empty and `validateLayout` is clean; the
-same URL without the foundry as an unchanged regression case; an inserter case where only a long
-inserter reaches the near belt, with the lane load still correct.
-
 ## Performance findings — prompt-ready
 
 Each block below is self-contained: copy one as the task prompt. Each is one
