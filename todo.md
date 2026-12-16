@@ -237,16 +237,6 @@ machine choice, rates and LP result byte-identical.
 Add tests: the existing optimizer suites unchanged; a recipe whose factory
 choice is queried twice returns the same factory.
 
-### Delete the dead layout state and helper
-
-`LayoutBoard.minX` (`.../blueprint/layout/LayoutPlacer.kt:160-168`) is written
-in `place` (`:195`) and reset in `clear` (`:224`) but never read; `LayoutPlacer`'s
-KDoc (`:60-62`) links a `[minX]` that does not exist. `removeTunnelPlan`
-(`.../blueprint/layout/LayoutTunnels.kt:189-192`) is never called.
-
-Delete `minX` and its assignments, delete `removeTunnelPlan`, and fix the KDoc.
-About 8 lines.
-
 ### Route a two-segment pasted URL
 
 The web router (`src/jsMain/kotlin/de/bjrke/factorio/optimizer/js/index.kt:198-249`)

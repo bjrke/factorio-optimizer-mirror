@@ -57,8 +57,8 @@ internal class LayoutPlacer(
         get() = board.tunnels
 
     /**
-     * The extent of everything placed, so a route search stays near the blueprint: [minX]/[minY]
-     * are the first tile of the extent, [endX]/[endY] the first tile past it, like `Area.endX`.
+     * The extent of everything placed, so a route search stays near the blueprint: [minY] is the
+     * first tile of the extent, [endX]/[endY] the first tile past it, like `Area.endX`.
      */
     val endX: Int
         get() = board.endX
@@ -132,9 +132,9 @@ internal fun LayoutPlacer.hasReservedNeighbor(x: Int, y: Int) =
  *
  * It knows only tiles: [bounds] is the fixed rectangle every placed tile must fall in. A write
  * outside it is a bug and is rejected, so the grid never has to grow, move its origin or silently
- * pad the layout. [minX]/[endX]/[minY]/[endY] are the *live* extent of what is placed, which is
- * narrower than [bounds] and changes as stages place and compaction shifts; the route search reads
- * the live extent and clips its box at the rectangle.
+ * pad the layout. [endX]/[minY]/[endY] are the *live* extent of what is placed, which is narrower
+ * than [bounds] and changes as stages place and compaction shifts; the route search reads the live
+ * extent and clips its box at the rectangle.
  *
  * It owns only what a tile can answer (the entity covering it, whether a feed reserved it, which
  * underground runs pass under it) and the primitives that place or remove an entity. The placer is
@@ -156,9 +156,6 @@ private class LayoutBoard(
 
     /** Everything placed so far, in placement order. */
     val placed = mutableListOf<LayoutEntity>()
-
-    var minX = Int.MAX_VALUE
-        private set
 
     var endX = Int.MIN_VALUE
         private set
@@ -192,7 +189,6 @@ private class LayoutBoard(
         placed += entity
         entity.area.forEachTile { x, y -> tiles.setEntity(x, y, entity) }
         val area = entity.area
-        minX = minOf(minX, area.x)
         endX = maxOf(endX, area.endX)
         minY = minOf(minY, area.y)
         endY = maxOf(endY, area.endY)
@@ -221,7 +217,6 @@ private class LayoutBoard(
     fun clear() {
         placed.clear()
         tiles.clear()
-        minX = Int.MAX_VALUE
         endX = Int.MIN_VALUE
         minY = Int.MAX_VALUE
         endY = Int.MIN_VALUE

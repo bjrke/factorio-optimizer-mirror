@@ -185,8 +185,3 @@ internal fun LayoutPlacer.placeTunnelPlan(plan: TunnelPlan) {
 internal fun LayoutPlacer.placeTunnels(material: Material, from: Coordinate, to: Coordinate) {
     placeTunnelPlan(tunnelPlan(material, from, to))
 }
-
-/** Removes every surface entity of [plan]; the buried tiles hold no entity. */
-internal fun LayoutPlacer.removeTunnelPlan(plan: TunnelPlan) {
-    (plan.surface + plan.runs.flatMap { (from, to) -> listOf(from, to) }).forEach(::removeAt)
-}
