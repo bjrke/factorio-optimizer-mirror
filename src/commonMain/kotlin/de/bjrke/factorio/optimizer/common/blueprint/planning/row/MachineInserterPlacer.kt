@@ -177,8 +177,17 @@ internal class MachineInserterPlacer(
                 }
 
             val materials = usedBy(belt).map { it.first }.ifEmpty { listOf(belt.material) }.toSet()
+            val filters =
+                if (belt.io == Io.OUTPUT && results.keys.count { !it.isFluid } > 1) materials
+                else emptySet()
             val coordinate = Coordinate(machine.left + column, reach.y)
-            placer.placeInserter(coordinate, ioDirection, materials, reach.long)
+            placer.placeInserter(
+                coordinate,
+                ioDirection,
+                materials,
+                reach.long,
+                filters = filters,
+            )
         }
     }
 

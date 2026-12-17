@@ -56,26 +56,35 @@ a **direct-feed band**: a solid material whose producer and consumer can share o
 is inserted machine to machine. `BlueprintPlan.rows` (`PlannedRow`/`PlannedLink`) is the single
 source of truth: a band is a `PlannedRow` whose `links` are non-empty and whose `machines` hold one
 `FactoryProduction` per machine; a plain row repeats its one production once per machine and has no
-links.
+links. `buildable` admits a recipe with any number of solid results: each solid result gets its own
+output belt, row packing enforces `MAX_ROW_BELTS`, and an unconsumed result becomes an output sink.
+Multi-solid recipes stay in the direct-feed graph; a direct machine-to-machine inserter needs no
+filter because the consuming machine accepts only its recipe's ingredients, while an output belt
+takes a filter (layout side).
 
 The search is a graph walk from the target. `DirectFeedModel.FeedNode` is one production; its lazy
 `ingredients` are the links to the producers of its inputs and its lazy `consumers` the links that
-take its product, so a production may have several consumers. `FeedLink` is the edge (producer,
-consumer, material); `FeedNode.traverse()` walks the ingredients once with a visited set, so a
-shared production is not expanded twice. `DirectFeedContext` owns the target, the included
-productions, the scale, the logistics, the per-material producer index (with `stone` always
-excluded), the lazy `nodeOf` lookup, the `consumerScope` (the main plan's productions, so the
-belted pass sees a shared product's consumers) and the `BandPolicy` (the forced materials and the
-rejected group sets). `FeedLink.kt` holds the edge, its `candidateScore`
-and the two orders: `linkComparator` ranks links for the seed/growth walk, while the canonical
+take any of its solid results, so a production may have several consumers and a multi-solid
+producer has one link per result material. `FeedLink` is the edge (producer, consumer, material),
+so both products of one recipe are separate edges; `FeedNode.traverse()` walks the ingredients once
+with a visited set, so a shared production is not expanded twice. `DirectFeedContext` owns the
+target, the included productions, the scale, the logistics, the per-material producer index (with
+`stone` always excluded), the lazy `nodeOf` lookup, the `consumerScope` (the main plan's
+productions, so the belted pass sees a shared product's consumers) and the `BandPolicy` (the forced
+materials and the rejected group sets). `FeedLink.kt` holds the edge, its `candidateScore` and the
+two orders: `linkComparator` ranks links for the seed/growth walk, while the canonical
 `linkNameComparator` / `linkKey` is the order the arrangement cache keys a link set by.
 `FeedCandidates.kt` grows each group maximally from the best remaining seed, retries links after
 every growth, tries one bounded swap and merges groups that meet; a production belongs to exactly
 one band. `BandSearch.kt` arranges a group into the shortest window that satisfies the plan rates:
-`groupNeeds` propagates fractional needs upstream, `FeedWindow` distributes each link's demand over
-the built consumer machines, and `arrange` keeps the best plan and passes its machine count as an
-upper bound to `window`; it walks the cycles with a DFS that cuts a branch as soon as an uncovered
-link can no longer become adjacent, counting the cycle's wrap boundary. `BandPlan` caches its ratio
+`groupNeeds` propagates fractional needs upstream, grouping a multi-solid producer's outgoing links
+by material (links of one material sum, the recipe needs the max across its materials) and starting
+from the plan amount unless every solid result is internalized; `FeedWindow` distributes each link's
+demand over the built consumer machines and keeps a capacity bucket per `(machine position,
+distinct link material)`, so a multi-solid machine's products are independent while links sharing a
+material share one cap. `arrange` keeps the best plan and passes its machine count as an upper
+bound to `window`; it walks the cycles with a DFS that cuts a branch as soon as an uncovered link
+can no longer become adjacent, counting the cycle's wrap boundary. `BandPlan` caches its ratio
 penalty. The window is a cycle of the group's dense recipe positions: the per-recipe counts, the
 links each consumer and producer position takes, and the pair coverage are plain arrays sized to
 the group, and the productions are resolved through the context's `ProductionMap` only for the
@@ -114,16 +123,20 @@ product faces the consumer that placed the row, an input faces its producer, and
 a capacity-safe input into a mixed lane before one crosses to the other side. Only belted
 productions feed belts and sinks, so a band's internal material never gets a belt and a band
 producer's surplus cannot leave the row; the belted row therefore still covers every consumer
-outside the links. `belted` sizes a row by the recipe's single non-fluid result
-(`beltOutputPerMachine`), so a multi-output recipe the plan labelled with one of its fluids is still
-sized by its solid; the row still gets **fluid lanes** for its machines' fluid ports, including a
-machine that takes or gives a fluid while its solid link comes from a neighbor; only the link
-material must be solid. `plannedSources` covers a solid only when a row exports it (`beltMaterials`)
+outside the links. `beltDemand` tracks the external demand of each producer's result material
+separately, and `belted` sizes a row by the maximum over its solid results of the per-machine
+requirement (less what a band's own surplus already puts on that material's belt), so a
+multi-output recipe needs the largest per-material machine count rather than their sum. Every
+solid result appears in the row's outputs and gets its own belt unless the band links that
+material. The row still gets **fluid lanes** for its machines' fluid ports, including a machine
+that takes or gives a fluid while its solid link comes from a neighbor; only the link material
+must be solid. `plannedSources` covers a solid only when a row exports it (`beltMaterials`)
 or a link reaches the consuming machine (`PlannedRow.internalInputs`); a link that reaches only some
 machines leaves the others importing the material, an internal-only recipe result is not a source
 for another row, and a sink with no producer row is a layout failure. `planRows` uses the same
 `internalInputs` through `fullyInternalInputs` to decide whether a link material still needs an
-input lane.
+input lane. The solid outputs still on a belt become `BlueprintPlan.solidSinks` when nothing
+consumes them as an ingredient, and the layout exports them with belt-end connectors.
 
 A band may pair machines of different `Factory.size`s. `PlacedMachine` carries its own `top`,
 `size` and `area`, while the row band is as tall as its tallest machine (`Row.bandHeight`) and the

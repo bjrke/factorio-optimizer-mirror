@@ -68,6 +68,30 @@ class BlueprintPlanTest : BaseGameCtxTest() {
     }
 
     @Test
+    fun aTargetWithMoreSolidResultsThanBeltRowsIsUnavailable() {
+        val plate = Material("overflow-plate")
+        val extra = List(4) { Material("overflow-extra-$it") }
+        val recipe =
+            Recipe(
+                name = "overflow-many-outputs",
+                ingredients = emptyMap(),
+                result = (listOf(plate) + extra).associateWith { 1.0 },
+                time = 1.0,
+                categories = setOf(Category.CRAFTING),
+            )
+        val outcome =
+            blueprintPlan(
+                optimizationResult(
+                    production(recipe, Factory.ASSEMBLING_MACHINE_3, material = plate),
+                ),
+                logistics,
+            )
+        val unavailable = assertIs<BlueprintPlanResult.Unavailable>(outcome)
+
+        assertContains(unavailable.reason, plate.name)
+    }
+
+    @Test
     fun theAllSciencePacksTargetIsUnavailable() {
         val smelt = ironPlateSmeltingRecipe
         val allSciencePacks = Material(ALL_SCIENCE_PACKS)

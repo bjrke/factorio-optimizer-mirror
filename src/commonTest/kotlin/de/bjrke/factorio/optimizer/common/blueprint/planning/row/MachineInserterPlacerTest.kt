@@ -8,12 +8,14 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
+import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.copperCable
 import de.bjrke.factorio.optimizer.common.fixtures.copperCableRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
+import de.bjrke.factorio.optimizer.common.fixtures.ironPlateRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.production
 import de.bjrke.factorio.optimizer.common.fixtures.testPlacer
 import de.bjrke.factorio.optimizer.common.fixtures.uranium235
@@ -135,6 +137,94 @@ class MachineInserterPlacerTest : BaseGameCtxTest() {
             },
         )
     }
+
+    @Test
+    fun aMultiSolidOutputFiltersEachBeltInserterToItsBeltMaterial() {
+        val placer = testPlacer()
+        val uranium = production(uraniumProcessingRecipe, Factory.CENTRIFUGE, material = uranium235)
+        val failures = mutableListOf<LayoutIssue>()
+        MachineInserterPlacer(placer, failures).place(twoSolidOutputRow(uranium))
+
+        val inserters = placer.placed.filterIsInstance<InserterEntity>()
+
+        assertAll(
+            { assertEquals(emptyList(), failures) },
+            { assertNotNull(inserters.firstOrNull { it.filters == setOf(uranium235) }) },
+            { assertNotNull(inserters.firstOrNull { it.filters == setOf(uranium238) }) },
+            {
+                assertEquals(
+                    emptyList(),
+                    inserters.filterNot {
+                        it.filters == setOf(uranium235) || it.filters == setOf(uranium238)
+                    },
+                    inserters.toString(),
+                )
+            },
+        )
+    }
+
+    @Test
+    fun aSingleSolidOutputInserterKeepsAnEmptyFilter() {
+        val placer = testPlacer()
+        val plate = production(ironPlateRecipe, Factory.ASSEMBLING_MACHINE_3)
+        val failures = mutableListOf<LayoutIssue>()
+        MachineInserterPlacer(placer, failures).place(singleSolidOutputRow(plate))
+
+        val inserters = placer.placed.filterIsInstance<InserterEntity>()
+
+        assertAll(
+            { assertEquals(emptyList(), failures) },
+            { assertNotNull(inserters.firstOrNull(), "no output inserter") },
+            {
+                assertEquals(
+                    emptyList(),
+                    inserters.filter { it.filters.isNotEmpty() },
+                    inserters.toString(),
+                )
+            },
+        )
+    }
+
+    /** A 3-tall centrifuge with a separate south output belt for each of its two solid results. */
+    private fun twoSolidOutputRow(machine: FactoryProduction) =
+        Row(
+            PlannedRow(machines = listOf(machine)),
+            machines = listOf(PlacedMachine(machine, left = 0, top = 10)),
+            bandHeight = 3,
+            lanes =
+                RowLanes(
+                    factoryTop = 10,
+                    belts =
+                        listOf(
+                            outputBelt(14, uranium235, BeltSlot.NEAR),
+                            outputBelt(15, uranium238, BeltSlot.FAR),
+                        ),
+                ),
+        )
+
+    /** A 3-tall single-solid machine with its one south output belt. */
+    private fun singleSolidOutputRow(machine: FactoryProduction) =
+        Row(
+            PlannedRow(machines = listOf(machine)),
+            machines = listOf(PlacedMachine(machine, left = 0, top = 10)),
+            bandHeight = 3,
+            lanes =
+                RowLanes(
+                    factoryTop = 10,
+                    belts = listOf(outputBelt(14, ironPlate, BeltSlot.NEAR)),
+                ),
+        )
+
+    private fun outputBelt(y: Int, material: Material, slot: BeltSlot) =
+        RowBelt(
+            y = y,
+            load = LaneLoad.full(material),
+            direction = EAST,
+            io = Io.OUTPUT,
+            side = LineSide.SOUTH,
+            slot = slot,
+            sideLoadsTurn = false,
+        )
 
     /** A 3-tall centrifuge with one south near output belt carrying both uranium results. */
     private fun multiResultOutputRow(machine: FactoryProduction) =

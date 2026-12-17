@@ -112,6 +112,27 @@ data class BlueprintPlan(
     val beltMaterials by lazy {
         rows.flatMap { it.beltMaterials }.toSet()
     }
+
+    /**
+     * The solid materials the layout exports: the solid target plus every solid row belt material
+     * no row consumes as an ingredient. A multi-solid recipe puts each solid result on its own
+     * output belt; an unconsumed by-product would otherwise leave a dead-end belt, so it gets its
+     * own belt-end connector like the target. The target stays a sink even when another row
+     * consumes it, keeping its output connector at the layout's southern edge.
+     */
+    val solidSinks: List<Material> by lazy {
+        val consumed =
+            rows.flatMapTo(mutableSetOf()) { row ->
+                row.machines.flatMapTo(mutableSetOf()) { it.recipe.ingredients.keys }
+            }
+        buildList {
+            if (!target.isFluid) add(target)
+            for (material in beltMaterials) {
+                if (material.isFluid || material == target || material in consumed) continue
+                add(material)
+            }
+        }
+    }
 }
 
 /**

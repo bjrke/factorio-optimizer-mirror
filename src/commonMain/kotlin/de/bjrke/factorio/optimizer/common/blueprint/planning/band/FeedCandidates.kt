@@ -98,7 +98,11 @@ internal fun DirectFeedContext.internalizesSharedOutput(
     val groupNodes = IndexSet(arraySize)
     for (link in group) for (production in link.productions()) groupNodes[production.index] = true
     val producerInGroup = candidate.producer.index in groupNodes
-    val producerFeedsGroup = group.any { it.producer.index == candidate.producer.index }
+    // only a link of the candidate's own material internalizes it: a multi-solid producer can
+    // already feed the group one result while another result still leaves on a belt
+    val producerFeedsGroup = group.any {
+        it.producer.index == candidate.producer.index && it.material == candidate.material
+    }
     return producerInGroup &&
         !producerFeedsGroup &&
         consumersInPlan.any { consumer ->

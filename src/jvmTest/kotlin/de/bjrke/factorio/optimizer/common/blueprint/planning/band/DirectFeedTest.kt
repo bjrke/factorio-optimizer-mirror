@@ -2,6 +2,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.band
 
 import de.bjrke.factorio.optimizer.common.blueprint.planning.failingBandGroups
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.plannedMachines
+import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuit
 import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuitRecipe
@@ -28,7 +29,9 @@ import de.bjrke.factorio.optimizer.common.fixtures.rocketFuelRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.solidFuelFromLightOilRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.solidFuelFromPetroleumGasRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.transportBeltRecipe
+import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
+import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.test.TOLERANCE
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertContainsNot
@@ -46,6 +49,19 @@ private val DirectFeed.recipes
 /** The direct-feed bands among the rows. */
 private val DirectFeed.bands
     get() = rows.filter { it.links.isNotEmpty() }
+
+private fun syntheticRecipe(
+    name: String,
+    ingredients: Map<Material, Double>,
+    result: Map<Material, Double>,
+) =
+    Recipe(
+        name = name,
+        ingredients = ingredients,
+        result = result,
+        time = 1.0,
+        categories = setOf(Category.CRAFTING),
+    )
 
 class DirectFeedTest : BaseGameCtxTest() {
 
@@ -448,6 +464,77 @@ class DirectFeedTest : BaseGameCtxTest() {
             { assertEquals(2, links.count { it.producer == cableNode }) },
             // but each consumer link is still yielded
             { assertEquals(2, links.count { it.producer == circuitNode }) },
+        )
+    }
+
+    @Test
+    fun aMultiSolidBeltedRowSizesByTheMaximumOfItsProducts() {
+        val plate = Material("belt-plate")
+        val slag = Material("belt-slag")
+        val outputA = Material("belt-output-a")
+        val outputB = Material("belt-output-b")
+        val producerRecipe =
+            syntheticRecipe("belt-multi", emptyMap(), mapOf(plate to 1.0, slag to 1.0))
+        val aRecipe = syntheticRecipe("belt-take-plate", mapOf(plate to 2.0), mapOf(outputA to 1.0))
+        val bRecipe = syntheticRecipe("belt-take-slag", mapOf(slag to 1.0), mapOf(outputB to 1.0))
+        val result =
+            optimizationResult(
+                production(aRecipe, amount = 1.0),
+                production(bRecipe, amount = 1.0),
+                production(producerRecipe, amount = 2.0, material = plate),
+            )
+        val producer = result.findProductionByRecipe(producerRecipe)
+        val consumerA = result.findProductionByRecipe(aRecipe)
+        // reject the pair's band so the producer is sized as a belted multi-solid row
+        val feed =
+            directFeed(
+                result,
+                logistics = logistics,
+                policy = BandPolicy(rejectedGroups = setOf(setOf(producer.index, consumerA.index))),
+            )
+        val row =
+            assertNotNull(
+                feed.rows.firstOrNull { row ->
+                    row.machines.any { it.recipe.recipe == producerRecipe }
+                },
+            )
+
+        assertAll(
+            // 2.5 plate/s needs two machines and 1.25 slag/s needs one: the max is two, not three
+            { assertEquals(2, row.machines.size) },
+            { assertEquals(setOf(plate, slag), row.beltMaterials) },
+        )
+    }
+
+    @Test
+    fun aDirectFeedBandOfAMultiSolidProducerKeepsItsByproductBelt() {
+        val plate = Material("band-plate")
+        val slag = Material("band-slag")
+        val output = Material("band-output")
+        val producerRecipe =
+            syntheticRecipe("band-multi-producer", emptyMap(), mapOf(plate to 2.0, slag to 1.0))
+        val targetRecipe =
+            syntheticRecipe("band-target-recipe", mapOf(plate to 1.0), mapOf(output to 1.0))
+        val feed =
+            directFeed(
+                optimizationResult(
+                    production(targetRecipe, amount = 1.0),
+                    production(producerRecipe, amount = 1.0, material = plate),
+                ),
+                logistics = logistics,
+            )
+        val band = feed.bands.single()
+
+        assertAll(
+            {
+                assertEquals(
+                    setOf("band-multi-producer", "band-target-recipe"),
+                    band.machines.mapTo(mutableSetOf()) { it.recipe.name },
+                )
+            },
+            { assertEquals(setOf(plate), band.links.mapTo(mutableSetOf()) { it.material }) },
+            { assertEquals(setOf(slag, output), band.beltMaterials) },
+            { assertEquals(1, feed.rows.size) },
         )
     }
 

@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.band
 
+import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuitRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.calculator
@@ -349,6 +350,104 @@ class BandSearchTest : BaseGameCtxTest() {
 
         assertContains(plan.feeds.map { it.link }, copyLink)
     }
+
+    @Test
+    fun aMultiSolidProducerLinksOnlyItsConsumedProductAndKeepsTheByproductOnBelt() {
+        val plate = Material("band-plate")
+        val slag = Material("band-slag")
+        val output = Material("band-output")
+        val producerRecipe =
+            syntheticRecipe("band-producer", emptyMap(), mapOf(plate to 2.0, slag to 1.0))
+        val consumerRecipe =
+            syntheticRecipe("band-consumer", mapOf(plate to 1.0), mapOf(output to 1.0))
+        val result =
+            optimizationResult(
+                production(consumerRecipe, amount = 1.0),
+                production(producerRecipe, amount = 1.0, material = plate),
+            )
+        val context = DirectFeedContext(result, logistics = logistics)
+        val links = context.candidateLinks()
+        val plan = assertNotNull(context.arrange(links))
+        val needs = assertNotNull(context.groupNeeds(links))
+        val producer = result.findProductionByRecipe(producerRecipe)
+        val consumer = result.findProductionByRecipe(consumerRecipe)
+
+        assertAll(
+            { assertEquals(listOf(plate), links.map { it.material }) },
+            {
+                assertEquals(
+                    setOf("band-producer", "band-consumer"),
+                    plan.machines.mapTo(mutableSetOf()) { it.recipe.name },
+                )
+            },
+            { assertEquals(setOf(plate), plan.feeds.mapTo(mutableSetOf()) { it.link.material }) },
+            { assertEquals(1.25, plan.feeds.sumOf { it.flow }, TOLERANCE) },
+            // the by-product leaves on a belt, so the producer keeps its plan machine need
+            { assertEquals(1.0, needs.getValue(producer.index), TOLERANCE) },
+            { assertEquals(1.0, needs.getValue(consumer.index), TOLERANCE) },
+        )
+    }
+
+    @Test
+    fun separateProductsUseSeparateCapacityBucketsWhileSameMaterialLinksShareThem() {
+        val plate = Material("split-plate")
+        val slag = Material("split-slag")
+        val outA = Material("split-a")
+        val outB = Material("split-b")
+        val outC = Material("split-c")
+        val producerRecipe =
+            syntheticRecipe("two-out", emptyMap(), mapOf(plate to 1.0, slag to 1.0))
+        val aRecipe = syntheticRecipe("take-plate", mapOf(plate to 1.0), mapOf(outA to 1.0))
+        val bRecipe = syntheticRecipe("take-slag", mapOf(slag to 1.0), mapOf(outB to 1.0))
+        val cRecipe = syntheticRecipe("take-plate-too", mapOf(plate to 1.0), mapOf(outC to 1.0))
+        val result =
+            optimizationResult(
+                production(aRecipe, amount = 1.0),
+                production(bRecipe, amount = 1.0),
+                production(cRecipe, amount = 1.0),
+                production(producerRecipe, amount = 1.0, material = plate),
+            )
+        val context = DirectFeedContext(result, logistics = logistics)
+        val producer = result.findProductionByRecipe(producerRecipe)
+        val a = result.findProductionByRecipe(aRecipe)
+        val b = result.findProductionByRecipe(bRecipe)
+        val c = result.findProductionByRecipe(cRecipe)
+        val twoProducts =
+            listOf(context.feedLink(producer, a, plate), context.feedLink(producer, b, slag))
+        val sameMaterial =
+            listOf(context.feedLink(producer, a, plate), context.feedLink(producer, c, plate))
+        val productNeeds = assertNotNull(context.groupNeeds(twoProducts))
+        val sameMaterialNeeds = assertNotNull(context.groupNeeds(sameMaterial))
+        val plan = assertNotNull(context.arrange(twoProducts))
+
+        assertAll(
+            // one machine supplies one machine's worth of each independent product
+            { assertEquals(1.0, productNeeds.getValue(producer.index), TOLERANCE) },
+            // two links of plate add up: the shared bucket needs two producer machines
+            { assertEquals(2.0, sameMaterialNeeds.getValue(producer.index), TOLERANCE) },
+            {
+                assertEquals(
+                    setOf(plate, slag),
+                    plan.feeds.mapTo(mutableSetOf()) { it.link.material },
+                )
+            },
+            { assertEquals(1.25, plan.feeds.single { it.link.material == plate }.flow, TOLERANCE) },
+            { assertEquals(1.25, plan.feeds.single { it.link.material == slag }.flow, TOLERANCE) },
+        )
+    }
+
+    private fun syntheticRecipe(
+        name: String,
+        ingredients: Map<Material, Double>,
+        result: Map<Material, Double>,
+    ) =
+        Recipe(
+            name = name,
+            ingredients = ingredients,
+            result = result,
+            time = 1.0,
+            categories = setOf(Category.CRAFTING),
+        )
 }
 
 /** Which endpoint of a link the copy test replaces with an equal copy. */

@@ -42,10 +42,10 @@ class RecipeFilterTest : BaseGameCtxTest() {
         )
 
     @Test
-    fun twoSolidResultsStillNeedAMixedOutputBelt() =
-        assertFalse(
+    fun twoSolidResultsAreBuildableOnSeparateOutputBelts() =
+        assertTrue(
             buildable(uraniumProcessingRecipe.indexedForTest()),
-            "a second solid would need a second output belt",
+            "each solid result gets its own output belt",
         )
 
     @Test

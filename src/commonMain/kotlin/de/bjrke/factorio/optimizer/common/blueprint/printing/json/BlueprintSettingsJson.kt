@@ -37,7 +37,21 @@ internal fun LayoutEntity.putSettings(json: JsonObjectBuilder) {
             requestFilter?.let { json.put("request_filters", it.requestFiltersJson()) }
             bar?.let { json.put("bar", it) }
         }
-        is InserterEntity -> if (mirror) json.put("mirror", true)
+        is InserterEntity -> {
+            if (mirror) json.put("mirror", true)
+            if (filters.isNotEmpty())
+                json.putJsonArray("filters") {
+                    filters
+                        .sortedBy { it.name }
+                        .forEachIndexed { index, material ->
+                            addJsonObject {
+                                put("index", index + 1)
+                                put("name", material.prototypeName)
+                                put("quality", "normal")
+                            }
+                        }
+                }
+        }
         is MachineEntity -> if (mirror) json.put("mirror", true)
         is MarkerEntity,
         is PoleEntity,

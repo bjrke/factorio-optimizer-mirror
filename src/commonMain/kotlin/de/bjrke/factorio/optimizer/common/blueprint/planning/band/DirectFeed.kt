@@ -9,7 +9,6 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
-import de.bjrke.factorio.optimizer.common.model.ProductionDoubleMap
 import de.bjrke.factorio.optimizer.common.model.RecipeIndex
 import de.bjrke.factorio.optimizer.common.model.SparseProductionMap
 import kotlin.math.ceil
@@ -55,7 +54,7 @@ internal fun DirectFeedContext.build(): DirectFeed {
     val belted =
         included.values
             .sortedBy { it.recipe.name }
-            .mapNotNull { belted(it, demand.perRecipe, onBelt, built) }
+            .mapNotNull { belted(it, demand.perRecipe[it.index], onBelt, built) }
     val rows = bands + targetRow(built) + beltedBands(belted)
     val bandOverflow =
         bandOverflow(
@@ -152,30 +151,25 @@ private fun buildBands(bandPlans: List<BandPlan>) = bandPlans.map { plan ->
     )
 }
 
-// machines a band builds whose product still leaves it over a belt, i.e. the band's output as
+// machines a band builds whose products still leave it over a belt, i.e. the band's output as
 // opposed to a link that is inserted machine to machine; those already supply the belted
-// consumers. A producer with any link of its product cannot export that product: its row keeps no
-// lane for a material it inserts, so its surplus stays in the band and the belted row must still
-// cover the outside consumers.
-private fun onBeltOf(bandPlans: List<BandPlan>) = buildMap {
-    for (plan in bandPlans) {
-        val inserted = plan.feeds.mapTo(mutableSetOf()) { it.link.producer.index }
-        for ((recipeIndex, machines) in plan.copies) {
-            if (recipeIndex in inserted) continue
-            this[recipeIndex] = (this[recipeIndex] ?: 0) + machines
+// consumers. Each solid result has its own belt unless the band links that material, so a
+// multi-solid producer can internalize one product while another leaves on a belt. A material a
+// band links cannot be exported by its row; the belted row must still cover the outside consumers.
+private fun onBeltOf(bandPlans: List<BandPlan>) =
+    buildMap<Pair<RecipeIndex, Material>, Int> {
+        for (plan in bandPlans) {
+            val linked = plan.feeds.mapTo(mutableSetOf()) { it.link.material }
+            for ((recipeIndex, machines) in plan.copies) {
+                val recipe = plan.machines.first { it.index == recipeIndex }.recipe
+                for (material in recipe.result.keys) {
+                    if (material.isFluid || material in linked) continue
+                    val key = recipeIndex to material
+                    this[key] = (this[key] ?: 0) + machines
+                }
+            }
         }
     }
-}
-
-/**
- * The items one machine of [production] puts on a belt. A recipe with one solid result is sized by
- * that result even when the plan labelled the production with one of its fluids, because a fluid
- * never rides a belt row. Multi-solid recipes keep the label's rate.
- */
-private fun beltOutputPerMachine(production: FactoryProduction): Double {
-    val solid = production.recipe.result.keys.singleOrNull { !it.isFluid }
-    return production.outputPerMachine(solid ?: production.material)
-}
 
 /**
  * The rate every belted production still has to cover: each consumer outside the direct links, at
@@ -190,7 +184,7 @@ private fun DirectFeedContext.beltDemand(bandPlans: List<BandPlan>): BeltDemand 
             .flatMap { it.feeds }
             .map { Triple(it.link.material, it.link.producer.index, it.link.consumer.index) }
             .toSet()
-    val perRecipe = ProductionDoubleMap(arraySize)
+    val perRecipe = mutableMapOf<RecipeIndex, MutableMap<Material, Double>>()
     val perMaterial = mutableMapOf<Material, Double>()
     for (consumer in included.values) {
         for (material in consumer.recipe.ingredients.keys) {
@@ -198,7 +192,8 @@ private fun DirectFeedContext.beltDemand(bandPlans: List<BandPlan>): BeltDemand 
             val producer = producers[material]?.singleOrNull() ?: continue
             if (Triple(material, producer.index, consumer.index) in groupedTriples) continue
             val rate = consumer.consumption(material) * scale
-            perRecipe[producer.index] += rate
+            val rates = perRecipe.getOrPut(producer.index) { mutableMapOf() }
+            rates[material] = (rates[material] ?: 0.0) + rate
             perMaterial[material] = (perMaterial[material] ?: 0.0) + rate
         }
     }
@@ -206,41 +201,63 @@ private fun DirectFeedContext.beltDemand(bandPlans: List<BandPlan>): BeltDemand 
     if (!targetMaterial.isFluid) {
         perMaterial[targetMaterial] = (perMaterial[targetMaterial] ?: 0.0) + scale
     }
-    return BeltDemand(perRecipe, perMaterial)
+    return BeltDemand(
+        perRecipe.mapValues { (_, rates) -> rates.toMap() },
+        perMaterial.toMap(),
+    )
 }
 
-/** The belted production rates by recipe and the delivered rates by material. */
+/** The belted production rates by recipe and material and the delivered rates by material. */
 private data class BeltDemand(
-    val perRecipe: ProductionDoubleMap,
+    val perRecipe: Map<RecipeIndex, Map<Material, Double>>,
     val perMaterial: Map<Material, Double>,
 )
 
 /**
  * One belted production per recipe: what the consumers that are not direct-fed still need, at the
- * rate the plan was sized for, less what a band's own surplus already puts on a belt. The target
- * row is [targetRow]'s job, so a target that another included recipe consumes cannot get a second
- * row here.
+ * rate the plan was sized for, less what a band's own surplus already puts on a belt. A recipe with
+ * several solid results needs the maximum machine count over its per-material requirements, because
+ * one machine makes every result at once. The target row is [targetRow]'s job, so a target that
+ * another included recipe consumes cannot get a second row here.
  */
 private fun DirectFeedContext.belted(
     production: FactoryProduction,
-    demand: ProductionDoubleMap,
-    onBelt: Map<RecipeIndex, Int>,
+    demand: Map<Material, Double>?,
+    onBelt: Map<Pair<RecipeIndex, Material>, Int>,
     built: Map<FactoryProduction, Int>,
 ): PlannedRow? {
     if (production == target.production) return null
-    val rate = demand[production.index]
-    val perMachine = beltOutputPerMachine(production)
-    val needed =
-        if (perMachine > 0.0)
-            ceil(rate / perMachine - MACHINE_COUNT_EPSILON).toInt() -
-                (onBelt[production.index] ?: 0)
-        else 0
+    val rates = demand.orEmpty()
+    val needed = requiredMachines(production, rates, onBelt)
     val leftover = (plannedMachines(production, scale) - (built[production] ?: 0)).coerceAtLeast(0)
     val machines = maxOf(needed, leftover).coerceIn(0, MAX_COPIES)
-    return if (rate <= 0.0 || machines <= 0) null
+    val hasDemand = rates.values.sum() > 0.0
+    return if (!hasDemand || machines <= 0) null
     else {
         PlannedRow.copies(production, machines)
     }
+}
+
+/** The most machines any solid result of [production] needs to cover [rates] beyond [onBelt]. */
+private fun requiredMachines(
+    production: FactoryProduction,
+    rates: Map<Material, Double>,
+    onBelt: Map<Pair<RecipeIndex, Material>, Int>,
+): Int {
+    var needed = 0
+    for (material in production.recipe.result.keys) {
+        if (material.isFluid) continue
+        val rate = rates[material] ?: 0.0
+        if (rate <= 0.0) continue
+        val perMachine = production.outputPerMachine(material)
+        if (perMachine <= 0.0) continue
+        val required =
+            (ceil(rate / perMachine - MACHINE_COUNT_EPSILON).toInt() -
+                    (onBelt[production.index to material] ?: 0))
+                .coerceAtLeast(0)
+        needed = maxOf(needed, required)
+    }
+    return needed
 }
 
 /** The target always needs a row of its own when no band built it. */

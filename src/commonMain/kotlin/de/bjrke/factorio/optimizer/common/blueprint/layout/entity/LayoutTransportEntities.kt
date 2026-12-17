@@ -77,6 +77,13 @@ data class InserterEntity(
     val mirror: Boolean = false,
     /** The circuit condition that enables this inserter, if any. */
     val circuitCondition: CircuitCondition? = null,
+    /**
+     * The materials the game is told to filter for, if any. Only output-belt inserters of a
+     * multi-solid recipe carry one, so the inserter takes one product and leaves the belt for
+     * another; direct machine-to-machine inserters need none because their destination machine
+     * accepts only its recipe's ingredients.
+     */
+    val filters: Set<Material> = emptySet(),
 ) : TransportEntity {
 
     init {

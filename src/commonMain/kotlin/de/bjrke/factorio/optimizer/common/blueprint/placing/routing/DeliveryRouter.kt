@@ -144,99 +144,148 @@ internal class DeliveryRouter(
         return false
     }
 
-    /** Reserves the product row east of its placed belt, before any route runs. */
+    /** Reserves the product rows east of their placed belts for every solid sink, before routes. */
     fun reserveTargetOutput(rows: List<Row>) {
-        val targetMaterial = plan.target
-        if (targetMaterial.isFluid) return
-        val row = rows.producerRow(plan, targetMaterial)
-        val outputBelt =
-            row?.belts?.firstOrNull { it.io == Io.OUTPUT && it.material == targetMaterial }
-                ?: return
-        placer.reserveRow(outputBelt.y, row.right + 1, targetMaterial)
+        for (material in plan.solidSinks) {
+            for (row in rows) {
+                val outputBelt =
+                    row.belts.firstOrNull { it.io == Io.OUTPUT && it.material == material }
+                        ?: continue
+                placer.reserveRow(outputBelt.y, row.right + 1, material)
+            }
+        }
     }
 
     /**
-     * Places the target's output connector after compaction and connects the product belt to it. A
-     * plan with fluid drains anchors the connector on the west edge of their shared marker block,
-     * found from the block's own fluid markers: compaction may move the column and an entity east
-     * of it must not. The east markers align on that edge, whatever their width. A cheat sink is
-     * one tile, so the loader takes its column.
+     * Places an output connector for every solid sink after compaction and connects its belt to it.
+     * The solid sinks are the solid target plus every unconsumed solid by-product; each output belt
+     * gets its own connector on its own row, all sharing one output column so they never shift each
+     * other east. A plan with fluid drains anchors the connectors on the west edge of their shared
+     * marker block, found from the block's own fluid markers: compaction may move the column and an
+     * entity east of it must not. The east markers align on that edge, whatever their width. A
+     * cheat sink is one tile, so the loader takes its column.
      */
     fun placeTargetOutput(rows: List<Row>) {
-        val targetMaterial = plan.target
-        // a fluid target leaves through the pipe outlet the feeder hands to the output pass
-        if (targetMaterial.isFluid) return
-        val row = rows.producerRow(plan, targetMaterial)
-        // the southernmost target belt is the target row's product: another row that consumes the
-        // target has its feed lane north of it, and must not take the output connector
-        val endBelt =
-            placer.placed
-                .filterIsInstance<BeltEntity>()
-                .filter { it.material == targetMaterial }
-                .maxWithOrNull(compareBy<BeltEntity> { it.area.y }.thenBy { it.area.endX })
-                ?: run {
-                    val area =
-                        row?.box ?: placer.placed.map { it.area }.boundingBox() ?: Area(0, 0, 1, 1)
-                    failures += area.issue("${targetMaterial.name} has no output belt on its row")
-                    return
-                }
-        val rowY = endBelt.area.y
+        val sinkBelts = SinkCollector(placer, plan, failures, rows).collect()
+        if (sinkBelts.isEmpty()) return
         val east =
             placer.drainColumnWest(imports.drainOutlets.mapTo(mutableSetOf()) { it.material })
                 ?: run {
-                    // no drain marker sets the column: the connector is the eastmost entity
-                    var column = placer.endX
-                    while (!placer.isFree(Coordinate(column - 1, rowY))) column++
+                    // no drain marker sets the column: the connectors are the eastmost entities. A
+                    // multi-sink plan leaves one clear landing tile after the layout so a sink's
+                    // belt route can tunnel under a crossing column and still surface before its
+                    // connector.
+                    var column = if (sinkBelts.size > 1) placer.endX + 2 else placer.endX
+                    while (
+                        sinkBelts.any { !placer.isFree(Coordinate(column - 1, it.rowY)) }
+                    ) column++
                     column
                 }
         val connectorEnd = east + connector.width
-        val beltEnd = trimProductBelt(targetMaterial, rowY, east, connectorEnd, endBelt)
-        connector.placeSolidConnector(targetMaterial, connectorEnd, rowY, input = false)
+        for (sink in sinkBelts) connectSink(sink, east, connectorEnd)
+    }
+
+    private fun connectSink(sink: SinkBelt, east: Int, connectorEnd: Int) {
+        val beltEnd = trimProductBelt(placer, sink, east, connectorEnd, sink.endBelt)
+        connector.placeSolidConnector(sink.material, connectorEnd, sink.rowY, input = false)
         val start = beltEnd.area.endX
-        // a loader at [east] takes directly from the belt at [east] - 1; only the tiles before
-        // its feed tile need a route
+        // a loader at [east] takes directly from the belt at [east] - 1; only the tiles before its
+        // feed tile need a route
         if (start < east) {
             deliver(
-                targetMaterial,
-                Coordinate(start, rowY),
+                sink.material,
+                Coordinate(start, sink.rowY),
                 EAST,
-                Sink(Coordinate(east, rowY), Coordinate(east - 1, rowY), EAST),
+                Sink(
+                    Coordinate(east, sink.rowY),
+                    Coordinate(east - 1, sink.rowY),
+                    EAST,
+                ),
                 load = beltEnd.load,
             )
         }
         val eastOfConnector =
             placer.placed.filterIsInstance<ConveyorEntity>().filter { it.area.x >= connectorEnd }
         if (eastOfConnector.isNotEmpty()) {
-            val area = eastOfConnector.map { it.area }.boundingBox() ?: endBelt.area
-            failures += area.issue("${targetMaterial.name} has a belt east of its output connector")
+            val area = eastOfConnector.map { it.area }.boundingBox() ?: sink.endBelt.area
+            failures += area.issue("${sink.material.name} has a belt east of its output connector")
+        }
+    }
+}
+
+/** One solid sink's placed output belt; [rowY] is where its connector goes. */
+private data class SinkBelt(val material: Material, val endBelt: BeltEntity, val rowY: Int)
+
+/** Finds the placed output belt of every solid sink, one per row that exports a by-product. */
+private class SinkCollector(
+    private val placer: LayoutPlacer,
+    private val plan: BlueprintPlan,
+    private val failures: MutableList<LayoutIssue>,
+    private val rows: List<Row>,
+) {
+    private val belts = placer.placed.filterIsInstance<BeltEntity>()
+
+    fun collect(): List<SinkBelt> =
+        plan.solidSinks.flatMap { material ->
+            // the southernmost belt of a target that another row consumes is the target row's
+            // product; a by-product has no consumers, so every row that exports it is a sink
+            if (material == plan.target && !material.isFluid) targetSink(material)
+            else byproductSinks(material)
+        }
+
+    private fun targetSink(material: Material): List<SinkBelt> {
+        val endBelt =
+            belts
+                .filter { it.material == material }
+                .maxWithOrNull(compareBy<BeltEntity> { it.area.y }.thenBy { it.area.endX })
+        if (endBelt == null) {
+            reportMissing(material)
+            return emptyList()
+        }
+        return listOf(SinkBelt(material, endBelt, endBelt.area.y))
+    }
+
+    private fun byproductSinks(material: Material): List<SinkBelt> {
+        val byRow = belts.filter { it.material == material }.groupBy { it.area.y }
+        if (byRow.isEmpty()) {
+            reportMissing(material)
+            return emptyList()
+        }
+        return byRow.map { (rowY, rowBelts) ->
+            SinkBelt(material, rowBelts.maxBy { it.area.endX }, rowY)
         }
     }
 
-    /**
-     * Pulls [targetMaterial]'s belt on [rowY] back to the tile before the connector's tunnel.
-     * Compaction can splice the belt onto the connector's column, and the tunnel takes items from
-     * the belt west of it, so a belt on the strip would share the tunnel's tile. Returns the belt
-     * to deliver from after the trim.
-     *
-     * The producer row's belt spans the row, so the trim always leaves a belt west of the strip.
-     */
-    private fun trimProductBelt(
-        targetMaterial: Material,
-        rowY: Int,
-        east: Int,
-        connectorEnd: Int,
-        endBelt: BeltEntity,
-    ): BeltEntity {
-        val onConnector =
-            placer.placed.filterIsInstance<BeltEntity>().filter {
-                it.material == targetMaterial &&
-                    it.area.y == rowY &&
-                    it.area.x in east until connectorEnd
-            }
-        for (belt in onConnector) placer.removeAt(belt.area.topLeft)
-        return placer.placed
-            .filterIsInstance<BeltEntity>()
-            .filter { it.material == targetMaterial }
-            .maxByOrNull { it.area.endX } ?: endBelt
+    private fun reportMissing(material: Material) {
+        val row = rows.producerRow(plan, material)
+        val area = row?.box ?: placer.placed.map { it.area }.boundingBox() ?: Area(0, 0, 1, 1)
+        failures += area.issue("${material.name} has no output belt on its row")
     }
+}
+
+/**
+ * Pulls [sink]'s belt back to the tile before the connector's tunnel. Compaction can splice the
+ * belt onto the connector's column, and the tunnel takes items from the belt west of it, so a belt
+ * on the strip would share the tunnel's tile. Returns the belt to deliver from after the trim.
+ *
+ * The producer row's belt spans the row, so the trim always leaves a belt west of the strip.
+ */
+private fun trimProductBelt(
+    placer: LayoutPlacer,
+    sink: SinkBelt,
+    east: Int,
+    connectorEnd: Int,
+    endBelt: BeltEntity,
+): BeltEntity {
+    val onConnector =
+        placer.placed.filterIsInstance<BeltEntity>().filter {
+            it.material == sink.material &&
+                it.area.y == sink.rowY &&
+                it.area.x in east until connectorEnd
+        }
+    for (belt in onConnector) placer.removeAt(belt.area.topLeft)
+    return placer.placed
+        .filterIsInstance<BeltEntity>()
+        .filter { it.material == sink.material && it.area.y == sink.rowY }
+        .maxByOrNull { it.area.endX } ?: endBelt
 }

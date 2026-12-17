@@ -346,6 +346,41 @@ class BlueprintJsonTest : BaseGameCtxTest() {
     }
 
     @Test
+    fun anInserterFilterWritesItsFiltersOnlyWhenSet() =
+        assertAll(
+            {
+                val entity =
+                    InserterEntity(
+                        areaTile(0, 0),
+                        "fast-inserter",
+                        setOf(ironPlate),
+                        Direction.NORTH,
+                        long = false,
+                        filters = setOf(ironPlate),
+                    )
+                val expected = buildJsonArray {
+                    addJsonObject {
+                        put("index", 1)
+                        put("name", "iron-plate")
+                        put("quality", "normal")
+                    }
+                }
+                assertEquals(expected, entityJson(entity).getValue("filters"))
+            },
+            {
+                val entity =
+                    InserterEntity(
+                        areaTile(0, 0),
+                        "fast-inserter",
+                        setOf(ironPlate),
+                        Direction.NORTH,
+                        long = false,
+                    )
+                assertNull(entityJson(entity)["filters"])
+            },
+        )
+
+    @Test
     fun anInserterCircuitConditionWritesItsControlBehavior() {
         val entity =
             InserterEntity(

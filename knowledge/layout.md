@@ -150,9 +150,13 @@ and fluid-lane stages are in `lanes-fluids.md`.
   tallest machine, with every `PlacedMachine` on its own row inside it; `RowBelt.slot` says which of
   the two fixed rows beside the band a belt takes, `MachineInserterPlacer` stands a machine's
   inserters on the row it reaches and gives each the set of belt materials the recipe moves there;
-  `BandInterfacePlacer` puts a link's inserters on the free rows between the two bodies (one
-  material each, as do the belt-end connector's). `LayoutValidationInserter` checks every material
-  in an inserter's set against its source and drop.
+  an output belt inserter of a recipe with more than one solid result also gets an inserter filter
+  for its belt's material, while single-solid recipes leave the filter empty so blueprints stay
+  unchanged. Each solid result is its own output belt group and its belt-end connector label names
+  the material. `BandInterfacePlacer` puts a link's inserters on the free rows between the two bodies
+  (one material each, as do the belt-end connector's) and adds no filter: the receiving machine
+  accepts only its recipe's ingredients. `LayoutValidationInserter` checks every material in an
+  inserter's set against its source and drop, and every filter against the inserter's materials.
 - `blueprint/placing/compaction/CompactionPass.kt` — the seam-compaction loop; it re-stretches the
   underground runs after each corridor and shifts the import pins and bounds. A
   candidate that fails only after the stretch is ruled out by its seam path and the
@@ -183,16 +187,20 @@ and fluid-lane stages are in `lanes-fluids.md`.
 - `blueprint/placing/special/BeltEndConnector.kt` — the label, infinity-chest and chest belt ends,
   their connector width/offset, and the chest circuit wires.
 - `blueprint/placing/routing/DeliveryRouter.kt` — routes the solid imports first and the produced
-  deliveries afterwards, and places the target's output (reporting a target without a product belt
-  instead of silently skipping it); `reserveTargetOutput` reserves the product row from the placed
+  deliveries afterwards, and places an output connector for every solid sink
+  (`BlueprintPlan.solidSinks`: the solid target plus every unconsumed solid belt material, each
+  row's output belt if several rows export the same by-product; reporting a sink without a product
+  belt instead of silently skipping it); `reserveTargetOutput` reserves each sink's product row from the placed
   belt east before any route, and a drain lane reserves its row east of the tail when its outlet
-  is recorded, so a feed may go around a row's west side but must tunnel to cross it. `placeTargetOutput` runs after
-  compaction, joins the fluid drain column found from the block's own markers
-  (`drainColumnWest`; the cheat sink's own tile is the product loader's column, and without a
-  drain the connector is the eastmost entity), and routes the product belt last with its half
-  lane (a crossing belt is tunneled under). It first pulls the product belt back out of the
-  connector's column, because compaction may splice its last tile there. A belt still east of the
-  finished connector is a failure; `blueprint/placing/plumbing/FluidOutputColumn.kt` runs after
+  is recorded, so a feed may go around a row's west side but must tunnel to cross it.
+  `placeTargetOutput` runs after compaction, joins the fluid drain column found from the block's
+  own markers (`drainColumnWest`; the cheat sink's own tile is the product loader's column, and
+  without a drain the connector is the eastmost entity, with multi-sink plans leaving a landing
+  tile east of the layout), and routes each sink belt last with its half lane (a crossing belt is
+  tunneled under), all connectors sharing one output column so they never shift each other east
+  incrementally. It first pulls the sink belt back out of the connector's column, because
+  compaction may splice its last tile there. A belt still east of the finished connector is a
+  failure; `blueprint/placing/plumbing/FluidOutputColumn.kt` runs after
   the routes and before compaction, putting every fluid drain marker on one shared column that starts at the layout's
   last tile and is free on every drain row, and routing a drain whose straight run is blocked;
   `DeliveryPreparation` reserves the sinks and sources (imports first) and each sink's approach
@@ -234,8 +242,10 @@ the placed belt and inserter; a fluid-only plan therefore omits unused logistics
 `blueprint/printing/json/BlueprintEntityJson.kt` writes each placed `LayoutEntity` directly
 (position, `direction`, `recipe`, `type`, `neighbours` and `control_behavior`), and
 `BlueprintSettingsJson.kt` writes its settings (`request_filters`, `bar`, `mirror`,
-`infinity_settings`); together they are the only place that knows the domain-to-wire
-mapping, and their `when`s list every `LayoutEntity` type so a new one fails to compile.
+`infinity_settings`, and an inserter's `filters` array of
+`{index, name, quality: "normal"}` entries only when the inserter has a filter); together they are
+the only place that knows the domain-to-wire mapping, and their `when`s list every `LayoutEntity`
+type so a new one fails to compile.
 An infinity pipe writes
 `infinity_settings` only as a source; a sink is unfiltered and writes none, so
 the game deletes whatever reaches it. Every item name the JSON writes comes from

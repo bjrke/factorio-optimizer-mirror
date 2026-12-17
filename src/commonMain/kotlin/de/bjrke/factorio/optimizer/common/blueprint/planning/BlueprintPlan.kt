@@ -2,9 +2,11 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning
 
 import de.bjrke.factorio.optimizer.common.blueprint.planning.band.BandPolicy
 import de.bjrke.factorio.optimizer.common.blueprint.planning.band.DirectFeed
+import de.bjrke.factorio.optimizer.common.blueprint.planning.band.buildable
 import de.bjrke.factorio.optimizer.common.blueprint.planning.band.directFeed
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlanResult
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.MAX_ROW_BELTS
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.planLabel
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.production.ALL_SCIENCE_PACKS
@@ -54,25 +56,42 @@ private const val MAX_CAPACITY_STEPS = 6
  * capacity, and must not shrink the plan.
  *
  * A target no recipe produces is the optimizer's [Category.IMPORT] pseudo source, an import rather
- * than a machine; it is reported as [BlueprintPlanResult.Unavailable] instead of being laid out.
+ * than a machine; it is reported as [BlueprintPlanResult.Unavailable] instead of being laid out. A
+ * target whose recipe emits more solid results than a row has belt rows for cannot be laid out
+ * either; multi-solid targets within the budget get one filtered belt and sink per result.
  */
 fun blueprintPlan(
     result: OptimizationResult,
     logistics: LogisticsCalculator,
     scale: Double = 1.0,
-) =
-    when (val targetName = result.target.name) {
-        ALL_SCIENCE_PACKS ->
+): BlueprintPlanResult {
+    val targetName = result.target.name
+    val targetSolidResults = result.targetProduction.recipe.result.keys.count { !it.isFluid }
+    return when {
+        targetName == ALL_SCIENCE_PACKS ->
             BlueprintPlanResult.Unavailable(
                 "all-science-packs needs every science pack and is too large for one " +
                     "blueprint; choose a specific material",
             )
-        else if Category.IMPORT in result.targetProduction.recipe.categories ->
+        Category.IMPORT in result.targetProduction.recipe.categories ->
             BlueprintPlanResult.Unavailable(
                 "no recipe produces $targetName on this surface; choose a material a recipe makes there",
             )
+        targetSolidResults > MAX_ROW_BELTS ->
+            BlueprintPlanResult.Unavailable(
+                "$targetName has $targetSolidResults solid results, more than the " +
+                    "$MAX_ROW_BELTS belt rows of one blueprint row",
+            )
+        // an externally processed recipe stays an import unless it is the target, and a
+        // multi-solid one cannot become a normal filtered row (e.g. Fulgora's recycler targets)
+        targetSolidResults > 1 && !buildable(result.targetProduction.recipe) ->
+            BlueprintPlanResult.Unavailable(
+                "$targetName comes from ${result.targetProduction.recipe.name}, a recipe " +
+                    "outside the planned blueprint with $targetSolidResults solid results",
+            )
         else -> plannedPlan(result, logistics, scale)
     }
+}
 
 /**
  * Splits, packs and shrinks the plan until it fits its product belts and every band fits its four

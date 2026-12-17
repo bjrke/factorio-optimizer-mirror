@@ -3,12 +3,6 @@
 Delete an item's whole section as part of the change that implements it; this
 file lists open work only.
 
-- https://bjrke.gitlab.io/factorio-optimizer/#/2.4/bioflux/CFSbgmr/1/1/10/- doesn't contain yumako-mash because it has
-  by products
-- `glebaBlueprints` fails on `carbon-fiber` at all normalize targets (`0.5`, `1.0`, `2.0`) with "a single-recipe plan
-  on GLEBA benchmarks nothing": `carbon` (spoiling) and `yumako-mash` (yumako-processing has a solid by-product) are
-  imported, leaving only the `carbon-fiber` row. Same by-product/mesh issue as above. Repro:
-  http://localhost:8080/#/1.0/carbon-fiber/CFLSbgmr/1/1/50/- (likewise `0.5` and `2.0`)
 - if one side of the larger machine doesn't use the belt, it can be moved closer (http://localhost:8080/#/3/advanced-circuit/CFSXbmr/1/1/10/-)
 - red blink for errors
 
@@ -87,30 +81,20 @@ Each block below is self-contained: copy one as the task prompt. From the
 2026-12-06 repository audit; the first three are correctness fixes and should go
 first. The performance blocks reuse the baseline and re-measure commands above.
 
-### Refuse a target recipe with more than one solid result
+### Refuse a target recipe whose solid results cannot fit a row
 
-`blueprintPlan`
-(`src/commonMain/kotlin/de/bjrke/factorio/optimizer/common/blueprint/planning/BlueprintPlan.kt:64-75`)
-only rejects `all-science-packs` and an `IMPORT` target; `buildable`
-(`.../planning/band/RecipeFilter.kt:16-18`) rejects a recipe with more than one
-non-fluid result, but the target production is seeded into
-`DirectFeed.targetRow` (`DirectFeed.kt:244-248`) without that check.
-
-A target with two solids gets one unfiltered output inserter per belt, and
-inserters cannot separate items. Reproduce:
-`./gradlew run --args="uranium-235 --layout"` draws 9 centrifuges with a U-235
-belt and a U-238 belt and no inserter filter;
-`./gradlew run --args="iron-plate --planet=fulgora --layout"` draws a recycler
-with battery/copper/iron outputs, only some belted. Both are wrong factories.
-
-Return `BlueprintPlanResult.Unavailable` when the target production's recipe has
-more than one non-fluid result (the same rule as `buildable`), with a reason
-naming the material. Do not reject the single-solid-plus-fluid targets
-(ice/ammonia, steam) or extraction targets. A future filtered inserter model can
-lift the restriction.
-
-Add tests: `uranium-235` and `iron-plate` on Fulgora are `Unavailable`; `ice` on
-Aquilo still plans; the existing target suites unchanged.
+Filtered output inserters now support normal multi-solid targets: `uranium-235` plans
+with two filtered output belts and its U-238 by-product sink, and the Gleba processing
+by-products (yumako-seed, jellynut-seed) plan as sinks. The blanket "refuse more than
+one solid result" restriction is gone. `blueprintPlan` returns
+`BlueprintPlanResult.Unavailable` only for a target row that cannot become a normal
+filtered row: more solid results than `MAX_ROW_BELTS` (`result.keys.count { !it.isFluid }
+> MAX_ROW_BELTS`), or an externally processed (non-`buildable`) recipe with more than
+one solid result such as Fulgora's recycling targets. Repro expectations:
+`./gradlew run --args="uranium-235 --layout"` plans the centrifuges with U-235/U-238
+filtered belts and sinks; `./gradlew run --args="iron-plate --planet=fulgora --layout"`
+stays `Unavailable`. Do not re-add a flat multi-solid target refusal; keep the test
+table expecting `uranium-235` planned and `iron-plate` on Fulgora unavailable.
 
 ### Validate the web UI target against the material registry
 

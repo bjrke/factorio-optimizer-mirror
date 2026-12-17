@@ -6,16 +6,15 @@ import de.bjrke.factorio.optimizer.common.model.IndexedRecipe
 
 /**
  * Whether a recipe can stand in the blueprint on its own: place-dependent recipes
- * (mining/pumping/harvesting) and compound processes are skipped, as are imports and recipes that
- * would need a mixed output belt. Smelting is planned; the optimizer's intermediate limit decides
- * which smelting products are built. A recipe may have any number of fluid results, because fluids
- * leave a row through their own lanes; at most one non-fluid result may be produced, because a
- * second solid would need a second output belt. The target is not exempt here;
+ * (mining/pumping/harvesting) and compound processes are skipped, as are imports. Smelting is
+ * planned; the optimizer's intermediate limit decides which smelting products are built. A recipe
+ * may have any number of fluid results, because fluids leave a row through their own lanes, and any
+ * number of solid results, each getting its own row output belt; row packing enforces
+ * `MAX_ROW_BELTS` and by-product outputs become output sinks. The target is not exempt here;
  * `DirectFeedContext.included` seeds whatever production the optimizer chose.
  */
 internal fun buildable(recipe: IndexedRecipe) =
-    recipe.categories.none { it in externallyProcessedCategories } &&
-        recipe.result.keys.count { !it.isFluid } <= 1
+    recipe.categories.none { it in externallyProcessedCategories }
 
 /**
  * Complex processes that are usually done elsewhere and therefore left out of a blueprint; their

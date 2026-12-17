@@ -180,7 +180,7 @@ internal class FeedNode(
                 }
     }
 
-    /** Every plan consumer that takes this production's material. */
+    /** Every plan consumer that takes any solid result of this production. */
     val consumers: List<FeedLink> by lazy {
         if (production.factory.chainedFluid) emptyList()
         else

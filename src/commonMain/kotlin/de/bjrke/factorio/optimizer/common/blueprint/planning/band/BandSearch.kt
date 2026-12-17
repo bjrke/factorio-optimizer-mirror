@@ -103,10 +103,16 @@ private class BandCycleSearch(
             }
         }
 
-    /** What one machine of each recipe makes per second. */
-    private val outputPerRecipe =
-        DoubleArray(recipeIndices.size) { position ->
-            ctx.factories.getValue(recipeIndices[position]).outputPerMachine()
+    /** The distinct solid link materials, indexed densely for the window's capacity buckets. */
+    private val linkMaterials = links.map { it.material }.distinct()
+
+    private val materialPositions =
+        linkMaterials.withIndex().associate { (position, material) -> material to position }
+
+    /** The material position of every link, for sharing one capacity bucket per machine. */
+    private val linkMaterialPositions =
+        IntArray(links.size) {
+            materialPositions.getValue(links[it].material)
         }
 
     /** The links each position takes, as indices into [links]; [positionOf] picks the end. */
@@ -353,8 +359,22 @@ private class BandCycleSearch(
         }
 
         private val length = extendedCycle.size
+        private val materialCount = linkMaterials.size
         private val supply = DoubleArray(length * links.size)
-        private val remaining = DoubleArray(length) { outputPerRecipe[extendedCycle[it]] }
+
+        /**
+         * One capacity bucket per machine position and distinct link material: a multi-solid
+         * machine makes each of its products independently, so consuming one leaves the other's
+         * capacity untouched, while links of the same material share one bucket.
+         */
+        private val remaining =
+            DoubleArray(length * materialCount) { index ->
+                val position = index / materialCount
+                val material = linkMaterials[index % materialCount]
+                val production = ctx.factories.getValue(recipeIndices[extendedCycle[position]])
+                if (material in production.recipe.result) production.outputPerMachine(material)
+                else 0.0
+            }
         private val used = BooleanArray(length)
         private val feeds = arrayOfNulls<BandFeed>(length - 1)
 
@@ -389,12 +409,15 @@ private class BandCycleSearch(
         private fun consume(position: Int, link: FeedLink, linkIndex: Int): Boolean {
             var demandLeft = demand[linkIndex]
 
+            val materialPosition = linkMaterialPositions[linkIndex]
+
             fun consume(side: Int, gap: Int) {
                 val slot = side * links.size + linkIndex
-                val taken = minOf(supply[slot], remaining[side], demandLeft)
+                val bucket = side * materialCount + materialPosition
+                val taken = minOf(supply[slot], remaining[bucket], demandLeft)
                 if (taken <= FEED_EPSILON) return
                 supply[slot] -= taken
-                remaining[side] -= taken
+                remaining[bucket] -= taken
                 used[side] = true
 
                 val known = feeds[gap]?.flow ?: 0.0
@@ -437,18 +460,26 @@ private fun compareMachineIndices(planA: BandPlan, planB: BandPlan) =
         .firstOrNull { it != 0 } ?: 0
 
 /**
- * The whole machines each recipe of the group needs. Only recipes whose product leaves the group
- * start from the plan's own machine need; every other recipe is propagated from its consumers.
- * Needs are fractional: a recipe the plan uses only partly still needs one machine, not a whole
- * consumer machine at a different rate.
+ * The whole machines each recipe of the group needs. Only a recipe that exports a solid result
+ * starts from the plan's own machine need; a recipe whose solid results all leave the group through
+ * links is propagated from its consumers. A multi-solid recipe groups its outgoing links by
+ * material: the machines for one material sum its links, and the recipe needs the maximum across
+ * its materials, because one machine makes every result at once. Needs are fractional: a recipe the
+ * plan uses only partly still needs one machine, not a whole consumer machine at a different rate.
  */
 internal fun DirectFeedContext.groupNeeds(links: List<FeedLink>): Map<RecipeIndex, Double>? {
     val nodes = links.flatMap { listOf(it.producer, it.consumer) }.distinct()
     val outgoing = links.groupBy { it.producer.production }
     val needs =
-        nodes.associateTo(mutableMapOf()) {
-            it.index to
-                if (it.production in outgoing) 0.0 else max(0.0, it.production.amount * scale)
+        nodes.associateTo(mutableMapOf()) { node ->
+            val outgoingLinks = outgoing[node.production].orEmpty()
+            val internalized = outgoingLinks.mapTo(mutableSetOf()) { link -> link.material }
+            val solids = node.production.recipe.result.keys.filterNot { it.isFluid }
+            // a fluid-only production still needs its machine, just as before; a solid producer
+            // needs its plan amount unless every solid result is internalized
+            val exportsSolid =
+                solids.isEmpty() || solids.any { material -> material !in internalized }
+            node.index to if (exportsSolid) max(0.0, node.production.amount * scale) else 0.0
         }
 
     var changed = true
@@ -458,9 +489,15 @@ internal fun DirectFeedContext.groupNeeds(links: List<FeedLink>): Map<RecipeInde
         changed = false
         rounds++
         for ((producer, outgoingLinks) in outgoing) {
-            val required = outgoingLinks.sumOf { link ->
-                (needs[link.consumer.index] ?: 0.0) * link.ioRatio
-            }
+            val required =
+                outgoingLinks
+                    .groupBy { it.material }
+                    .values
+                    .maxOf { sameMaterial ->
+                        sameMaterial.sumOf { link ->
+                            (needs[link.consumer.index] ?: 0.0) * link.ioRatio
+                        }
+                    }
             if (required > needs.getValue(producer.index) + FEED_EPSILON) {
                 needs[producer.index] = required
                 changed = true

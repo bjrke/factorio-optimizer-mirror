@@ -53,6 +53,7 @@ internal fun LayoutPlacer.placeInserter(
     long: Boolean = false,
     mirror: Boolean = false,
     circuitCondition: CircuitCondition? = null,
+    filters: Set<Material> = emptySet(),
 ) {
     place(
         InserterEntity(
@@ -63,6 +64,7 @@ internal fun LayoutPlacer.placeInserter(
             long,
             mirror = mirror,
             circuitCondition = circuitCondition,
+            filters = filters,
         ),
     )
 }

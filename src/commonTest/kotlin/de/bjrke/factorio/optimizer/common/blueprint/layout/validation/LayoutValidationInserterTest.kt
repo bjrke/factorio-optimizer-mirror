@@ -29,8 +29,20 @@ private data class SingleMaterialCase(
 
 class LayoutValidationInserterTest : BaseGameCtxTest() {
 
-    private fun inserter(x: Int, y: Int, materials: Set<Material> = setOf(ironPlate)) =
-        InserterEntity(areaTile(x, y), "fast-inserter", materials, EAST, long = false)
+    private fun inserter(
+        x: Int,
+        y: Int,
+        materials: Set<Material> = setOf(ironPlate),
+        filters: Set<Material> = emptySet(),
+    ) =
+        InserterEntity(
+            areaTile(x, y),
+            "fast-inserter",
+            materials,
+            EAST,
+            long = false,
+            filters = filters,
+        )
 
     private fun belt(x: Int, y: Int, material: Material = ironPlate) =
         BeltEntity(areaTile(x, y), "transport-belt", material, EAST)
@@ -101,6 +113,39 @@ class LayoutValidationInserterTest : BaseGameCtxTest() {
             listOf(
                 LayoutIssue(
                     "inserter at (0,0) drops iron-plate instead of copper-plate",
+                    areaTile(0, 0),
+                ),
+            ),
+            validateLayout(entities),
+        )
+    }
+
+    @Test
+    fun aFilteredOutputInserterIsAcceptedWhenItsFilterIsOneOfItsMaterials() {
+        val machine = MachineEntity(Factory.CENTRIFUGE, areaTile(1, 0), "uranium-processing")
+        val entities =
+            listOf(
+                machine,
+                inserter(0, 0, setOf(uranium235), filters = setOf(uranium235)),
+                belt(-1, 0, uranium235),
+            )
+
+        assertEquals(emptyList(), validateLayout(entities))
+    }
+
+    @Test
+    fun anInserterFilterOutsideItsMaterialsIsReported() {
+        val entities =
+            listOf(
+                belt(1, 0, ironPlate),
+                inserter(0, 0, setOf(ironPlate), filters = setOf(copperPlate)),
+                belt(-1, 0, ironPlate),
+            )
+
+        assertEquals(
+            listOf(
+                LayoutIssue(
+                    "inserter at (0,0) filters for copper-plate it does not move",
                     areaTile(0, 0),
                 ),
             ),

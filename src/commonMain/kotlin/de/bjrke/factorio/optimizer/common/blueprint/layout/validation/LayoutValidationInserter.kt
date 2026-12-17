@@ -34,6 +34,22 @@ private fun checkInserter(
     val reach = if (inserter.long) 2 else 1
     checkSource(index.at(tile + inserter.direction.step * reach), inserter, errors)
     checkDrop(index.at(tile - inserter.direction.step * reach), inserter, errors)
+    checkFilters(inserter, errors)
+}
+
+/**
+ * An inserter filter must be one of the materials the inserter moves. The transport checks above
+ * then prove that the source and drop support those materials, so a filter cannot name a product
+ * the machine does not make or a belt does not carry.
+ */
+private fun checkFilters(inserter: InserterEntity, errors: MutableList<LayoutIssue>) {
+    val unsupported = inserter.filters.filterNot { it in inserter.materials }
+    if (unsupported.isNotEmpty())
+        errors +=
+            inserter.area.issue(
+                "inserter at ${inserter.area.topLeft} filters for " +
+                    "${materialLabel(unsupported)} it does not move",
+            )
 }
 
 private fun checkSource(
