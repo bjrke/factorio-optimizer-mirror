@@ -5,7 +5,6 @@ package de.bjrke.factorio.optimizer.js
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PowerPole
-import de.bjrke.factorio.optimizer.common.game.production.ALL_SCIENCE_PACKS
 import de.bjrke.factorio.optimizer.common.game.production.RecipeLoader
 import de.bjrke.factorio.optimizer.common.game.production.normalizeTargetFromUrl
 import de.bjrke.factorio.optimizer.common.game.production.normalizeTargetToUrl
@@ -76,7 +75,7 @@ class FactorioOptimizerProps {
 
     val parsedRecipes = RecipeLoader.forSurface(spaceAgeEnabled, surface)
     val materialRegistry = parsedRecipes.gameCtx.materialRegistry
-    var target = materialRegistry.Material(params[ParamName("target")] ?: ALL_SCIENCE_PACKS)
+    var target = materialRegistry.Material(params[ParamName("target")] ?: "processing-unit")
     // a material an extraction recipe supplies or a barrel unbarrels cannot be excluded
     var excludedMaterials =
         materialRegistry.excludedMaterialsFromUrl(params[ParamName("excluded")]) -
