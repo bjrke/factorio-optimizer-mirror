@@ -24,6 +24,9 @@ internal class MachineCatalog(
 
     private val fuelledRecipes = mutableMapOf<Recipe, Recipe>()
 
+    /** Chosen factory per recipe name; the parsed set has unique names, and null is cached too. */
+    private val chosenFactories = mutableMapOf<String, Factory?>()
+
     /**
      * The fuel [factory] needs: the surface's burning fuel for a furnace or the boiler, the pseudo
      * nutrient fuel for the biochamber. The pseudo material has no fuel value of its own, so
@@ -70,21 +73,27 @@ internal class MachineCatalog(
      * deterministic.
      */
     fun findFactory(recipe: Recipe): Factory? {
+        val cacheKey = recipe.name
+        // necessary to cache null return values
+        if (chosenFactories.containsKey(cacheKey)) return chosenFactories[cacheKey]
         val inputs = recipe.ingredients.keys.count { it.isFluid }
         val outputs = recipe.result.keys.count { it.isFluid }
-        return factories
-            .filter { factory ->
-                categoriesOf(factory).any { it in recipe.categories } &&
-                    fluidPortsFit(factory, inputs, outputs)
-            }
-            .maxWithOrNull(
-                compareBy(
-                    { it.preferred },
-                    { productivityOfFactory(it) },
-                    { speedOfFactory(it) },
-                    { it },
-                ),
-            )
+        val factory =
+            factories
+                .filter { factory ->
+                    categoriesOf(factory).any { it in recipe.categories } &&
+                        fluidPortsFit(factory, inputs, outputs)
+                }
+                .maxWithOrNull(
+                    compareBy(
+                        { it.preferred },
+                        { productivityOfFactory(it) },
+                        { speedOfFactory(it) },
+                        { it },
+                    ),
+                )
+        chosenFactories[cacheKey] = factory
+        return factory
     }
 
     fun speedOf(recipe: Recipe) = findFactory(recipe)?.let(::speedOfFactory) ?: 1.0

@@ -192,6 +192,26 @@ class OptimizerMachineTest : BaseGameCtxTest() {
         }
 
     @Test
+    fun factoryChoiceIsCachedPerRecipe() {
+        val catalog =
+            MachineCatalog(
+                ParsedRecipe(emptyList(), listOf(ironGearWheelRecipe), gameCtx = gameCtx),
+                setOf(
+                    Factory.ASSEMBLING_MACHINE_3,
+                    Factory.NO_FACTORY,
+                    Factory.SCIENCE_LAB,
+                ),
+            )
+
+        val first = catalog.findFactory(ironGearWheelRecipe)
+        val second = catalog.findFactory(ironGearWheelRecipe)
+        assertAll(
+            { assertEquals(Factory.ASSEMBLING_MACHINE_3, first) },
+            { assertEquals(first, second) },
+        )
+    }
+
+    @Test
     fun builtInProductivityBoostsOutputWithoutExtraInput() {
         val optimizer =
             Optimizer(

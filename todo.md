@@ -210,18 +210,3 @@ Add tests: a short route in a large layout produces the same route as today; a
 compaction seam in a large layout produces the same layout; the existing
 route/compaction suites unchanged.
 
-### Cache the factory choice per recipe in MachineCatalog
-
-`Optimizer.solve` (`.../optimize/Optimizer.kt:309-327`) calls
-`machine.outputRate`/`inputRate` for every material×recipe cell; each call runs
-`MachineCatalog.findFactory` (`.../optimize/MachineCatalog.kt:72-92`), which
-iterates the selected factories and checks `fluidPortsFit`, and
-`speedOf`/`productivityOf` (`:90-92`, `:118-125`) repeat the lookup.
-
-Cache the chosen factory per recipe name in `MachineCatalog` (the parsed set has
-unique names) and use it in `findFactory`/`speedOf`/`productivityOf`. Keep the
-machine choice, rates and LP result byte-identical.
-
-Add tests: the existing optimizer suites unchanged; a recipe whose factory
-choice is queried twice returns the same factory.
-
