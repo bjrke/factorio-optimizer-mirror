@@ -81,21 +81,6 @@ Each block below is self-contained: copy one as the task prompt. From the
 2026-12-06 repository audit; the first three are correctness fixes and should go
 first. The performance blocks reuse the baseline and re-measure commands above.
 
-### Refuse a target recipe whose solid results cannot fit a row
-
-Filtered output inserters now support normal multi-solid targets: `uranium-235` plans
-with two filtered output belts and its U-238 by-product sink, and the Gleba processing
-by-products (yumako-seed, jellynut-seed) plan as sinks. The blanket "refuse more than
-one solid result" restriction is gone. `blueprintPlan` returns
-`BlueprintPlanResult.Unavailable` only for a target row that cannot become a normal
-filtered row: more solid results than `MAX_ROW_BELTS` (`result.keys.count { !it.isFluid }
-> MAX_ROW_BELTS`), or an externally processed (non-`buildable`) recipe with more than
-one solid result such as Fulgora's recycling targets. Repro expectations:
-`./gradlew run --args="uranium-235 --layout"` plans the centrifuges with U-235/U-238
-filtered belts and sinks; `./gradlew run --args="iron-plate --planet=fulgora --layout"`
-stays `Unavailable`. Do not re-add a flat multi-solid target refusal; keep the test
-table expecting `uranium-235` planned and `iron-plate` on Fulgora unavailable.
-
 ### Validate the web UI target against the material registry
 
 `FactorioOptimizerProps`
