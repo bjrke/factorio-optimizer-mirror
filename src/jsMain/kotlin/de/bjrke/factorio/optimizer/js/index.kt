@@ -44,7 +44,9 @@ import react.create
 import react.dom.client.createRoot
 import react.dom.html.ReactHTML.div
 import react.useMemo
+import tanstack.history.RouterHistory
 import tanstack.history.createHashHistory
+import tanstack.react.router.RootRoute
 import tanstack.react.router.RouteOptions
 import tanstack.react.router.RouterOptions
 import tanstack.react.router.RouterProvider
@@ -194,63 +196,52 @@ val RouterBasedParams =
         }
     }
 
-private fun createAppRouter() =
+private fun childRoute(rootRoute: RootRoute, path: String) =
+    createRoute(
+        RouteOptions(
+            getParentRoute = { rootRoute },
+            path = RoutePath(path),
+            component = RouterBasedParams,
+        ),
+    )
+
+internal fun createAppRouter(history: RouterHistory = createHashHistory()) =
     createRootRoute().let { rootRoute ->
         val indexRoute =
-            createRoute(
-                RouteOptions(
-                    getParentRoute = { rootRoute },
-                    path =
-                        RoutePath(
-                            $$"/$normalizeTarget/$target/$selection/$beltStack/$inserterStack/$intermediates/$excluded",
-                        ),
-                    component = RouterBasedParams,
-                ),
+            childRoute(
+                rootRoute,
+                $$"/$normalizeTarget/$target/$selection/$beltStack/$inserterStack/$intermediates/$excluded",
             )
 
         // a URL from before the exclusions has no seventh segment; it still decodes to no
         // exclusions
         val legacyExcludedRoute =
-            createRoute(
-                RouteOptions(
-                    getParentRoute = { rootRoute },
-                    path =
-                        RoutePath(
-                            $$"/$normalizeTarget/$target/$selection/$beltStack/$inserterStack/$intermediates",
-                        ),
-                    component = RouterBasedParams,
-                ),
+            childRoute(
+                rootRoute,
+                $$"/$normalizeTarget/$target/$selection/$beltStack/$inserterStack/$intermediates",
             )
+
+        // a pasted short URL has only the target pair; the selection and stacks default
+        val shortRoute = childRoute(rootRoute, $$"/$normalizeTarget/$target")
 
         // a URL from before the intermediate limit has no sixth segment; it still decodes to the
         // default limit
         val legacyRoute =
-            createRoute(
-                RouteOptions(
-                    getParentRoute = { rootRoute },
-                    path =
-                        RoutePath(
-                            $$"/$normalizeTarget/$target/$selection/$beltStack/$inserterStack",
-                        ),
-                    component = RouterBasedParams,
-                ),
+            childRoute(
+                rootRoute,
+                $$"/$normalizeTarget/$target/$selection/$beltStack/$inserterStack",
             )
 
-        val catchAllRoute =
-            createRoute(
-                RouteOptions(
-                    getParentRoute = { rootRoute },
-                    path = RoutePath("$"),
-                    component = RouterBasedParams,
-                ),
-            )
+        val catchAllRoute = childRoute(rootRoute, "$")
 
-        rootRoute.addChildren(arrayOf(indexRoute, legacyExcludedRoute, legacyRoute, catchAllRoute))
+        rootRoute.addChildren(
+            arrayOf(indexRoute, legacyExcludedRoute, legacyRoute, shortRoute, catchAllRoute),
+        )
 
         createRouter(
             RouterOptions(
                 routeTree = rootRoute,
-                history = createHashHistory(),
+                history = history,
                 defaultErrorComponent = planFailurePanel,
             ),
         )

@@ -225,19 +225,3 @@ machine choice, rates and LP result byte-identical.
 Add tests: the existing optimizer suites unchanged; a recipe whose factory
 choice is queried twice returns the same factory.
 
-### Route a two-segment pasted URL
-
-The web router (`src/jsMain/kotlin/de/bjrke/factorio/optimizer/js/index.kt:198-249`)
-has 7-, 6- and 5-segment routes plus a catch-all; the CLI's `parseFactorioUrl`
-(`.../blueprint/printing/output/FactorioUrl.kt:31-47`) accepts 2 segments, and
-`aTruncatedUrlDefaultsToSpaceAge` covers `#/4.5/advanced-circuit`.
-
-`http://localhost:8080/#/4.5/advanced-circuit` hits the catch-all and renders
-the default all-science-packs plan; touching a control rewrites the URL to the
-default and loses the target.
-
-Add the 2-segment route (the component already defaults the missing
-selection/stacks) or make the catch-all show a "URL not understood" panel
-instead of the default plan. Add a jsTest that the short URL shows
-advanced-circuit at 4.5.
-
