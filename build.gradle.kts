@@ -379,3 +379,11 @@ tasks.register("updateSprites") {
 
     doLast { updateSprites(rawDir, artRoot, outputDir) }
 }
+
+tasks.named("updateSprites") { mustRunAfter("dumpPrototypes") }
+
+tasks.register("updateGameData") {
+    group = "factorio"
+    description = "refreshes all generated game data from the factorio steam installation"
+    dependsOn("dumpPrototypes", "updateImages", "updateSprites")
+}

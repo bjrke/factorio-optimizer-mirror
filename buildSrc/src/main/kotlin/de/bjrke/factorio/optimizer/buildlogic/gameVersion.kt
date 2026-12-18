@@ -3,22 +3,20 @@ package de.bjrke.factorio.optimizer.buildlogic
 import java.io.File
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.gradle.api.logging.Logging
-
-private val LOGGER = Logging.getLogger("de.bjrke.factorio.optimizer.buildlogic.gameVersion")
 
 /** The version banner `factorio --dump-data` writes to its log. */
 private val VERSION_LINE = Regex("""Factorio (\d+)\.(\d+)\.(\d+)""")
 
 /**
- * Writes `version.json` beside the sanitized dumps: the Factorio version the recipes came from.
+ * Returns the `version.json` content beside the sanitized dumps, or null to keep the existing file.
  *
- * It is read from the raw dump logs, not from a code constant, so the version cannot drift from the
+ * The version is read from the raw dump logs, not from a code constant, so it cannot drift from the
  * data. A blueprint carries its packed form as `version` and the UI and CLI show it. Both variants
  * come from one [dumpPrototypes] run and must agree. When the logs are gone (a `clean` checkout
- * without a dump) an already generated file is kept.
+ * without a dump) an already generated file is kept. The caller writes the returned content only
+ * after every prototype dump has been sanitized.
  */
-fun writeGameVersion(rawDir: File, outputDir: File) {
+fun gameVersion(rawDir: File, outputDir: File): String? {
     val versions =
         listOf("base", "space-age")
             .mapNotNull { variant ->
@@ -39,8 +37,7 @@ fun writeGameVersion(rawDir: File, outputDir: File) {
         check(target.exists()) {
             "no raw dump log under $rawDir and no $target; run ./gradlew dumpPrototypes first"
         }
-        LOGGER.lifecycle("Kept $target (no raw dump log to read)")
-        return
+        return null
     }
     check(versions.size == 1) {
         "the base and Space Age dumps came from different versions: $versions"
@@ -53,6 +50,5 @@ fun writeGameVersion(rawDir: File, outputDir: File) {
         put("patch", patch)
     }
         .toString()
-    target.writeText("$json\n")
-    LOGGER.lifecycle("Wrote $target (Factorio $major.$minor.$patch)")
+    return "$json\n"
 }

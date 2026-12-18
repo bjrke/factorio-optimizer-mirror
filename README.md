@@ -20,6 +20,9 @@ types it does not need. Luckily there is a gradle task for it (it requires a fac
 
 `./gradlew dumpPrototypes`
 
+To refresh the prototypes, icons and blueprint preview sprites together, run
+`./gradlew updateGameData`.
+
 At runtime the web UI and the CLI use the base dump, or the Space Age dump when the Space Age
 toggle is on.
 

@@ -213,10 +213,10 @@ private val prototypeFields =
 private val json = Json { prettyPrint = true }
 
 /**
- * Rewrites a `data.raw` dump in place, keeping only the [prototypeFields] the optimizer cares
+ * Returns a sanitized `data.raw` dump, keeping only the [prototypeFields] the optimizer cares
  * about. Idempotent, so it can be run on already-sanitized files.
  */
-fun sanitizePrototypeDump(file: File) {
+fun sanitizePrototypeDump(file: File): String {
     val root =
         json.parseToJsonElement(file.readText()) as? JsonObject
             ?: error("$file doesn't contain a JSON object")
@@ -238,5 +238,5 @@ fun sanitizePrototypeDump(file: File) {
         }
     }
 
-    file.writeText(json.encodeToString(JsonElement.serializer(), kept) + "\n")
+    return json.encodeToString(JsonElement.serializer(), kept) + "\n"
 }

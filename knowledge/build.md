@@ -32,6 +32,9 @@ dev server, which must not be running then.
 
 ## Generated data — do not hand-edit
 
+`./gradlew updateGameData` refreshes all generated game data in one invocation: both prototype
+dumps, icons and preview sprites. The sprites run after the dumps they read.
+
 - `src/commonMain/resources/prototypes/{base,space-age}.json` are `data.raw`
   dumps from `factorio --dump-data` for the base game and base + Space Age DLC.
   Regenerate with `./gradlew dumpPrototypes` (needs a Factorio Steam install).

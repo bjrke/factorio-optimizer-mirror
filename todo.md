@@ -171,23 +171,6 @@ and the `MAX_COPIES` bound unchanged.
 Add tests: advanced-circuit at 5/s reports 90%/2x and places 9 machines; the
 existing 4.5/s and shrunk-label cases unchanged.
 
-### Sanitize both prototype dumps before writing either
-
-`sanitizePrototypes`
-(`buildSrc/src/main/kotlin/de/bjrke/factorio/optimizer/buildlogic/sanitizePrototypes.kt:11-25`)
-sanitizes and overwrites each variant in place; `sanitizePrototypeDump`
-(`sanitizePrototypeDump.kt:219-241`) writes the file, and `writeGameVersion`
-(`gameVersion.kt:37-44`) runs only after both.
-
-If the second variant's raw dump is unreadable, the first resource file is
-already overwritten and the build throws; the working tree has a new `base.json`
-with an old `space-age.json` and old `version.json`. The only consistency check
-is after the damage.
-
-Sanitize both variants into memory or a temp directory, then write both files
-and `version.json` only after both parse. Add a test with a corrupt second dump
-and assert neither output changed.
-
 ### Reuse the route and seam grid buffers
 
 `RouteGrid` (`.../blueprint/placing/route/RouteGrid.kt:19-21`) allocates two
