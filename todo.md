@@ -81,32 +81,6 @@ Each block below is self-contained: copy one as the task prompt. From the
 2026-12-06 repository audit; the first three are correctness fixes and should go
 first. The performance blocks reuse the baseline and re-measure commands above.
 
-### Validate the web UI target against the material registry
-
-`FactorioOptimizerProps`
-(`src/jsMain/kotlin/de/bjrke/factorio/optimizer/js/index.kt:79`) interns the URL
-target with `materialRegistry.Material(name)`; the CLI checks
-`target !in parsedRecipes.materials` and prints `Unknown material`.
-`MaterialRegistry.existing`
-(`.../game/context/MaterialRegistry.kt:50-55`) is the lookup that never grows the
-registry.
-
-Two problems: each distinct unknown target grows the registry for the session,
-and `nutrients-fuel` is interned with prototype name `nutrients-fuel`; the Gleba
-biochamber then calls `biochamberFuel()`
-(`.../game/prototype/RecipePolicy.kt:63-64`), which asks for `nutrients-fuel`
-with prototype name `nutrients`, and the `require` at `MaterialRegistry.kt:36`
-throws. URL: `http://localhost:8080/#/1/nutrients-fuel/Sg/1/1/10/-`; the CLI
-rejects it with `Unknown material 'nutrients-fuel'`.
-
-Use `existing(name) ?: error("Unknown material '$name'")`; the router's
-`planFailurePanel` already renders `props.error.message`. Keep the default
-`ALL_SCIENCE_PACKS` path unchanged.
-
-Add tests: an unknown target renders the failure panel instead of an
-import-only plan; the registry size does not change after opening an unknown
-target; the default URL still plans.
-
 ### Report the machine cap in the blueprint label
 
 `plannedMachines`
@@ -150,4 +124,3 @@ Re-measure with `./gradlew jvmTest -Pbenchmark -Pprofile` and compare against th
 Add tests: a short route in a large layout produces the same route as today; a
 compaction seam in a large layout produces the same layout; the existing
 route/compaction suites unchanged.
-

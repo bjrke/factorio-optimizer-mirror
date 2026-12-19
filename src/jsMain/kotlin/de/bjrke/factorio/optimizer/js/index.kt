@@ -5,6 +5,8 @@ package de.bjrke.factorio.optimizer.js
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PowerPole
+import de.bjrke.factorio.optimizer.common.core.model.Material
+import de.bjrke.factorio.optimizer.common.game.context.MaterialRegistry
 import de.bjrke.factorio.optimizer.common.game.production.RecipeLoader
 import de.bjrke.factorio.optimizer.common.game.production.normalizeTargetFromUrl
 import de.bjrke.factorio.optimizer.common.game.production.normalizeTargetToUrl
@@ -62,6 +64,12 @@ import web.dom.document
 import web.events.EventHandler
 import web.window.window
 
+/** Resolves a URL target without interning an unknown name into the session registry. */
+internal fun MaterialRegistry.urlTarget(name: String?): Material {
+    val targetName = name ?: "processing-unit"
+    return existing(targetName) ?: error("Unknown material '$targetName'")
+}
+
 class FactorioOptimizerProps {
     private val params = useParams()
     private val navigate = useNavigate()
@@ -77,7 +85,7 @@ class FactorioOptimizerProps {
 
     val parsedRecipes = RecipeLoader.forSurface(spaceAgeEnabled, surface)
     val materialRegistry = parsedRecipes.gameCtx.materialRegistry
-    var target = materialRegistry.Material(params[ParamName("target")] ?: "processing-unit")
+    var target = materialRegistry.urlTarget(params[ParamName("target")])
     // a material an extraction recipe supplies or a barrel unbarrels cannot be excluded
     var excludedMaterials =
         materialRegistry.excludedMaterialsFromUrl(params[ParamName("excluded")]) -
