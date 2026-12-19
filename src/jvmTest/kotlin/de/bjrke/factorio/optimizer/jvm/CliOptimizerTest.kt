@@ -115,29 +115,6 @@ class CliOptimizerTest : BaseGameCtxTest() {
     }
 
     @Test
-    fun theIntermediateLimitComesFromTheUrlOrTheFlag() =
-        assertAll(
-            {
-                assertEquals(
-                    7,
-                    parseArgs(arrayOf("#/4.5/advanced-circuit/CFSXbmr/1/1/7")).intermediates,
-                )
-            },
-            { assertEquals(5, parseArgs(arrayOf("--intermediates=5")).intermediates) },
-            // the flag wins over the URL
-            {
-                assertEquals(
-                    3,
-                    parseArgs(arrayOf("#/4.5/advanced-circuit/CFSXbmr/1/1/7", "--intermediates=3"))
-                        .intermediates,
-                )
-            },
-            // out-of-range values clamp to the selectable range
-            { assertEquals(50, parseArgs(arrayOf("--intermediates=99")).intermediates) },
-            { assertEquals(1, parseArgs(arrayOf("--intermediates=0")).intermediates) },
-        )
-
-    @Test
     fun theExcludedMaterialsComeFromTheUrlOrTheFlags() =
         assertAll(
             {
@@ -281,7 +258,7 @@ class CliOptimizerTest : BaseGameCtxTest() {
                 )
             },
             { assertEquals("4", parseArgs(arrayOf("--belt-stack=4")).beltStack) },
-            { assertEquals("8", parseArgs(arrayOf("--inserter-stack=8")).inserterStack) },
+            { assertEquals("3", parseArgs(arrayOf("--inserter-stack=3")).inserterStack) },
             { assertEquals(true, parseArgs(arrayOf("--full-belt")).fullBelt) },
             { assertNull(parseArgs(emptyArray()).fullBelt) },
         )

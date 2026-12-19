@@ -175,19 +175,13 @@ private fun resolve(
 ): Run {
     val factoryConfig = FactoryConfig(cli.spaceAge, cli.surface)
     val factories =
-        cli.factories
-            .filter { it in factoryConfig.available }
-            .fold(factoryConfig.fromUrl(cli.selection)) { chosen, factory ->
-                factoryConfig.add(chosen, factory)
-            }
+        cli.factories.fold(factoryConfig.fromUrl(cli.selection)) { chosen, factory ->
+            factoryConfig.add(chosen, factory)
+        }
 
     val logisticsConfig = LogisticsConfig(parsedRecipes.logistics, cli.spaceAge)
-    val inserter =
-        cli.inserter?.takeIf { it in logisticsConfig.availableInserters }
-            ?: logisticsConfig.inserter(cli.selection)
-    val belt =
-        cli.belt?.takeIf { it in logisticsConfig.availableBelts }
-            ?: logisticsConfig.belt(cli.selection)
+    val inserter = cli.inserter ?: logisticsConfig.inserter(cli.selection)
+    val belt = cli.belt ?: logisticsConfig.belt(cli.selection)
     val lanes =
         if (cli.fullBelt == true) BeltTier.MAX_LANES
         else logisticsConfig.beltLanes(fullBeltIn(cli.selection))

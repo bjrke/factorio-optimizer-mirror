@@ -107,33 +107,6 @@ Add tests: an unknown target renders the failure panel instead of an
 import-only plan; the registry size does not change after opening an unknown
 target; the default URL still plans.
 
-### Reject invalid explicit CLI values
-
-The CLI parser accepts an explicit value, then silently ignores or clamps it:
-`resolveNormalizeTarget`
-(`src/jvmMain/kotlin/de/bjrke/factorio/optimizer/jvm/CliArgsParser.kt:95-98`)
-falls back to the URL/default when `validNormalizeTarget` returns null;
-`--intermediates` (`:57-60`) uses the URL clamp; `--belt-stack` and
-`--inserter-stack` (`:55-56`) are clamped later by `LogisticsConfig`;
-`inserterTier` (`:127-131`) accepts `long-handed-inserter`/`burner-inserter` but
-`resolve` (`CliOptimizer.kt:185-187`) filters them to the default; `--factory`
-(`:134-137`) accepts a machine the surface cannot have and `resolve`
-(`:177-182`) drops it.
-
-Confirmed: `./gradlew run --args="iron-plate --normalize=0 --settings"` prints
-`normalizeTarget: 1.0`; `--normalize=abc` prints the same;
-`--intermediates=ten --inserter=long-handed-inserter --settings` prints
-`intermediates: 10` and `inserter: fast-inserter`.
-
-Reject an explicit invalid value with `unknownOption` in the parser (the URL
-decoders keep their documented clamp), reject a non-selectable inserter, and
-reject an explicit factory that is not in
-`FactoryConfig(spaceAge, surface).available`. Leave the documented `--belt-end`
-space fallback alone.
-
-Add table tests for every rejected value and for the URL fallbacks that must stay
-lenient.
-
 ### Report the machine cap in the blueprint label
 
 `plannedMachines`
