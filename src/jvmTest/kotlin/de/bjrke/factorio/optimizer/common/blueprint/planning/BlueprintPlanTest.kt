@@ -284,6 +284,30 @@ class BlueprintPlanTest : BaseGameCtxTest() {
     }
 
     @Test
+    fun theMachineCapLabelIgnoresRoundingNoiseAndPreservesUncappedPlans() {
+        // The real optimizer returns two electromagnetic-plant machines per 1/s plus this noise.
+        val advanced =
+            production(
+                advancedCircuitRecipe,
+                Factory.ELECTROMAGNETIC_PLANT,
+                amount = 2.0000000000000004,
+            )
+
+        assertTableOf(
+            Triple(4.5, 9, "advanced-circuit"),
+            Triple(5.0, 10, "advanced-circuit"),
+            Triple(15.0, 24, "advanced-circuit (80%, place 2x for full rate)"),
+        ) { (scale, machines, label) ->
+            val planned = testBlueprintPlan(optimizationResult(advanced), logistics, scale)
+
+            assertAll(
+                { assertEquals(machines, planned.rows.single().machines.size) },
+                { assertEquals(label, planned.label) },
+            )
+        }
+    }
+
+    @Test
     fun machineFootprintsMatchThePrototypes() =
         assertTableOf(
             Factory.RECYCLER to Dimension(4, 2),

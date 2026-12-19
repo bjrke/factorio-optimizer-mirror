@@ -450,9 +450,9 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
             // Every band is now mixed: copper plate comes straight from the smelters into the
             // cable plants, the gear machine inserts into the inserter, and the foundry casting
             // transport belts takes its plate from the two furnaces beside it. Only the science
-            // row's own gear and plate still arrive on belts, so one plain gear row and nine
-            // plain plate furnaces are built next to the two banded ones; no second cable,
-            // circuit, inserter or belt factory is planned.
+            // row's own gear and plate still arrive on belts. The raised cap builds twelve science
+            // machines and twenty plate furnaces in total; no second cable, circuit, inserter or
+            // belt factory is planned.
             {
                 assertEquals(
                     mapOf(
@@ -461,9 +461,9 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
                         "iron-gear-wheel" to 2,
                         "inserter" to 1,
                         "transport-belt" to 1,
-                        "logistic-science-pack" to 9,
+                        "logistic-science-pack" to 12,
                         "copper-plate" to 3,
-                        "iron-plate" to 11,
+                        "iron-plate" to 20,
                     ),
                     machines,
                 )

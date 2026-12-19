@@ -81,28 +81,6 @@ Each block below is self-contained: copy one as the task prompt. From the
 2026-12-06 repository audit; the first three are correctness fixes and should go
 first. The performance blocks reuse the baseline and re-measure commands above.
 
-### Report the machine cap in the blueprint label
-
-`plannedMachines`
-(`.../blueprint/planning/plan/BlueprintPlan.kt:36-37`) caps every row at
-`MAX_COPIES = 9`, but `planLabel` (`:51-57`) only reports the belt-capacity
-shrink (`effective / scale` in `BlueprintPlan.kt:135-142`). A request above 9
-target machines silently under-delivers while the label and the result view say
-the full rate.
-
-Confirmed: `./gradlew run --args="advanced-circuit --normalize=5 --json"` has 9
-advanced-circuit machines (entities 205-213) but `"label":"advanced-circuit"`;
-the result view shows 2.0 × 5 = 10.0 machines, so the blueprint makes 4.5/s, not
-5/s.
-
-Compute the label share from the placed target machines over the requested
-count, so the label says e.g.
-`advanced-circuit (90%, place 2x for full rate)`. Keep the capacity-shrink label
-and the `MAX_COPIES` bound unchanged.
-
-Add tests: advanced-circuit at 5/s reports 90%/2x and places 9 machines; the
-existing 4.5/s and shrunk-label cases unchanged.
-
 ### Reuse the route and seam grid buffers
 
 `RouteGrid` (`.../blueprint/placing/route/RouteGrid.kt:19-21`) allocates two

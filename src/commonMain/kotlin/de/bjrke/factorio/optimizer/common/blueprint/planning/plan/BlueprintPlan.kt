@@ -6,7 +6,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** Upper bound on the machines of one recipe row, so a huge rate cannot explode the blueprint. */
-internal const val MAX_COPIES = 9
+internal const val MAX_COPIES = 24
 
 /**
  * The solid belt rows one row can place: two above and two below its machines. A mixed input belt
@@ -45,8 +45,8 @@ internal fun machineRate(production: FactoryProduction, copies: Int, scale: Doub
     (production.amount * scale / copies).coerceIn(0.0, 1.0)
 
 /**
- * The blueprint label: the target plus, when the plan had to shrink to fit its product belts, how
- * much of the requested rate it covers and how many copies reach the full rate.
+ * The blueprint label: the target plus, when the plan had to shrink to fit its product belts or
+ * machine cap, how much of the requested rate it covers and how many copies reach the full rate.
  */
 internal fun planLabel(target: Material, share: Double): String =
     if (share >= 1.0) target.name
@@ -58,9 +58,9 @@ internal fun planLabel(target: Material, share: Double): String =
 
 /**
  * The reduced production plan a blueprint is laid out from: the [rows] to build, the external
- * [sources] they draw from, and the [scale] the whole plan is drawn at. A [scale] the planner had
- * to reduce to fit the product belts is reported by [label] as the covered share and the copies
- * that reach the requested rate.
+ * [sources] they draw from, and the [scale] the whole plan is drawn at. Capacity shrinks and target
+ * rows capped at [MAX_COPIES] are reported by [label] as the covered share and the copies that
+ * reach the requested rate.
  *
  * A [FactoryProduction] belongs to exactly one row: a row is the occurrence, so the same recipe in
  * two rows is two independent values, not one identity that has to be tracked.

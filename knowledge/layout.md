@@ -401,18 +401,17 @@ trusting this paragraph. The `./gradlew check` gate is described in
   it was never feeding the splitter. Evidence:
   `aBeltBetweenATunnelOutputAndTheNextInputIsDropped`,
   `aNextRunInputMustCarryTheTunnelOutputsMaterial`,
-  `aBeltBeforeASplitterIsDroppedWhenItsFeederContinues`,
-  `theReportedSatelliteUrlCompactsItsTunnelRunRow`.
+  `aBeltBeforeASplitterIsDroppedWhenItsFeederContinues`.
 - **Two max-reach runs that meet end to end cannot be merged by growing them, so the lane is
-  re-laid once.** The splice above left the satellite battery/LDS lanes as `output 66 → input 67`
-  with both runs at the fast belt's reach (7). The stretcher has no budget left, and a corridor
-  cannot remove the end tiles, so rows 66/67 stayed. `UndergroundMerger` now re-lays the whole
-  chain: it keeps every tile a foreign entity stands on strictly inside a run, places the fewest
-  reach-sized runs centred on them, and surfaces the free outer tiles. In the satellite lane that
-  is one run `63→70` per column plus surface belts at 59–62 and 71–74; the freed rows 66/67 then
-  compact away (92→90 rows) and the four ends per column become two. The merge must stay one
-  decision per lane, before the stretch: doing it per run, after stretching, makes the two steps
-  undo each other. Evidence: `UndergroundMergerTest`, `theReportedSatelliteUrlCompactsItsTunnelRunRow`.
+  re-laid once.** The splice above left the original satellite battery/LDS lanes as
+  `output 66 → input 67` with both runs at the fast belt's reach (7). The stretcher has no budget
+  left, and a corridor cannot remove the end tiles, so rows 66/67 stayed. `UndergroundMerger` now
+  re-lays the whole chain: it keeps every tile a foreign entity stands on strictly inside a run,
+  places the fewest reach-sized runs centred on them, and surfaces the free outer tiles. The
+  original satellite lane became one run `63→70` per column plus surface belts at 59–62 and 71–74;
+  the freed rows 66/67 then compacted away (92→90 rows) and the four ends per column became two.
+  The merge must stay one decision per lane, before the stretch: doing it per run, after stretching,
+  makes the two steps undo each other. Evidence: `UndergroundMergerTest`.
 - **A buried entrance does not feed the tile it faces.** `validateMaterials`
   treated every conveyor as feeding the tile ahead, so an underground belt input
   looked like it side-loaded a belt standing above its tunnel span. In the reported

@@ -6,6 +6,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.band.buildable
 import de.bjrke.factorio.optimizer.common.blueprint.planning.band.directFeed
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlanResult
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.MACHINE_COUNT_EPSILON
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.MAX_ROW_BELTS
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.planLabel
 import de.bjrke.factorio.optimizer.common.core.model.Material
@@ -47,7 +48,8 @@ private const val MAX_CAPACITY_STEPS = 6
  * the machine budget shrinks the plan as well, so the material stays internal instead of falling
  * back onto a belt — otherwise the same recipe pair would shrink from a different baseline
  * depending on whether the band or its belt happened to be the limit. [BlueprintPlan.scale] then
- * holds the drawn scale and [BlueprintPlan.label] reports how many copies reach the requested rate.
+ * holds the drawn scale and [BlueprintPlan.label] reports any capacity or machine-cap shortfall and
+ * the copies needed to reach the requested rate.
  *
  * The rate checked here is the rate the plan must deliver — the target's requested rate and each
  * intermediate's consumer demand — limited by what the built rows can make. A row that makes more
@@ -151,13 +153,24 @@ private fun plannedPlan(
             else -> break
         }
     }
+    val capacityShare = (effective / scale).coerceAtMost(1.0)
+    val requestedTargetMachines = result.targetProduction.amount * scale
+    val placedTargetMachines =
+        feed.rows.sumOf { row -> row.machines.count { it == result.targetProduction } }
+    val machineShare =
+        if (placedTargetMachines < requestedTargetMachines - MACHINE_COUNT_EPSILON) {
+            placedTargetMachines / requestedTargetMachines
+        } else {
+            1.0
+        }
+    // The smaller share preserves capacity labels and adds target-row underbuild from the cap.
     return BlueprintPlanResult.Planned(
         BlueprintPlan(
             target = result.target,
             rows = feed.rows,
             sources = plannedSources(feed.rows),
             scale = effective,
-            label = planLabel(result.target, (effective / scale).coerceAtMost(1.0)),
+            label = planLabel(result.target, minOf(capacityShare, machineShare)),
         ),
     )
 }

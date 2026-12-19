@@ -21,14 +21,17 @@ import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertNonN
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertOneBeltSourcePerMaterial
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertUndergroundRunsAreStretched
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.layoutFromUrl
+import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.manhattanDist
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
+import de.bjrke.factorio.optimizer.common.fixtures.battery
 import de.bjrke.factorio.optimizer.common.fixtures.copperCable
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
 import de.bjrke.factorio.optimizer.common.fixtures.electricEngineUnit
 import de.bjrke.factorio.optimizer.common.fixtures.electronicCircuit
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
+import de.bjrke.factorio.optimizer.common.fixtures.lowDensityStructure
 import de.bjrke.factorio.optimizer.common.fixtures.recipes
 import de.bjrke.factorio.optimizer.common.fixtures.rocketSilo
 import de.bjrke.factorio.optimizer.common.fixtures.sulfuricAcid
@@ -554,7 +557,8 @@ class BlueprintLayoutUrlCompactionTest : BaseGameCtxTest() {
      * The rocket-silo row has five solid inputs plus its product, more belt rows than a row can
      * hold at one lane each. The row pairs two over-capacity inputs instead of dropping the product
      * belt (which used to leave the target without any output connector), and every belt route
-     * keeps its own tiles, so the layout compacts.
+     * keeps its own tiles, so the layout compacts. The raised machine cap makes the valid row 67
+     * tiles wide.
      */
     @Test
     fun theReportedRocketSiloUrlCompacts() {
@@ -565,7 +569,7 @@ class BlueprintLayoutUrlCompactionTest : BaseGameCtxTest() {
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(entities)) },
-            { assertTrue(width <= 52, "layout is still $width tiles wide") },
+            { assertTrue(width <= 67, "layout is still $width tiles wide") },
             { assertTrue(height <= 125, "layout is still $height rows tall") },
             { assertNoPlannedMaterialIsImported(layout.plan) },
             { assertContains(layout.plan.beltMaterials, rocketSilo) },
@@ -644,42 +648,40 @@ class BlueprintLayoutUrlCompactionTest : BaseGameCtxTest() {
      * rows tall while the seam and the tunnel stretch left that lone belt in place.
      */
     /**
-     * The reported satellite layout kept row 69: its battery and low-density-structure lanes sit
-     * between a tunnel exit and the next run's input, and its circuit lane feeds a splitter
-     * straight from a belt. Both splices are removable now. The two runs of each lane still met end
-     * to end at max reach; merging each pair into one run frees rows 66/67, so the layout drops
-     * from 95 to 90 rows and the merge itself loses four underground ends.
+     * The raised row cap changes the satellite geometry. Its battery and LDS lanes still join
+     * tunnel runs through plain belts, but foreign crossings now require two runs per lane. Pin
+     * those ends and the 70-row result; `UndergroundMergerTest` covers chains that one run can
+     * replace.
      */
     @Test
-    fun theReportedSatelliteUrlCompactsItsTunnelRunRow() {
+    fun theReportedSatelliteUrlCompactsAroundRequiredTunnelRuns() {
         val layout = layoutFromUrl("http://localhost:8080/#/1.0/satellite/L/1/1/50/-")
         val (_, height) = layout.dimension
-        val crossing =
-            layout.entities.filterIsInstance<UndergroundBeltEntity>().filter {
-                it.area.x in setOf(27, 28) && it.area.y in 60..70
-            }
-        val pairs =
-            listOf(27, 28).associateWith { column ->
-                crossing.filter { it.area.x == column }.sortedBy { it.area.y }
-            }
+        val ends =
+            layout.entities
+                .filterIsInstance<UndergroundBeltEntity>()
+                .filter { it.material == battery || it.material == lowDensityStructure }
+                .sortedWith(compareBy<UndergroundBeltEntity>({ it.area.y }, { it.area.x }))
+                .map { Triple(it.material, it.area.topLeft, it.io) }
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
-            { assertTrue(height <= 90, "layout is still $height rows tall") },
+            { assertTrue(height <= 70, "layout is still $height rows tall") },
             {
                 assertEquals(
-                    emptyList(),
-                    crossing.filter { it.area.y in 66..67 },
-                    "the old run ends still stand between the crossings",
+                    listOf(
+                        Triple(lowDensityStructure, Coordinate(57, 44), Io.INPUT),
+                        Triple(lowDensityStructure, Coordinate(57, 48), Io.OUTPUT),
+                        Triple(lowDensityStructure, Coordinate(57, 50), Io.INPUT),
+                        Triple(lowDensityStructure, Coordinate(57, 53), Io.OUTPUT),
+                        Triple(battery, Coordinate(26, 82), Io.OUTPUT),
+                        Triple(battery, Coordinate(33, 82), Io.INPUT),
+                        Triple(battery, Coordinate(36, 82), Io.OUTPUT),
+                        Triple(battery, Coordinate(43, 82), Io.INPUT),
+                    ),
+                    ends,
                 )
-            },
-            {
-                pairs.forEach { (_, ends) ->
-                    assertEquals(2, ends.size, "a lane is not one run across the crossings")
-                    assertEquals(Io.INPUT, ends.first().io)
-                    assertEquals(Io.OUTPUT, ends.last().io)
-                }
             },
         )
     }
