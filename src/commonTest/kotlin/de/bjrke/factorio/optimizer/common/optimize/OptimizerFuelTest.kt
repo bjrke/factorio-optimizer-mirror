@@ -65,6 +65,24 @@ class OptimizerFuelTest : BaseGameCtxTest() {
         assertEquals(0.072, smelted().ingredients.getValue(coal), TOLERANCE)
 
     @Test
+    fun fuelAlreadyUsedAsAnIngredientAddsToTheRecipeAmount() {
+        // Synthetic modded recipe: its own coal input must survive the furnace's fuel addition.
+        val recipe = ironPlateSmeltingRecipe.copy(ingredients = mapOf(coal to 1.0))
+        val catalog =
+            MachineCatalog(
+                ParsedRecipe(
+                    materials = listOf(ironPlate),
+                    recipes = listOf(recipe),
+                    fuelValues = fuels,
+                    gameCtx = gameCtx,
+                ),
+                setOf(Factory.STONE_FURNACE),
+            )
+
+        assertEquals(1.072, catalog.fuelled(recipe).ingredients.getValue(coal), TOLERANCE)
+    }
+
+    @Test
     fun aSteelFurnaceBurnsHalfTheFuelAtTwiceTheSpeed() =
         assertEquals(
             0.036,

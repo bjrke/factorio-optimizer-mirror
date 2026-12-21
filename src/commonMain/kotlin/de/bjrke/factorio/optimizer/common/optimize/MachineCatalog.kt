@@ -116,11 +116,15 @@ internal class MachineCatalog(
         return fuelledRecipes.getOrPut(recipe) {
             val energyPerCraft = energyUsageOf(factory) * recipe.time / speedOfFactory(factory)
             if (energyPerCraft <= 0.0) recipe
-            else
+            else {
+                val fuelAmount = energyPerCraft / fuel.value
                 recipe.copy(
                     ingredients =
-                        recipe.ingredients + (fuel.ingredient to energyPerCraft / fuel.value),
+                        recipe.ingredients +
+                            (fuel.ingredient to
+                                (recipe.ingredients[fuel.ingredient] ?: 0.0) + fuelAmount),
                 )
+            }
         }
     }
 
