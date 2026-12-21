@@ -2,6 +2,7 @@ package de.bjrke.factorio.optimizer.common.game.production
 
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.copperBacteria
+import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlateSmeltingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.spoilage
@@ -79,6 +80,33 @@ class RecipeParserTest : BaseGameCtxTest() {
                 """,
             ),
         )
+
+    @Test
+    fun parseProductivityExemptionsPerResult() {
+        val recipe =
+            parse(
+                    """
+                    {"recipe":{"exemptions":{
+                      "type":"recipe","name":"exemptions","categories":["crafting"],
+                      "results":[
+                        {"type":"item","name":"iron-plate","amount":2,"ignored_by_productivity":1},
+                        {"type":"item","name":"copper-plate","amount":4,"probability":0.5,"ignored_by_productivity":4}
+                      ]
+                    }}}
+                    """,
+                )
+                .single()
+
+        assertAll(
+            { assertEquals(mapOf(ironPlate to 2.0, copperPlate to 2.0), recipe.result) },
+            {
+                assertEquals(
+                    mapOf(ironPlate to 1.0, copperPlate to 2.0),
+                    recipe.ignoredByProductivity,
+                )
+            },
+        )
+    }
 
     @Test
     fun parseUraniumProcessing() {

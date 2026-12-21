@@ -4,6 +4,7 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
+import de.bjrke.factorio.optimizer.common.game.prototype.productivityAdjustedResult
 
 data class FactoryProduction(
     // the demanded material this recipe entry is labeled with; a recipe producing several needed
@@ -34,13 +35,11 @@ data class FactoryProduction(
 
     /**
      * Items of [material] one machine of this production makes per second. The productivity bonus
-     * counts: that is what a direct-fed consumer actually receives, so it belongs in the ratio.
+     * counts only for the part of the result not exempted by the recipe, so it belongs in the
+     * ratio.
      */
     internal fun outputPerMachine(material: Material = this.material) =
-        outputPerMachine(recipe.result[material] ?: 0.0)
-
-    /** Items per second one machine makes from [items] per craft, productivity included. */
-    internal fun outputPerMachine(items: Double) = items * rate * (1.0 + productivity)
+        recipe.recipe.productivityAdjustedResult(material, productivity) * rate
 
     /** Items per second one machine takes of [items] per craft. */
     internal fun inputPerMachine(items: Double) = items * rate

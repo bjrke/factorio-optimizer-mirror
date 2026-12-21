@@ -32,6 +32,7 @@ internal fun MaterialRegistry.recipePrototype(
     if (subgroupName == "fill-barrel") return null
 
     val result = recipeResults(element)
+    val ignoredByProductivity = recipeIgnoredByProductivity(element)
     if (result.isEmpty()) return null
 
     val categories = recipeCategories(element)
@@ -56,6 +57,7 @@ internal fun MaterialRegistry.recipePrototype(
         subgroup = subgroup(subgroupName),
         categories = categories,
         surfaceConditions = element.surfaceConditions(),
+        ignoredByProductivity = ignoredByProductivity,
     )
 }
 
@@ -73,6 +75,15 @@ private fun MaterialRegistry.recipeResults(element: JsonObject) = buildMap {
         val amount = entry.number("amount") ?: DEFAULT_AMOUNT
 
         put(Material(resultName), (amount + extraCountFraction) * resultProbability(entry))
+    }
+}
+
+/** The per-result amounts excluded from productivity, normalized like the result amounts. */
+private fun MaterialRegistry.recipeIgnoredByProductivity(element: JsonObject) = buildMap {
+    for (entry in element.objects("results")) {
+        val resultName = entry.string("name") ?: continue
+        val ignored = entry.number("ignored_by_productivity") ?: continue
+        if (ignored > 0.0) put(Material(resultName), ignored * resultProbability(entry))
     }
 }
 

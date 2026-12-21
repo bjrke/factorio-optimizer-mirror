@@ -21,6 +21,17 @@ the belted pass can still copy a production with its whole-machine amount; the c
 shares the recipe identity but differs in `amount`, and stays a distinct production
 value in its own row.
 
+## Productivity exemptions
+
+`Recipe.ignoredByProductivity` holds the per-result amount excluded from a productivity bonus, in
+the same expected-per-craft units as `result`. `productivityAdjustedResult` is the one adjustment
+used by both the LP (`MachineCatalog.outputRate`) and post-optimizer rates
+(`FactoryProduction.outputPerMachine`); an exempt portion is still produced, while only the rest
+receives the bonus. Row and inserter rates sum these adjusted rates per material rather than
+applying one bonus to a raw multi-material total. Evidence:
+`parseProductivityExemptionsPerResult`, `productivityExemptionSizesTheLpFromTheExemptResult`,
+`quantumProcessorHotFluoroketoneDoesNotReceiveProductivity`.
+
 ## Imports and extraction
 
 A material a map-extraction recipe supplies on the surface is never imported: `Optimizer` drops

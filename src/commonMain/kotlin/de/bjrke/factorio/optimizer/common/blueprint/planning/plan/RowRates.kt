@@ -74,8 +74,8 @@ internal fun rowBeltPacking(
 }
 
 internal fun outputRates(production: FactoryProduction) =
-    production.recipe.result.entries.map { (material, amount) ->
-        material to production.outputPerMachine(amount)
+    production.recipe.result.keys.map { material ->
+        material to production.outputPerMachine(material)
     }
 
 internal fun inputRates(production: FactoryProduction) =

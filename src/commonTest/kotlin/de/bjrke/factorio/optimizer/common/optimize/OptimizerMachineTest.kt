@@ -7,6 +7,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.copperCable
 import de.bjrke.factorio.optimizer.common.fixtures.copperCableRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
 import de.bjrke.factorio.optimizer.common.fixtures.factoryOf
+import de.bjrke.factorio.optimizer.common.fixtures.fluoroketoneHot
 import de.bjrke.factorio.optimizer.common.fixtures.gear
 import de.bjrke.factorio.optimizer.common.fixtures.heavyOil
 import de.bjrke.factorio.optimizer.common.fixtures.ironGearWheelRecipe
@@ -19,6 +20,8 @@ import de.bjrke.factorio.optimizer.common.fixtures.petroleum
 import de.bjrke.factorio.optimizer.common.fixtures.plasticBar
 import de.bjrke.factorio.optimizer.common.fixtures.plasticBarRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.production
+import de.bjrke.factorio.optimizer.common.fixtures.quantumProcessor
+import de.bjrke.factorio.optimizer.common.fixtures.quantumProcessorRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.solidFuel
 import de.bjrke.factorio.optimizer.common.fixtures.solidFuelFromLightOilRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.sulfuricAcid
@@ -231,6 +234,52 @@ class OptimizerMachineTest : BaseGameCtxTest() {
             { assertEquals(1.0, production.production(copperCable), TOLERANCE) },
             // the bonus does not change the input consumption: 2 / 0.5 = 4 plates/s per machine
             { assertEquals(1.0 / 3.0, production.consumption(copperPlate), TOLERANCE) },
+        )
+    }
+
+    @Test
+    fun productivityExemptionsApplyToEachResultIndependently() {
+        val quantum =
+            production(
+                quantumProcessorRecipe,
+                Factory.ELECTROMAGNETIC_PLANT,
+                material = quantumProcessor,
+            )
+        val partial =
+            production(
+                quantumProcessorRecipe.copy(
+                    result = mapOf(quantumProcessor to 2.0),
+                    time = 1.0,
+                    ignoredByProductivity = mapOf(quantumProcessor to 1.0),
+                ),
+                Factory.ELECTROMAGNETIC_PLANT,
+            )
+
+        assertAll(
+            { assertEquals(0.1, quantum.outputPerMachine(quantumProcessor), TOLERANCE) },
+            { assertEquals(1.0 / 3.0, quantum.outputPerMachine(fluoroketoneHot), TOLERANCE) },
+            { assertEquals(5.0, partial.outputPerMachine(quantumProcessor), TOLERANCE) },
+        )
+    }
+
+    @Test
+    fun productivityExemptionSizesTheLpFromTheExemptResult() {
+        val result =
+            Optimizer(
+                ParsedRecipe(emptyList(), listOf(quantumProcessorRecipe), gameCtx = gameCtx),
+                setOf(
+                    Factory.ELECTROMAGNETIC_PLANT,
+                    Factory.NO_FACTORY,
+                    Factory.SCIENCE_LAB,
+                ),
+            )[fluoroketoneHot]
+        val production = result.targetProduction
+
+        assertAll(
+            { assertEquals(Factory.ELECTROMAGNETIC_PLANT, production.factory) },
+            { assertEquals(3.0, production.amount, TOLERANCE) },
+            { assertEquals(1.0, production.production(fluoroketoneHot), TOLERANCE) },
+            { assertEquals(0.3, production.production(quantumProcessor), TOLERANCE) },
         )
     }
 }

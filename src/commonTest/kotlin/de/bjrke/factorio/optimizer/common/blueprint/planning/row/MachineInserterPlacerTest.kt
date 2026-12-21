@@ -23,6 +23,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.uranium238
 import de.bjrke.factorio.optimizer.common.fixtures.uraniumProcessingRecipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
+import de.bjrke.test.TOLERANCE
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
@@ -292,6 +293,32 @@ class MachineInserterPlacerTest : BaseGameCtxTest() {
             slot = slot,
             sideLoadsTurn = false,
         )
+
+    @Test
+    fun outputInsertersSumEachResultsProductivityAdjustedRate() {
+        val recipe =
+            uraniumProcessingRecipe.copy(
+                result = mapOf(uranium235 to 10.0, uranium238 to 10.0),
+                time = 1.0,
+                ignoredByProductivity = mapOf(uranium235 to 10.0),
+            )
+        val machine =
+            production(
+                recipe,
+                Factory.CENTRIFUGE,
+                material = uranium235,
+                speed = 1.0,
+                productivity = 1.0,
+            )
+        val placer = testPlacer()
+        val used = listOf(uranium235 to 10.0, uranium238 to 10.0)
+
+        assertEquals(
+            placer.logistics.beltInserterCount(30.0),
+            MachineInserterPlacer(placer, mutableListOf()).insertersFor(machine, Io.OUTPUT, used),
+            TOLERANCE,
+        )
+    }
 
     @Test
     fun theInserterPatternInterleavesTheLanesAndScalesThemToTheFreeColumns() =

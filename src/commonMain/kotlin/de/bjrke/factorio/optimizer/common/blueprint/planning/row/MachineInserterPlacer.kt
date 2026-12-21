@@ -162,8 +162,7 @@ internal class MachineInserterPlacer(
         val usedByBelt = belts.map { it to usedBy(it.first) }
         val amounts = usedByBelt.map { (beltAndSlotReach, used) ->
             val (belt) = beltAndSlotReach
-            beltAndSlotReach to
-                snapToWhole(insertersFor(production, belt.io, used.sumOf { it.second }))
+            beltAndSlotReach to snapToWhole(insertersFor(production, belt.io, used))
         }
 
         val pattern = inserterPattern(amounts, freeColumns.size)
@@ -191,12 +190,16 @@ internal class MachineInserterPlacer(
         }
     }
 
-    /** How many inserters one machine needs to pull [items] out of its lane. */
-    fun insertersFor(production: FactoryProduction, io: Io, items: Double) =
+    /** How many inserters one machine needs for the [used] materials on its lane. */
+    fun insertersFor(
+        production: FactoryProduction,
+        io: Io,
+        used: List<Pair<Material, Double>>,
+    ) =
         placer.logistics.beltInserterCount(
             when (io) {
-                Io.INPUT -> production.inputPerMachine(items)
-                Io.OUTPUT -> production.outputPerMachine(items)
+                Io.INPUT -> used.sumOf { (_, amount) -> production.inputPerMachine(amount) }
+                Io.OUTPUT -> used.sumOf { (material, _) -> production.outputPerMachine(material) }
             },
         )
 }

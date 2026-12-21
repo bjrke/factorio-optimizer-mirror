@@ -4,6 +4,7 @@ import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.biterEgg
 import de.bjrke.factorio.optimizer.common.fixtures.carbonicAsteroidChunk
 import de.bjrke.factorio.optimizer.common.fixtures.crudeOil
+import de.bjrke.factorio.optimizer.common.fixtures.fluoroketoneHot
 import de.bjrke.factorio.optimizer.common.fixtures.metallicAsteroidChunk
 import de.bjrke.factorio.optimizer.common.fixtures.oxideAsteroidChunk
 import de.bjrke.factorio.optimizer.common.fixtures.producers
@@ -17,6 +18,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.FactoryConfig
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
+import de.bjrke.test.TOLERANCE
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTable
 import kotlin.test.Test
@@ -72,6 +74,21 @@ class OptimizerSpaceTest : BaseGameCtxTest() {
         assertEquals(
             Factory.ELECTROMAGNETIC_PLANT,
             optimizer[quantumProcessor].production(quantumProcessor).factory,
+        )
+    }
+
+    @Test
+    fun quantumProcessorHotFluoroketoneDoesNotReceiveProductivity() {
+        val result =
+            Optimizer(forSurface(Surface.AQUILO), FactoryConfig(spaceAge = true).defaults)[
+                quantumProcessor,
+            ]
+        val production = result.targetProduction
+
+        assertAll(
+            { assertEquals(Factory.ELECTROMAGNETIC_PLANT, production.factory) },
+            { assertEquals(0.1, production.outputPerMachine(quantumProcessor), TOLERANCE) },
+            { assertEquals(1.0 / 3.0, production.outputPerMachine(fluoroketoneHot), TOLERANCE) },
         )
     }
 

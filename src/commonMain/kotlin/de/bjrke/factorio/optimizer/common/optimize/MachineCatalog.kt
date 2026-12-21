@@ -9,6 +9,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.biochamberFuel
 import de.bjrke.factorio.optimizer.common.game.prototype.burnerFuel
 import de.bjrke.factorio.optimizer.common.game.prototype.fluidPortsFit
 import de.bjrke.factorio.optimizer.common.game.prototype.nutrients
+import de.bjrke.factorio.optimizer.common.game.prototype.productivityAdjustedResult
 
 /**
  * The machine choice and rates for one parsed prototype set: which selected factory runs a recipe,
@@ -127,9 +128,10 @@ internal class MachineCatalog(
     fun inputRate(amount: Double, recipe: Recipe) = speedOf(recipe) * amount / recipe.time
 
     /**
-     * Units of [amount] produced per second by one machine running [recipe]; the machine's built-in
-     * productivity bonus increases the output without increasing the inputs.
+     * Units of [material] produced per second by one machine running [recipe]; the machine's
+     * built-in productivity bonus increases the eligible output without increasing the inputs.
      */
-    fun outputRate(amount: Double, recipe: Recipe) =
-        speedOf(recipe) * (1.0 + productivityOf(recipe)) * amount / recipe.time
+    fun outputRate(material: Material, recipe: Recipe) =
+        speedOf(recipe) * recipe.productivityAdjustedResult(material, productivityOf(recipe)) /
+            recipe.time
 }

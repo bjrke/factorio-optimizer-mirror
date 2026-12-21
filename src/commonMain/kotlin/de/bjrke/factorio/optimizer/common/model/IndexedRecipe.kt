@@ -56,6 +56,9 @@ private constructor(
     inline val surfaceConditions
         get() = recipe.surfaceConditions
 
+    inline val ignoredByProductivity
+        get() = recipe.ignoredByProductivity
+
     override fun equals(other: Any?) = other is IndexedRecipe && index == other.index
 
     override fun hashCode() = index.value

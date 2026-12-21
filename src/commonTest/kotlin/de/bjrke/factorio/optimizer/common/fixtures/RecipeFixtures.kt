@@ -371,6 +371,7 @@ val GameCtxTestMixin.quantumProcessorRecipe
             result = mapOf(quantumProcessor to 1.0, fluoroketoneHot to 5.0),
             time = 30.0,
             categories = setOf(Category.ELECTROMAGNETICS),
+            ignoredByProductivity = mapOf(fluoroketoneHot to 5.0),
             subgroup = Subgroup("aquilo-processes"),
             surfaceConditions =
                 listOf(SurfaceCondition(SurfaceProperty.PRESSURE, Int.MIN_VALUE..600)),

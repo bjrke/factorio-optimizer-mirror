@@ -313,7 +313,8 @@ class Optimizer(
                     if (column < recipeVariables) {
                         val recipe = recipes[column]
                         val production =
-                            recipe.result[material]?.let { machine.outputRate(it, recipe) } ?: 0.0
+                            recipe.result[material]?.let { machine.outputRate(material, recipe) }
+                                ?: 0.0
                         val consumption =
                             recipe.ingredients[material]?.let { machine.inputRate(it, recipe) }
                                 ?: 0.0

@@ -109,7 +109,22 @@ data class Recipe(
     val categories: Set<Category>,
     val subgroup: Subgroup = Subgroup(),
     val surfaceConditions: List<SurfaceCondition> = emptyList(),
+    /**
+     * The amount of each result excluded from productivity bonuses, in the same expected-per-craft
+     * units as [result]. An absent entry means the whole result is eligible for the bonus.
+     */
+    val ignoredByProductivity: Map<Material, Double> = emptyMap(),
 )
+
+/**
+ * The amount of [material] one craft yields after applying [productivity]. A result can exempt part
+ * of its yield from the bonus; the exempt portion is still produced.
+ */
+fun Recipe.productivityAdjustedResult(material: Material, productivity: Double): Double {
+    val amount = result[material] ?: return 0.0
+    val ignored = ignoredByProductivity[material] ?: 0.0
+    return amount + (amount - ignored).coerceAtLeast(0.0) * productivity
+}
 
 /**
  * Whether this recipe empties a barrel: its `empty-barrel` subgroup turns one filled barrel back

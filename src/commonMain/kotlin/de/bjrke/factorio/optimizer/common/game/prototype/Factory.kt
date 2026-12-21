@@ -21,10 +21,11 @@ enum class FactoryFuel {
 
 /**
  * The curated stats and gating flags of a [Factory]. [productivity] is the machine's built-in
- * productivity bonus (its output is multiplied by `1 + productivity` without consuming more
- * ingredients). [preferred] marks the Space Age speciality machines that should be used whenever
- * they can run a recipe, even without a bonus (the cryogenic plant). These values are curated
- * fallbacks; the optimizer prefers the stats derived from the prototype dump (see [MachineStats]).
+ * productivity bonus (eligible output is multiplied by `1 + productivity` without consuming more
+ * ingredients; [Recipe.ignoredByProductivity] exempts part of a result). [preferred] marks the
+ * Space Age speciality machines that should be used whenever they can run a recipe, even without a
+ * bonus (the cryogenic plant). These values are curated fallbacks; the optimizer prefers the stats
+ * derived from the prototype dump (see [MachineStats]).
  *
  * [outputsDirectly] marks machines that place their product straight onto a belt (the mining drills
  * and the recycler): they need no output inserter. [stacksOnBelt] marks the subset that also builds
