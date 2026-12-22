@@ -37,6 +37,19 @@ class OptimizationResultInteractionTest :
     }
 
     @Test
+    fun clickingAZeroAmountIconDoesNotNormalize() {
+        val result =
+            optimizationResult(
+                production(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1, amount = 0.0),
+            )
+        renderResult(result)
+
+        fireEvent.click(screen.getByTitle(Factory.ASSEMBLING_MACHINE_1.identifier))
+
+        assertEquals(emptyList(), normalizedTo)
+    }
+
+    @Test
     fun middleClickingAnIngredientIconSelectsThatMaterial() {
         renderResult(optimizationResult(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1))
 

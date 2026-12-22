@@ -191,7 +191,9 @@ private fun ChildrenBuilder.amountIcon(
 ) {
     a {
         css { marginRight = 1.ch }
-        onClick = { props.changeNormalizeTo(amount) }
+        if (amount > 0.0) {
+            onClick = { props.changeNormalizeTo(amount) }
+        }
         if (material != null) {
             // a middle click selects the material and must not start the browser's autoscroll
             onMouseDown = {
