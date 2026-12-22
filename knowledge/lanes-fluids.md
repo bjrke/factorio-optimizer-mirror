@@ -111,9 +111,9 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   port, which may give the other result) and uses the same A* path;
   a blocked output port is reported instead of left as a stub, while a source such as the offshore
   pump has no port table and is skipped. The finished layout is validated again:
-  `LayoutValidationFluid.kt` requires every network to end at a source, a machine output or a drain,
-  and `LayoutValidationPorts.kt` checks that every fluid port of a plan machine holds a pipe, with
-  the port tile as the issue's area.
+  `LayoutValidationFluid.kt` requires every same-material network to end at a source, a machine
+  output or a drain, and `LayoutValidationPorts.kt` checks that every fluid port of a plan machine
+  holds a pipe carrying the recipe's fluid, with the port tile as the issue's area.
 - `blueprint/placing/plumbing/FluidOutputColumn.kt` — puts every unreused drain on the shared
   output column east of the factory and routes a drain whose straight run is blocked;
   `FluidRouting.kt` holds the free-tile predicate and the start-and-route helpers it shares
@@ -369,6 +369,12 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   to the feed on the row's east side. Evidence:
   `aFluidThatIsBothInputAndOutputJoinsItsTwoLanes` in
   `BlueprintFluidLaneLinkTest`, and `heavy-oil --planet=vulcanus` in the CLI.
+- **Fluid validation compares materials, not just occupied tiles.** `validateFluidPorts` requires
+  the plumbing on a port to carry the recipe's fluid; a wrong-fluid pipe remains an error even when
+  a touching neighbour could connect directly. `validateFluidNetworks` joins only mutual links
+  between equal materials and registers a machine output as a source for the fluid on its port, so
+  adjacent fluids cannot lend each other a source. Evidence: `aPipeCarryingAnotherFluidDoesNotFillAPort`,
+  `adjacentFluidsDoNotShareASource`, `aMachineOutputDoesNotSourceAnotherFluid`.
 - **A pipe-to-ground's blueprint `direction` is the side its surface pipe attaches
   on, not the run's travel direction.** `LayoutEntity.facingDirection` returns
   `PipeToGroundEntity.mouth`, and the entity JSON writer (`BlueprintEntityJson.kt`)

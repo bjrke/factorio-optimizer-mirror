@@ -10,8 +10,10 @@ import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.area
 import de.bjrke.factorio.optimizer.common.core.model.areaTile
+import de.bjrke.factorio.optimizer.common.core.model.east
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.crudeOil
+import de.bjrke.factorio.optimizer.common.fixtures.lubricant
 import de.bjrke.factorio.optimizer.common.fixtures.water
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
@@ -82,6 +84,24 @@ class LayoutValidationFluidTest : BaseGameCtxTest() {
     }
 
     @Test
+    fun adjacentFluidsDoNotShareASource() {
+        val crude = PipeEntity(areaTile(2, 0), "pipe", crudeOil)
+        val errors = mutableListOf<LayoutIssue>()
+
+        validateFluidNetworks(listOf(source(0, 0), pipe(1, 0), crude), errors)
+
+        assertEquals(
+            listOf(
+                LayoutIssue(
+                    "crude-oil network without a source, producer or drain at (2,0)",
+                    Area(2, 0, 1, 1),
+                ),
+            ),
+            errors,
+        )
+    }
+
+    @Test
     fun aMachineOutputIsAProducer() {
         val machine = MachineEntity(Factory.CHEMICAL_PLANT, Area(0, 0, 3, 3), "lubricant")
         val port =
@@ -89,8 +109,41 @@ class LayoutValidationFluidTest : BaseGameCtxTest() {
                 Io.OUTPUT in it.flow.io
             }
         val entities: List<LayoutEntity> =
-            listOf(machine, PipeEntity((machine.area.topLeft + port.tile).area(), "pipe", water))
+            listOf(
+                machine,
+                PipeEntity((machine.area.topLeft + port.tile).area(), "pipe", lubricant),
+            )
 
         assertEquals(emptyList(), validateLayout(entities))
+    }
+
+    @Test
+    fun aMachineOutputDoesNotSourceAnotherFluid() {
+        val machine = MachineEntity(Factory.CHEMICAL_PLANT, Area(0, 0, 3, 3), "lubricant")
+        val port =
+            prototypeFluidPorts(machine.factory, machine.direction, machine.mirror).first {
+                Io.OUTPUT in it.flow.io
+            }
+        val output = machine.area.topLeft + port.tile
+        val foreign = output.east()
+        val entities: List<LayoutEntity> =
+            listOf(
+                machine,
+                PipeEntity(output.area(), "pipe", water),
+                PipeEntity(foreign.area(), "pipe", crudeOil),
+            )
+        val errors = mutableListOf<LayoutIssue>()
+
+        validateFluidNetworks(entities, errors)
+
+        assertEquals(
+            listOf(
+                LayoutIssue(
+                    "crude-oil network without a source, producer or drain at $foreign",
+                    foreign.area(),
+                ),
+            ),
+            errors,
+        )
     }
 }

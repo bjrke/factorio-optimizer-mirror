@@ -36,15 +36,21 @@ internal fun validateFluidNetworks(entities: List<LayoutEntity>, errors: Mutable
     val plumbing = entities.filterIsInstance<Plumbing>().associateBy { it.area.topLeft }
     if (plumbing.isEmpty()) return
 
-    // only mutual links count: a pipe beside a pipe-to-ground's flank does not connect
+    // only mutual, same-fluid links count: a pipe beside a pipe-to-ground's flank does not connect
     val adjacency =
         plumbing.keys.associateWith { tile ->
-            pipeLinks(tile, plumbing).filter { pipeLinks(it, plumbing).contains(tile) }.toSet()
+            val material = plumbing.getValue(tile).material
+            pipeLinks(tile, plumbing)
+                .filter { other ->
+                    plumbing.getValue(other).material == material &&
+                        pipeLinks(other, plumbing).contains(tile)
+                }
+                .toSet()
         }
     val components = connectedComponents(plumbing.keys) { adjacency.getValue(it) }
     val componentOf =
         components.withIndex().flatMap { (index, tiles) -> tiles.map { it to index } }.toMap()
-    val terminals = fluidTerminals(entities)
+    val terminals = fluidTerminals(entities, plumbing)
 
     for ((material, pipes) in plumbing.values.groupBy { it.material }) {
         for (part in pipes.map { componentOf.getValue(it.area.topLeft) }.distinct()) {
@@ -75,10 +81,13 @@ private class FluidTerminals(
 /**
  * The external connections a fluid network may end at. A source is a cheat infinity pipe or the
  * input end of the source tunnel next to a fluid signal marker; a drain sink is an unfiltered
- * infinity pipe, and a machine output port supplies whatever fluid leaves the machine there. A
- * network that reaches none of these has nothing to fill it and would stall its consumers.
+ * infinity pipe, and a machine output port supplies the fluid in the pipe on that port. A network
+ * that reaches none of these has nothing to fill it and would stall its consumers.
  */
-private fun fluidTerminals(entities: List<LayoutEntity>): FluidTerminals {
+private fun fluidTerminals(
+    entities: List<LayoutEntity>,
+    plumbing: Map<Coordinate, Plumbing>,
+): FluidTerminals {
     val tiles = mutableSetOf<Coordinate>()
     val sources = mutableSetOf<Pair<Coordinate, Material>>()
     entities.filterIsInstance<InfinityPipeEntity>().forEach { pipe ->
@@ -102,7 +111,10 @@ private fun fluidTerminals(entities: List<LayoutEntity>): FluidTerminals {
     for (machine in entities.filterIsInstance<MachineEntity>()) {
         prototypeFluidPorts(machine.factory, machine.direction, machine.mirror)
             .filter { Io.OUTPUT in it.flow.io }
-            .forEach { tiles += machine.area.topLeft + it.tile }
+            .forEach { port ->
+                val tile = machine.area.topLeft + port.tile
+                plumbing[tile]?.let { sources += tile to it.material }
+            }
     }
     return FluidTerminals(tiles, sources)
 }

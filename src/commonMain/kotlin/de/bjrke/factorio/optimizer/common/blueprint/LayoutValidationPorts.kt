@@ -17,10 +17,10 @@ import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import kotlin.math.abs
 
 /**
- * Every fluid port a machine's recipe uses must hold a pipe. A lane the layout could not place and
- * a drain it could not route are reported as failures, but a port no pass reaches would leave the
- * machine silently stalled (a fluid output whose tank fills stops the machine), so the finished
- * layout is checked as well.
+ * Every fluid port a machine's recipe uses must hold a pipe carrying that fluid. A lane the layout
+ * could not place and a drain it could not route are reported as failures, but a port no pass
+ * reaches would leave the machine silently stalled (a fluid output whose tank fills stops the
+ * machine), so the finished layout is checked as well.
  *
  * The used ports are the recipe's fluids assigned in order, the way `RowFluidLane` assigns them:
  * the i-th fluid input takes the i-th table input port, the i-th fluid result the i-th output port.
@@ -32,7 +32,7 @@ internal fun validateFluidPorts(
     plan: BlueprintPlan,
     entities: List<LayoutEntity>,
 ): List<LayoutIssue> {
-    val plumbing = entities.filterIsInstance<Plumbing>().mapTo(mutableSetOf()) { it.area.topLeft }
+    val plumbing = entities.filterIsInstance<Plumbing>().associateBy { it.area.topLeft }
     val machines = entities.filterIsInstance<MachineEntity>()
     val productions = plan.rows.flatMap { it.machines }.associateBy { it.factory to it.recipe.name }
 
@@ -62,16 +62,11 @@ internal fun validateFluidPorts(
                     candidates.getOrNull(index)
                 }
             val tile = port?.let { machine.area.topLeft + it.tile } ?: return@mapNotNull null
-            if (tile in plumbing) return@mapNotNull null
+            val pipe = plumbing[tile]
+            if (pipe?.material == material) return@mapNotNull null
             if (
-                io == Io.OUTPUT &&
-                    connectsToNeighbour(machine, tile, material, machines, productions)
-            ) {
-                return@mapNotNull null
-            }
-            if (
-                io == Io.INPUT &&
-                    connectsToChainedNeighbour(machine, tile, material, machines, productions)
+                pipe == null &&
+                    machine.hasDirectConnection(tile, material, io, machines, productions)
             ) {
                 return@mapNotNull null
             }
@@ -79,6 +74,19 @@ internal fun validateFluidPorts(
         }
     }
 }
+
+/** A touching matching port needs no pipe, for either an output or a chained input. */
+private fun MachineEntity.hasDirectConnection(
+    tile: Coordinate,
+    material: Material,
+    io: Io,
+    machines: List<MachineEntity>,
+    productions: Map<Pair<Factory, String>, FactoryProduction>,
+): Boolean =
+    when (io) {
+        Io.OUTPUT -> connectsToNeighbour(this, tile, material, machines, productions)
+        Io.INPUT -> connectsToChainedNeighbour(this, tile, material, machines, productions)
+    }
 
 /**
  * A [Factory.chainedFluid] machine's side input is fed by a touching neighbour of the same kind
