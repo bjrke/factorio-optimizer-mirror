@@ -51,12 +51,12 @@ internal class CompactionPass(
             val chosen = nextCorridor(vertical, horizontal, preferVertical) ?: return
             // a rejected corridor also hands the next pass to the other orientation
             preferVertical = chosen.orientation == SeamOrientation.HORIZONTAL
-            val saved = placer.placed.toList()
+            val saved = placer.snapshot
             placer.replaceAll(chosen.entities)
             // a corridor can expose a longer underground run; grow it again before the next one
             UndergroundStretcher(placer).stretchAll()
             if (validateLayout(placer.placed).isNotEmpty()) {
-                placer.replaceAll(saved)
+                placer.restore(saved)
                 val rejected =
                     if (chosen.orientation == SeamOrientation.VERTICAL) rejectedVertical
                     else rejectedHorizontal

@@ -28,6 +28,29 @@ internal const val PIPE_UNDERGROUND_RANGE = 10
 internal const val IMPORT_FEED = 22
 
 /**
+ * A point-in-time board copy for rolling back a failed stage. Unlike an entity-only rebuild, this
+ * includes the per-tile and row reservations that later routing and compaction stages read.
+ */
+internal class LayoutSnapshot
+internal constructor(
+    internal val placed: List<LayoutEntity>,
+    private val reserved: BooleanArray,
+    private val reservedFor: Array<Material?>,
+    private val rowFromX: IntArray,
+    private val rowMaterials: Array<Material?>,
+) {
+    internal fun copyTilesInto(targetReserved: BooleanArray, targetReservedFor: Array<Material?>) {
+        reserved.copyInto(targetReserved)
+        reservedFor.copyInto(targetReservedFor)
+    }
+
+    internal fun copyRowsInto(targetFromX: IntArray, targetMaterials: Array<Material?>) {
+        rowFromX.copyInto(targetFromX)
+        rowMaterials.copyInto(targetMaterials)
+    }
+}
+
+/**
  * The one editing surface over a layout: the tile grid, its read/write primitives and the entity
  * kind vocabulary that needs the selected prototypes.
  *
@@ -102,7 +125,20 @@ internal class LayoutPlacer(
     /** Removes the entity covering [tile], if any, from the placed entities and the grid. */
     fun removeAt(tile: Coordinate) = board.removeAt(tile)
 
-    /** Replaces the whole layout and rebuilds the tile grid and tunnel marks from the entities. */
+    /** A new point-in-time copy, including every reservation, for a failed-stage rollback. */
+    val snapshot: LayoutSnapshot
+        get() = board.snapshot()
+
+    /** Restores [snapshot] exactly, including reservations and tunnel marks. */
+    fun restore(snapshot: LayoutSnapshot) {
+        board.restore(snapshot)
+        rebuildTunnels()
+    }
+
+    /**
+     * Replaces the whole layout and rebuilds the tile grid and tunnel marks from the entities.
+     * Per-tile reservations are dropped; rollback must use [snapshot] and [restore] instead.
+     */
     fun replaceAll(entities: List<LayoutEntity>) {
         board.clear()
         entities.forEach(board::place)
@@ -221,6 +257,19 @@ private class LayoutBoard(
         minY = Int.MAX_VALUE
         endY = Int.MIN_VALUE
     }
+
+    fun snapshot(): LayoutSnapshot {
+        val (reserved, reservedFor) = tiles.reservedArrays()
+        val (rowFromX, rowMaterials) = rowReservations.reservationArrays()
+        return LayoutSnapshot(placed.toList(), reserved, reservedFor, rowFromX, rowMaterials)
+    }
+
+    fun restore(snapshot: LayoutSnapshot) {
+        clear()
+        snapshot.placed.forEach(::place)
+        tiles.restore(snapshot)
+        rowReservations.restore(snapshot)
+    }
 }
 
 /**
@@ -278,6 +327,10 @@ private class TileGrid(private val width: Int, private val height: Int) {
         reserved.fill(false)
         reservedFor.fill(null)
     }
+
+    fun reservedArrays() = reserved.copyOf() to reservedFor.copyOf()
+
+    fun restore(snapshot: LayoutSnapshot) = snapshot.copyTilesInto(reserved, reservedFor)
 }
 
 /**
@@ -304,6 +357,10 @@ private class RowReservations(private val height: Int) {
         fromX.fill(NO_SECTION)
         materials.fill(null)
     }
+
+    fun reservationArrays() = fromX.copyOf() to materials.copyOf()
+
+    fun restore(snapshot: LayoutSnapshot) = snapshot.copyRowsInto(fromX, materials)
 
     private companion object {
         const val NO_SECTION = Int.MAX_VALUE

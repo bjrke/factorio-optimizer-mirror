@@ -20,9 +20,12 @@ import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.testPlacer
+import de.bjrke.test.assertAll
 import de.bjrke.test.assertTable
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 private const val ROW = 10
 private const val FEED_COLUMN = 30
@@ -203,5 +206,29 @@ class ImportTrimmerTest : BaseGameCtxTest() {
         fixture.trim()
 
         assertEquals(FOREIGN_COLUMN, fixture.column())
+    }
+
+    @Test
+    fun aFailedTrimRestoresTileReservations() {
+        val fixture = importFixture()
+        val blocking = Coordinate(FEED_COLUMN + 1, ROW + 1)
+        val approach = Coordinate(FEED_COLUMN + 2, ROW + 1)
+        fixture.placer.reserve(blocking, copperPlate)
+        fixture.placer.reserve(approach, ironPlate, approach = true)
+        val overlap = Coordinate(FEED_COLUMN + 5, ROW + 5)
+        fixture.placer.placeBelt(overlap, ironPlate, EAST)
+        fixture.placer.placeBelt(overlap, copperPlate, EAST)
+
+        fixture.trim()
+
+        assertAll(
+            { assertEquals(IMPORT_FEED, fixture.column()) },
+            { assertTrue(fixture.placer.isReserved(blocking.x, blocking.y)) },
+            {
+                assertEquals(copperPlate, fixture.placer.reservedMaterialAt(blocking.x, blocking.y))
+            },
+            { assertFalse(fixture.placer.isReserved(approach.x, approach.y)) },
+            { assertEquals(ironPlate, fixture.placer.reservedMaterialAt(approach.x, approach.y)) },
+        )
     }
 }

@@ -146,6 +146,33 @@ class LayoutPlacerTest : BaseGameCtxTest() {
         )
     }
 
+    @Test
+    fun restoringASnapshotRestoresTileAndRowReservations() {
+        val placer = testPlacer()
+        val blocking = Coordinate(2, 2)
+        val approach = Coordinate(3, 2)
+        val transient = Coordinate(4, 4)
+        placer.reserve(blocking, crudeOil)
+        placer.reserve(approach, crudeOil, approach = true)
+        placer.reserveRow(y = 5, fromX = 10, material = crudeOil)
+        val snapshot = placer.snapshot
+        placer.reserve(transient, crudeOil)
+        placer.clearRowReservations()
+
+        placer.restore(snapshot)
+
+        assertAll(
+            { assertTrue(placer.isReserved(blocking)) },
+            { assertEquals(crudeOil, placer.reservedMaterialAt(blocking)) },
+            { assertFalse(placer.isReserved(approach)) },
+            { assertEquals(crudeOil, placer.reservedMaterialAt(approach)) },
+            { assertTrue(placer.isReserved(Coordinate(10, 5))) },
+            { assertEquals(crudeOil, placer.reservedMaterialAt(Coordinate(10, 5))) },
+            { assertFalse(placer.isReserved(transient)) },
+            { assertNull(placer.reservedMaterialAt(transient)) },
+        )
+    }
+
     /** A pole's wired copy replaces the placed one, so every tile query must return the copy. */
     @Test
     fun replacingAnEntityUpdatesTheTileQuery() {

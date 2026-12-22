@@ -3,9 +3,9 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.routing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
+import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutSnapshot
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltLikeEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.fluidSourceTiles
@@ -108,7 +108,7 @@ internal class ImportTrimmer(
      * The board, fluid source positions and pins the trim restores when it cannot move together.
      */
     private class Snapshot(
-        val placed: List<LayoutEntity>,
+        val board: LayoutSnapshot,
         val sources: List<Pair<FluidFeed, Coordinate>>,
         val compactionWestBound: Int,
         val pinned: Set<Coordinate>,
@@ -116,14 +116,14 @@ internal class ImportTrimmer(
 
     private fun snapshot() =
         Snapshot(
-            placer.placed.toList(),
+            placer.snapshot,
             imports.fluidFeeds.map { it to it.source },
             imports.compactionWestBound,
             imports.pinnedImportTiles.toSet(),
         )
 
     private fun restore(before: Snapshot) {
-        placer.replaceAll(before.placed)
+        placer.restore(before.board)
         for ((feed, source) in before.sources) feed.source = source
         imports.compactionWestBound = before.compactionWestBound
         imports.pinnedImportTiles.clear()
@@ -136,7 +136,7 @@ internal class ImportTrimmer(
      */
     private fun trimSolid(feeds: List<ImportFeed>, common: Int): Boolean {
         val width = connector.width
-        val saved = placer.placed.toList()
+        val saved = placer.snapshot
         for (feed in feeds) {
             val (sx, sy) = feed.start
             for (x in (sx - width) until common) {
@@ -146,7 +146,7 @@ internal class ImportTrimmer(
             placer.reserve(Coordinate(common, sy), feed.material)
         }
         if (validateLayout(placer.placed).isEmpty()) return true
-        placer.replaceAll(saved)
+        placer.restore(saved)
         return false
     }
 

@@ -55,11 +55,11 @@ internal class FluidFeedLinker(
             pin(feed, markerEast)
             return true
         }
-        val saved = placer.placed.toList()
+        val saved = placer.snapshot
         removeSource(feed)
         placeSource(feed, markerEast)
         if (validateLayout(placer.placed).isNotEmpty()) {
-            placer.replaceAll(saved)
+            placer.restore(saved)
             return false
         }
         feed.source = Coordinate(markerEast, feed.row)

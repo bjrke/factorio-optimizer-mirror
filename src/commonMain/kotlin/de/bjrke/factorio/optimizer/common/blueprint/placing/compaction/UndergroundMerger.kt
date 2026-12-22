@@ -252,11 +252,11 @@ private class ChainWriter(
 
     fun write(): Boolean {
         if (!targetsAreFree()) return false
-        val saved = placer.placed.toList()
+        val saved = placer.snapshot
         removeLane()
         placeReplacement()
         val valid = validateLayout(placer.placed).isEmpty()
-        if (!valid) placer.replaceAll(saved)
+        if (!valid) placer.restore(saved)
         return valid
     }
 

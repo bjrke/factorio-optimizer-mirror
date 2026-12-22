@@ -279,6 +279,12 @@ trusting this paragraph. The `./gradlew check` gate is described in
   range and fluid temperatures from `LogisticsCalculator` — so a placement helper takes the placer,
   not a board-level config value. The tunnel index stores the belt/pipe kind as a boolean; pass
   `material.isFluid`, never a prototype name, to `hasTunnel`/`markTunnel`.
+- **Rollback must restore reservations, not just entities.** `LayoutPlacer.replaceAll` intentionally
+  drops per-tile reservations when compaction applies shifted entities. Failed trim, link, merge and
+  compaction attempts use `LayoutPlacer.snapshot`/`restore`, which also restores approach materials
+  and row reservations; otherwise later routes can cross tiles reserved by `prepareDeliveries`.
+  Evidence: `aFailedTrimRestoresTileReservations`,
+  `restoringASnapshotRestoresTileAndRowReservations`.
 - **One failure skips the import trim and compaction.** `rowLayout` keeps a failing layout in the
   coordinates its issues were found in (`canOptimize = failures.isEmpty()`), because the trim and
   the compaction move the tiles the issue areas name. A report-only fluid failure (a missing lane, a
