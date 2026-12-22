@@ -267,3 +267,13 @@ whenever they apply.
   `../icons/<name>.png` keeps karma from logging a 404 for a picture the bake has
   not produced. Real sprites are covered by the JVM-side render and the
   `updateSprites` fixtures, not by asserting generated files in `jsTest`.
+- **`matchRoutes` does not predict the live render's params.** Probing
+  `createAppRouter(history).matchRoutes(path)` reported the catch-all with every
+  param `undefined` for `/4.5/processing-unit//1/1/10/`, while the rendered app
+  (memory history + `RouterProvider`) passed through several matches — catch-all,
+  then a route with `selection="1"` — before settling: empty segments make later
+  values slide into earlier params or fall back to a shorter route, and no probed
+  URL ever yielded a literally empty `selection` param. Test route parsing by
+  rendering and reading `useParams`, and wait for the render to settle; an initial
+  load can render two or three different param sets. (Verified 2026-12-22 with a
+  throwaway jsBrowserTest probe; the probe is not committed.)

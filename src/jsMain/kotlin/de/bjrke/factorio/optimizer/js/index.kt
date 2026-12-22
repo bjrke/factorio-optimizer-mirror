@@ -11,6 +11,7 @@ import de.bjrke.factorio.optimizer.common.game.production.RecipeLoader
 import de.bjrke.factorio.optimizer.common.game.production.normalizeTargetFromUrl
 import de.bjrke.factorio.optimizer.common.game.production.normalizeTargetToUrl
 import de.bjrke.factorio.optimizer.common.game.prototype.BeltTier
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.FactoryConfig
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculatorSelection
@@ -70,6 +71,23 @@ internal fun MaterialRegistry.urlTarget(name: String?): Material {
     return existing(targetName) ?: error("Unknown material '$targetName'")
 }
 
+/**
+ * The memo key of the web optimizer: its whole configuration except the target, which the result
+ * cache looks up separately. Built from the parsed values, not the raw selection string, so two URL
+ * forms that parse to different game versions or factory sets never share a cached optimizer —
+ * materials are reference-equal per registry, so a stale optimizer would plan with the other game's
+ * materials.
+ */
+internal fun optimizerCacheKey(
+    spaceAge: Boolean,
+    surface: Surface,
+    factories: Set<Factory>,
+    intermediateLimit: Int,
+    excludedMaterials: Set<Material>,
+): String =
+    "$spaceAge/$surface/${factories.sorted().joinToString(",") { it.name }}/$intermediateLimit/" +
+        excludedMaterials.map { it.name }.sorted().joinToString(",")
+
 class FactorioOptimizerProps {
     private val params = useParams()
     private val navigate = useNavigate()
@@ -91,12 +109,16 @@ class FactorioOptimizerProps {
         materialRegistry.excludedMaterialsFromUrl(params[ParamName("excluded")]) -
             parsedRecipes.nonExcludableMaterials
 
-    // the limit and the exclusions are part of the optimizer's configuration, so changing either
-    // drops its result cache; a target change reuses it
+    // a target change reuses the result cache; every other configuration input drops it
     val optimizer =
         useMemo(
-            "${selection.orEmpty()}/$intermediateLimit/" +
-                excludedMaterials.map { it.name }.sorted().joinToString(","),
+            optimizerCacheKey(
+                spaceAgeEnabled,
+                surface,
+                factories,
+                intermediateLimit,
+                excludedMaterials,
+            ),
         ) {
             Optimizer(parsedRecipes, factories, intermediateLimit, excludedMaterials)
         }
