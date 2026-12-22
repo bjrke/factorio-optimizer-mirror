@@ -171,6 +171,10 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
 - **Never shorten, paraphrase or retype a body to fit the line limit.** Wrap the
   text that belongs there; when correcting a message, preserve its wording
   exactly and change only the line breaks.
+- **Write and review the message before committing.** For a direct commit, use
+  only `git commit -F-` with a quoted heredoc (`<<'EOF'`). Put the headline, one
+  blank line, and body lines wrapped at word boundaries directly in the heredoc;
+  review those exact lines against the limits above before running the command.
 - **Never amend, rebase or otherwise rewrite an existing commit.** History
   changes are the user's decision and happen only when they ask, normally via
   `/squash`. If a commit message is wrong, report it; do not fix it by rewriting
