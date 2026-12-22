@@ -89,11 +89,13 @@ unequal, and an index is only meaningful in its own universe. The constructor an
 private and the factory needs the `MaterialCreation` opt-in, so a construction outside
 `MaterialRegistry` is a compile error. Production parses the dump into a registry built from
 `data.raw.fluid`; each test suite builds a `GameContext` per scenario. A registry handed to the
-parser must already agree with the dump about which materials are fluids: the parse rejects a
-disagreement instead of reclassifying one.
+parser must already agree with the dump about which materials are fluids: a throwaway parse checks
+that classification before the caller's registry changes, and a disagreement is rejected instead of
+reclassified. Optimizers and entry points look up existing materials; `ParsedRecipe` owns pseudo
+materials eagerly, so optimization and rejected inputs do not mutate the registry.
 
 **See.** `core/model/Material.kt`, `game/context/{MaterialRegistry,GameContext}.kt`,
-`game/prototype/Recipe.kt`.
+`game/prototype/Recipe.kt`, `game/production/recipeParser.kt`, `optimize/MachineCatalog.kt`.
 
 ## 2026-11-13 — An unproducible target is refused, not hidden from the picker
 

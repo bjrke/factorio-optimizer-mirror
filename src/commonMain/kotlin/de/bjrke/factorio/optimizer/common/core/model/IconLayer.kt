@@ -21,7 +21,7 @@ private fun iconName(s: String) =
         // the recipe auto-derives its icon from the hot fluid it produces
         "fluoroketone" -> "fluoroketone-hot"
         // the biochamber's pseudo fuel stands for the real nutrient item
-        "nutrients-fuel" -> "nutrients"
+        BIOCHAMBER_FUEL_NAME -> "nutrients"
         // the synthetic steam conversions have no prototype icon; show the steam they make
         "steam-boiling",
         "steam-heating" -> "steam"

@@ -1,5 +1,8 @@
 package de.bjrke.factorio.optimizer.common.core.model
 
+/** The registry name of the biochamber's pseudo nutrient fuel. */
+internal const val BIOCHAMBER_FUEL_NAME = "nutrients-fuel"
+
 /**
  * Marks the only way to create a [Material]: the factory its run's registry calls.
  *

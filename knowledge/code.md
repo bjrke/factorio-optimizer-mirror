@@ -27,8 +27,9 @@ CLI (JVM) from one shared core.
     `game.prototype` reads the registry through `ParsedRecipe.gameCtx`, so it
     depends on this package.
   - `game/prototype` — the Factorio rulebook: `Recipe.kt` (`ParsedRecipe`,
-    `MachineStats`, `Recipe`, `Subgroup`), `Factory.kt` (`Factory`, `FactorySpec`, and
-    the surface-aware `FactoryConfig` with the boiler/heat exchanger group), `Category.kt`,
+    including its run-owned `biochamberFuel`, `MachineStats`, `Recipe`, `Subgroup`),
+    `Factory.kt` (`Factory`, `FactorySpec`, and the surface-aware `FactoryConfig` with
+    the boiler/heat exchanger group), `Category.kt`,
     `Logistics.kt` (`BeltStats`/`InserterStats`/`PoleStats`, `Logistics` and
     `LogisticsConfig`), `LogisticsCalculator.kt` (the layout's belt/inserter rates
     from a selected tier, `LogisticsCalculatorSelection`, `InserterRate`,
@@ -39,9 +40,8 @@ CLI (JVM) from one shared core.
     `SurfaceRecipes.kt` (`ParsedRecipe.forSurface`),
     `RecipeUsage.kt` (the cached transitive usage counts, the least-used-first
     order and the intermediate-limit constants) and `RecipePolicy.kt` (the
-    optimizer's explicit recipe exclusions, `unplannedRecipes`, the one burning
-    fuel per surface, `burnerFuel`, and the biochamber's pseudo nutrient fuel,
-    `biochamberFuel`).
+    optimizer's explicit recipe exclusions, `unplannedRecipes`, and the non-mutating
+    `burnerFuel`/`nutrients` lookups).
   - `game/selection` — the URL/CLI codecs: `Selection.kt`
     (`Selection`, `SelectionFlag`, `selectionString`, `spaceAgeIn`,
     `fullBeltIn`), `BeltEndSelection.kt` (`beltEndFromSelection/-Identifier`),
@@ -67,9 +67,10 @@ CLI (JVM) from one shared core.
     in and returns an `OptimizationResult` (from `model`); it never loads the
     dump or builds a blueprint. `MachineCatalog.fuelled` adds the fuel in
     `FactorySpec.fuel`: the surface's burning fuel for the furnaces, and the
-    biochamber's pseudo nutrient fuel, so the fuel is an ordinary solid the plan
-    pays for and the blueprint feeds. Its output models now live in
-    `model`, so the blueprint planner can consume an optimizer result without
+    parsed run's pseudo nutrient fuel for the biochamber, so the fuel is an ordinary
+    solid the plan pays for and the blueprint feeds. Fuel lookup never interns
+    materials. Its output models now live in `model`, so the blueprint planner can
+    consume an optimizer result without
     depending on the optimizer itself. `Optimizer` takes a `maxIntermediates`
     limit: it keeps the least-used crafted materials (from `ParsedRecipe.usage`)
     and turns the rest into imports before solving the LP, so the result cache is

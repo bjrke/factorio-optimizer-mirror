@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.common.game.prototype
 
+import de.bjrke.factorio.optimizer.common.core.model.BIOCHAMBER_FUEL_NAME
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.context.GameContext
 
@@ -28,6 +29,13 @@ data class ParsedRecipe(
     /** The run's registries; [GameContext.materialRegistry] owns every [Material] in [recipes]. */
     val gameCtx: GameContext,
 ) {
+
+    /**
+     * The pseudo nutrient fuel owned by this parsed run. Creating it here keeps optimizer
+     * construction from mutating the registry; it stays out of [materials], so it is not a target.
+     */
+    internal val biochamberFuel: Material =
+        gameCtx.materialRegistry.Material(BIOCHAMBER_FUEL_NAME, prototypeName = "nutrients")
 
     /** The cached transitive usage counts and ordering of [recipes]. */
     val usage: RecipeUsage by lazy { RecipeUsage(recipes) }

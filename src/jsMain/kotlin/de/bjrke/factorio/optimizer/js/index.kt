@@ -6,7 +6,6 @@ package de.bjrke.factorio.optimizer.js
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PowerPole
 import de.bjrke.factorio.optimizer.common.core.model.Material
-import de.bjrke.factorio.optimizer.common.game.context.MaterialRegistry
 import de.bjrke.factorio.optimizer.common.game.production.RecipeLoader
 import de.bjrke.factorio.optimizer.common.game.production.normalizeTargetFromUrl
 import de.bjrke.factorio.optimizer.common.game.production.normalizeTargetToUrl
@@ -16,6 +15,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.FactoryConfig
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculatorSelection
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsConfig
+import de.bjrke.factorio.optimizer.common.game.prototype.ParsedRecipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.factorio.optimizer.common.game.prototype.validIntermediateLimit
 import de.bjrke.factorio.optimizer.common.game.selection.EMPTY_SELECTION
@@ -65,10 +65,11 @@ import web.dom.document
 import web.events.EventHandler
 import web.window.window
 
-/** Resolves a URL target without interning an unknown name into the session registry. */
-internal fun MaterialRegistry.urlTarget(name: String?): Material {
+/** Resolves a real parsed target without interning unknown names or accepting pseudo materials. */
+internal fun ParsedRecipe.urlTarget(name: String?): Material {
     val targetName = name ?: "processing-unit"
-    return existing(targetName) ?: error("Unknown material '$targetName'")
+    return gameCtx.materialRegistry.existing(targetName)?.takeIf { it in materials }
+        ?: error("Unknown material '$targetName'")
 }
 
 /**
@@ -103,7 +104,7 @@ class FactorioOptimizerProps {
 
     val parsedRecipes = RecipeLoader.forSurface(spaceAgeEnabled, surface)
     val materialRegistry = parsedRecipes.gameCtx.materialRegistry
-    var target = materialRegistry.urlTarget(params[ParamName("target")])
+    var target = parsedRecipes.urlTarget(params[ParamName("target")])
     // a material an extraction recipe supplies or a barrel unbarrels cannot be excluded
     var excludedMaterials =
         materialRegistry.excludedMaterialsFromUrl(params[ParamName("excluded")]) -

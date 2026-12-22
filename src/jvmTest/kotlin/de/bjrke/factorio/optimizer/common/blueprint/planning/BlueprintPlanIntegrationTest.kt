@@ -3,6 +3,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.assertOneBeltSourcePerMaterial
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.layoutFromUrl
+import de.bjrke.factorio.optimizer.common.core.model.BIOCHAMBER_FUEL_NAME
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.advancedCircuit
 import de.bjrke.factorio.optimizer.common.fixtures.copperCable
@@ -19,7 +20,6 @@ import de.bjrke.factorio.optimizer.common.fixtures.stone
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
-import de.bjrke.factorio.optimizer.common.game.prototype.biochamberFuel
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertContainsNot
 import de.bjrke.test.assertTableOf
@@ -229,6 +229,7 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
         // source instead of solid fuel being direct-fed from one of several producers
         val layout = Layout("rocket-fuel")
         val planned = layout.plan
+        val sources = planned.sources.map { it.material }
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
@@ -255,9 +256,7 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
                 // still has light oil as its single source
                 assertEquals(
                     listOf(lightOil),
-                    planned.sources
-                        .map { it.material }
-                        .filter { it != materialRegistry.biochamberFuel() },
+                    sources.filter { it.name != BIOCHAMBER_FUEL_NAME },
                 )
             },
         )

@@ -33,15 +33,20 @@ fun parsePrototypes(json: String, gameCtx: GameContext? = null): ParsedRecipe =
  * [gameCtx] the dump creates a registry from its [PrototypeDump.fluidNames].
  *
  * A supplied [gameCtx] fixed every [Material.isFluid] before the dump was read, so it must already
- * agree with the dump's fluid classification; [requireFluidClassification] rejects a mismatch
- * instead of letting a fluid ride on belts or a solid through pipes.
+ * agree with the dump's fluid classification. A throwaway parse checks that first, so
+ * [requireFluidClassification] rejects a mismatch without interning partial state into [gameCtx].
  */
 internal fun PrototypeDump.parse(gameCtx: GameContext?): ParsedRecipe {
+    if (gameCtx != null) {
+        // Parse in a throwaway universe first: a classification error must not leave materials in
+        // the caller's registry, whose existing materials and dense indices other runs may share.
+        val validationRegistry = MaterialRegistry(fluidNames)
+        requireFluidClassification(validationRegistry.recipes(root), gameCtx.materialRegistry)
+    }
+
     val newGameCtx = gameCtx ?: GameContext(MaterialRegistry(fluidNames))
     val materials = newGameCtx.materialRegistry
-
     val recipes = materials.recipes(root)
-    if (gameCtx != null) requireFluidClassification(recipes)
 
     return ParsedRecipe(
         // Only materials a kept recipe produces: a hidden recipe's items (loaders, cheat entities,
@@ -69,11 +74,16 @@ internal fun PrototypeDump.parse(gameCtx: GameContext?): ParsedRecipe {
  * lists `fluid-unknown` and the `parameter-*` placeholders, which no kept recipe references and
  * which a test registry need not seed.
  */
-private fun PrototypeDump.requireFluidClassification(recipes: List<Recipe>) {
+private fun PrototypeDump.requireFluidClassification(
+    recipes: List<Recipe>,
+    registry: MaterialRegistry,
+) {
     val mismatched = buildSet {
         for (recipe in recipes) {
             for (material in recipe.ingredients.keys + recipe.result.keys) {
-                if ((material.name in fluidNames) != material.isFluid) add(material.name)
+                if ((material.name in fluidNames) != registry.isFluid(material.name)) {
+                    add(material.name)
+                }
             }
         }
     }

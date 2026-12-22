@@ -5,7 +5,6 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.FactoryFuel
 import de.bjrke.factorio.optimizer.common.game.prototype.ParsedRecipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
-import de.bjrke.factorio.optimizer.common.game.prototype.biochamberFuel
 import de.bjrke.factorio.optimizer.common.game.prototype.burnerFuel
 import de.bjrke.factorio.optimizer.common.game.prototype.fluidPortsFit
 import de.bjrke.factorio.optimizer.common.game.prototype.nutrients
@@ -31,19 +30,17 @@ internal class MachineCatalog(
     /**
      * The fuel [factory] needs: the surface's burning fuel for a furnace or the boiler, the pseudo
      * nutrient fuel for the biochamber. The pseudo material has no fuel value of its own, so
-     * [nutrients] supplies the energy. Null when the machine is not fuelled or the fuel has no
-     * known value.
+     * [nutrients] supplies the energy. Null when the machine is not fuelled, the fuel is absent
+     * from the parsed run or its value is unknown. Looking up fuel never interns a material.
      */
     private fun fuelOf(factory: Factory): Fuel? {
+        val registry = parsedRecipe.gameCtx.materialRegistry
         val (ingredient, burned) =
             when (factory.fuel) {
                 FactoryFuel.BURNING ->
-                    parsedRecipe.gameCtx.materialRegistry.burnerFuel(parsedRecipe.surface).let {
-                        it to it
-                    }
+                    registry.burnerFuel(parsedRecipe.surface)?.let { it to it } ?: return null
                 FactoryFuel.NUTRIENTS ->
-                    parsedRecipe.gameCtx.materialRegistry.biochamberFuel() to
-                        parsedRecipe.gameCtx.materialRegistry.nutrients()
+                    parsedRecipe.biochamberFuel to (registry.nutrients() ?: return null)
                 null -> return null
             }
         val value = parsedRecipe.fuelValues[burned] ?: 0.0
@@ -107,8 +104,8 @@ internal class MachineCatalog(
      * it. The amount is the machine's energy per craft (`energyUsage × time / speed`) divided by
      * the fuel's energy. It is fractional: a machine consumes a whole item and buffers the rest, so
      * the average is what its belt has to deliver. A biochamber's pseudo nutrient fuel is imported
-     * (see [biochamberFuel]); an electric machine, or a fuel with no known value, keeps the recipe
-     * untouched.
+     * (see [ParsedRecipe.biochamberFuel]); an electric machine, or a fuel with no known value,
+     * keeps the recipe untouched.
      */
     fun fuelled(recipe: Recipe): Recipe {
         val factory = findFactory(recipe) ?: return recipe

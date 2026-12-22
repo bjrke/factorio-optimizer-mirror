@@ -107,8 +107,8 @@ internal fun runCli(
         }
     val parsedRecipes = RecipeLoader.forSurface(cli.spaceAge, cli.surface)
     val materialRegistry = parsedRecipes.gameCtx.materialRegistry
-    val target = materialRegistry.Material(cli.material)
-    if (target !in parsedRecipes.materials) {
+    val target = materialRegistry.existing(cli.material)
+    if (target == null || target !in parsedRecipes.materials) {
         err("Unknown material '${cli.material}'")
         return 1
     }

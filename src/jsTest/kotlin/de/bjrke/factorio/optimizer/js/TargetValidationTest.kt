@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.js
 
+import de.bjrke.factorio.optimizer.common.core.model.BIOCHAMBER_FUEL_NAME
 import de.bjrke.factorio.optimizer.common.game.production.RecipeLoader
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.FactoryConfig
@@ -21,10 +22,11 @@ import react.create
 class TargetValidationTest : ComponentTest() {
     @Test
     fun unknownTargetReportsFailureWithoutGrowingRegistry() {
-        val registry = RecipeLoader.forSurface(true, Surface.GLEBA).gameCtx.materialRegistry
+        val parsedRecipes = RecipeLoader.forSurface(true, Surface.GLEBA)
+        val registry = parsedRecipes.gameCtx.materialRegistry
         val initialSize = registry.size
         val failure =
-            assertFailsWith<IllegalStateException> { registry.urlTarget("nutrients-fuel") }
+            assertFailsWith<IllegalStateException> { parsedRecipes.urlTarget("not-a-material") }
 
         render(
             planFailurePanel.create {
@@ -34,17 +36,31 @@ class TargetValidationTest : ComponentTest() {
         )
 
         assertAll(
-            { assertEquals("Unknown material 'nutrients-fuel'", failure.message) },
+            { assertEquals("Unknown material 'not-a-material'", failure.message) },
             { assertEquals(initialSize, registry.size) },
             { assertNotNull(screen.queryByText("Could not plan this factory.")) },
-            { assertNotNull(screen.queryByText("Unknown material 'nutrients-fuel'")) },
+            { assertNotNull(screen.queryByText("Unknown material 'not-a-material'")) },
         )
+    }
+
+    @Test
+    fun anInternedPseudoMaterialIsStillNotAUrlTarget() {
+        val parsedRecipes = RecipeLoader.forSurface(true, Surface.GLEBA)
+        // Simulate an earlier biochamber plan having interned its pseudo import.
+        parsedRecipes.gameCtx.materialRegistry.Material(BIOCHAMBER_FUEL_NAME, "nutrients")
+
+        val failure =
+            assertFailsWith<IllegalStateException> {
+                parsedRecipes.urlTarget(BIOCHAMBER_FUEL_NAME)
+            }
+
+        assertEquals("Unknown material '$BIOCHAMBER_FUEL_NAME'", failure.message)
     }
 
     @Test
     fun defaultUrlStillPlans() {
         val parsedRecipes = RecipeLoader.forSurface(false, Surface.NAUVIS)
-        val target = parsedRecipes.gameCtx.materialRegistry.urlTarget(null)
+        val target = parsedRecipes.urlTarget(null)
         val factories = FactoryConfig(spaceAge = false, surface = Surface.NAUVIS).fromUrl(null)
         val result = Optimizer(parsedRecipes, factories)[target]
 

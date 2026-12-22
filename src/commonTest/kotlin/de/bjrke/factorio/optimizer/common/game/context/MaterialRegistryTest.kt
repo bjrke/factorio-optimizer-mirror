@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.common.game.context
 
+import de.bjrke.factorio.optimizer.common.core.model.BIOCHAMBER_FUEL_NAME
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.test.assertAll
 import kotlin.test.Test
@@ -52,10 +53,12 @@ class MaterialRegistryTest {
     @Test
     fun aNameKeepsItsFirstPrototype() {
         val registry = MaterialRegistry(emptySet())
-        val pseudo = registry.Material("nutrients-fuel", prototypeName = "nutrients")
+        val pseudo = registry.Material(BIOCHAMBER_FUEL_NAME, prototypeName = "nutrients")
 
         assertEquals("nutrients", pseudo.prototypeName)
-        assertFailsWith<IllegalArgumentException> { registry.Material("nutrients-fuel", "other") }
+        assertFailsWith<IllegalArgumentException> {
+            registry.Material(BIOCHAMBER_FUEL_NAME, "other")
+        }
     }
 
     @Test

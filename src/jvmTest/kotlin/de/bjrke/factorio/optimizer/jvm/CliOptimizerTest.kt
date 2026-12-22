@@ -2,12 +2,14 @@ package de.bjrke.factorio.optimizer.jvm
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.printing.output.blueprintString
+import de.bjrke.factorio.optimizer.common.core.model.BIOCHAMBER_FUEL_NAME
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.calculator
 import de.bjrke.factorio.optimizer.common.fixtures.gear
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.game.production.ALL_SCIENCE_PACKS
 import de.bjrke.factorio.optimizer.common.game.production.GameVersion
+import de.bjrke.factorio.optimizer.common.game.production.RecipeLoader
 import de.bjrke.factorio.optimizer.common.game.prototype.BeltTier
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
@@ -364,6 +366,29 @@ class CliOptimizerTest : BaseGameCtxTest() {
         )
 
     @Test
+    fun anUnknownTargetExitsWithoutInterningIt() {
+        val registry = RecipeLoader.forSurface(false, Surface.NAUVIS).gameCtx.materialRegistry
+        val initialSize = registry.size
+        val output = mutableListOf<String>()
+        val errors = mutableListOf<String>()
+
+        val code =
+            runCli(
+                arrayOf("iron-plat", "--base-game"),
+                out = { output += it },
+                err = { errors += it },
+            )
+
+        assertAll(
+            { assertEquals(1, code) },
+            { assertEquals(emptyList(), output) },
+            { assertEquals(listOf("Unknown material 'iron-plat'"), errors) },
+            { assertEquals(initialSize, registry.size) },
+            { assertNull(registry.existing("iron-plat")) },
+        )
+    }
+
+    @Test
     fun anUnknownExcludedMaterialExitsNonZero() {
         val output = mutableListOf<String>()
         val errors = mutableListOf<String>()
@@ -485,7 +510,7 @@ class CliOptimizerTest : BaseGameCtxTest() {
             // the pseudo material is shown as the real nutrient item it supplies
             { assertContains(text, "in  nutrients:", message = text) },
             { assertContains(text, "x nutrients in infinity-chest", message = text) },
-            { assertContainsNot(text, "nutrients-fuel", message = text) },
+            { assertContainsNot(text, BIOCHAMBER_FUEL_NAME, message = text) },
         )
     }
 

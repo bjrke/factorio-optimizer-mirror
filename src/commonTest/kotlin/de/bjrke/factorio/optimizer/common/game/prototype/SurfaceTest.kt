@@ -464,7 +464,7 @@ class SurfaceTest : BaseGameCtxTest() {
                 gameCtx = gameCtx,
             )
 
-        assertTrue(parsed.produces(materialRegistry.biochamberFuel()))
+        assertTrue(parsed.produces(parsed.biochamberFuel))
     }
 
     @Test

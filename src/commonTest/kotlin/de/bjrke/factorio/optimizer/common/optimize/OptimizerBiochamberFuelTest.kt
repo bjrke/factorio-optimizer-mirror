@@ -11,7 +11,6 @@ import de.bjrke.factorio.optimizer.common.fixtures.production
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
-import de.bjrke.factorio.optimizer.common.game.prototype.biochamberFuel
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
 import de.bjrke.test.TOLERANCE
 import de.bjrke.test.assertAll
@@ -23,11 +22,22 @@ import kotlin.test.assertTrue
 /** The biochamber's fuel: nutrients, booked as an imported pseudo material to break the cycle. */
 class OptimizerBiochamberFuelTest : BaseGameCtxTest() {
 
-    private val gleba by lazy {
-        Optimizer(forSurface(Surface.GLEBA))
-    }
+    private val parsedGleba by lazy { forSurface(Surface.GLEBA) }
 
-    private val biochamberFuel by lazy { materialRegistry.biochamberFuel() }
+    private val gleba by lazy { Optimizer(parsedGleba) }
+
+    private val biochamberFuel
+        get() = parsedGleba.biochamberFuel
+
+    @Test
+    fun optimizerConstructionDoesNotGrowTheRegistry() {
+        val parsed = forSurface(Surface.GLEBA)
+        val initialSize = materialRegistry.size
+
+        Optimizer(parsed)
+
+        assertEquals(initialSize, materialRegistry.size)
+    }
 
     @Test
     fun aBiochamberConsumesQuarterNutrientsPerSecond() {

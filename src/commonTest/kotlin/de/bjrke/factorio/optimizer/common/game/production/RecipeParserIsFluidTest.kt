@@ -6,8 +6,10 @@ import de.bjrke.factorio.optimizer.common.game.context.MaterialRegistry
 import de.bjrke.test.assertAll
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RecipeParserIsFluidTest {
@@ -55,13 +57,19 @@ class RecipeParserIsFluidTest {
     }
 
     @Test
-    fun aSuppliedRegistryMustAgreeOnDumpFluids() {
-        val error =
-            assertFailsWith<IllegalArgumentException> {
-                parsePrototypes(plasmaDump, gameContext(setOf("water")))
-            }
+    fun aRejectedFluidClassificationLeavesTheRegistryUntouched() {
+        val gameCtx = gameContext(setOf("water"))
+        val registry = gameCtx.materialRegistry
 
-        assertContains(error.message.orEmpty(), "plasma")
+        val error =
+            assertFailsWith<IllegalArgumentException> { parsePrototypes(plasmaDump, gameCtx) }
+
+        assertAll(
+            { assertContains(error.message.orEmpty(), "plasma") },
+            { assertEquals(0, registry.size) },
+            { assertNull(registry.existing("iron-plate")) },
+            { assertNull(registry.existing("plasma")) },
+        )
     }
 
     @Test

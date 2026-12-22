@@ -5,12 +5,12 @@ import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.Layout
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.decode
 import de.bjrke.factorio.optimizer.common.blueprint.printing.json.toJson
 import de.bjrke.factorio.optimizer.common.blueprint.printing.output.blueprintString
+import de.bjrke.factorio.optimizer.common.core.model.BIOCHAMBER_FUEL_NAME
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.bioflux
 import de.bjrke.factorio.optimizer.common.fixtures.nutrients
 import de.bjrke.factorio.optimizer.common.fixtures.recipes
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
-import de.bjrke.factorio.optimizer.common.game.prototype.biochamberFuel
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertContainsNot
 import de.bjrke.test.assertTableOf
@@ -25,10 +25,11 @@ import kotlin.test.assertEquals
 class BlueprintBiochamberFuelTest : BaseGameCtxTest() {
 
     @Test
-    fun glebaNutrientPlansNameTheRealItemInTheBlueprint() {
-        val biochamberFuel = materialRegistry.biochamberFuel()
+    fun glebaNutrientPlansNameTheRealItemInTheBlueprint() =
         assertTableOf(nutrients, bioflux) { target ->
             val layout = Layout(target.name, surface = Surface.GLEBA)
+            val sources = layout.plan.sources.map { it.material }
+            val biochamberFuel = sources.single { it.name == BIOCHAMBER_FUEL_NAME }
             val json = decode(blueprintString(layout.blueprint.toJson()))
 
             assertAll(
@@ -40,10 +41,9 @@ class BlueprintBiochamberFuelTest : BaseGameCtxTest() {
                         biochamberFuel,
                     )
                 },
-                { assertContains(layout.plan.sources.map { it.material }, biochamberFuel) },
+                { assertContains(sources, biochamberFuel) },
                 { assertContainsNot(json, biochamberFuel.name) },
                 { assertContains(json, "\"name\":\"nutrients\"") },
             )
         }
-    }
 }

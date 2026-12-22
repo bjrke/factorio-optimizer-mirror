@@ -9,10 +9,13 @@ import de.bjrke.factorio.optimizer.common.fixtures.ironPlateSmeltingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.production
 import de.bjrke.factorio.optimizer.common.fixtures.rocketFuel
 import de.bjrke.factorio.optimizer.common.fixtures.solidFuel
+import de.bjrke.factorio.optimizer.common.game.context.GameContext
+import de.bjrke.factorio.optimizer.common.game.context.MaterialRegistry
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.MachineStats
 import de.bjrke.factorio.optimizer.common.game.prototype.ParsedRecipe
+import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.factorio.optimizer.common.model.IndexedRecipe
 import de.bjrke.test.TOLERANCE
@@ -119,6 +122,33 @@ class OptimizerFuelTest : BaseGameCtxTest() {
                 .getValue(coal),
             TOLERANCE,
         )
+
+    @Test
+    fun optimizerConstructionDoesNotInternAnUnknownFuel() {
+        // A fresh universe and minimal recipe keep the class's fuel fixtures from pre-interning
+        // coal.
+        val registry = MaterialRegistry(emptySet())
+        val gameCtx = GameContext(registry)
+        val plate = registry.Material("iron-plate")
+        val recipe =
+            Recipe(
+                name = "test-smelting",
+                ingredients = emptyMap(),
+                result = mapOf(plate to 1.0),
+                time = 1.0,
+                categories = setOf(Category.SMELTING),
+            )
+        val parsed =
+            ParsedRecipe(materials = listOf(plate), recipes = listOf(recipe), gameCtx = gameCtx)
+        val initialSize = registry.size
+
+        Optimizer(parsed, setOf(Factory.STONE_FURNACE))
+
+        assertAll(
+            { assertEquals(initialSize, registry.size) },
+            { assertNull(registry.existing("coal")) },
+        )
+    }
 
     @Test
     fun aSurfaceWhoseFuelHasNoKnownFuelValueBurnsNothing() =

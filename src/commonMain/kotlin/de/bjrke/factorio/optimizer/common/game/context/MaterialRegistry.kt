@@ -53,4 +53,7 @@ class MaterialRegistry(private val fluidNames: Set<String>) {
      * the registry.
      */
     fun existing(name: String): Material? = cache[name]
+
+    /** Whether [name] is a fluid in this universe, without interning it. */
+    internal fun isFluid(name: String): Boolean = name in fluidNames
 }

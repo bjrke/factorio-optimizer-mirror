@@ -201,7 +201,10 @@ would close a nutrients ↔ bioflux cycle. No recipe produces the pseudo materia
 imports it; `OptimizationResult` and the listing show that demand, while display and the
 blueprint use `Material.prototypeName`. The pseudo material has no fuel value of its own;
 the real nutrients item supplies it, so one biochamber consumes `500 kW / 2 MJ = 0.25`
-nutrients per second at its dump energy usage.
+nutrients per second at its dump energy usage. `ParsedRecipe` creates the pseudo material eagerly
+for its universe, while `burnerFuel` and `nutrients` are non-mutating lookups, so constructing an
+`Optimizer` does not grow the registry. The pseudo material stays out of `ParsedRecipe.materials`;
+web and CLI target validation checks that list rather than accepting every interned name.
 
 ## Steam machines
 
@@ -269,8 +272,10 @@ start at the west edge where the first side port is free. Evidence:
   `aBiochamberConsumesQuarterNutrientsPerSecond`,
   `glebaNutrientAndBiofluxPlansStayCycleFree`,
   `glebaNutrientPlansNameTheRealItemInTheBlueprint`,
-  `producesMatchesAPseudoMaterialByItsRealPrototype`. See `biochamberFuel` and
-  `MachineCatalog.fuelled`.
+  `producesMatchesAPseudoMaterialByItsRealPrototype`,
+  `optimizerConstructionDoesNotGrowTheRegistry` and
+  `anInternedPseudoMaterialIsStillNotAUrlTarget`. See `ParsedRecipe.biochamberFuel`
+  and `MachineCatalog.fuelled`.
 - **A cycle that contains the target must not make the target importable.** `importableMaterials`
   allows a cycle member to be imported so the LP stays feasible, but the target must be built when
   a recipe produces it. Otherwise the LP imports the target, `Optimizer` reports a `freeSource`
