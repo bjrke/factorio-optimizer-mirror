@@ -286,10 +286,14 @@ trusting this paragraph. The `./gradlew check` gate is described in
   Evidence: `aFailedTrimRestoresTileReservations`,
   `restoringASnapshotRestoresTileAndRowReservations`.
 - **One failure skips the import trim and compaction.** `rowLayout` keeps a failing layout in the
-  coordinates its issues were found in (`canOptimize = failures.isEmpty()`), because the trim and
-  the compaction move the tiles the issue areas name. A report-only fluid failure (a missing lane, a
-  blocked fluid output) therefore ships an untrimmed, uncompacted blueprint even though the rest of
-  the layout is fine; the 24/min electrolyte row is the current case.
+  coordinates its issues were found in, because the trim and the compaction move the tiles the issue
+  areas name. Each gate (`importTrimmer.trim`, both `UndergroundStretcher.stretchAll` merges,
+  `compactionPass.compact`) reads `failures.isEmpty()` at its own point in the pipeline, not a
+  snapshot frozen earlier: `outputColumn.place()` and `placeTargetOutput()` can append failures
+  after an earlier gate passed, and a frozen `canOptimize` would let compaction move the tiles a
+  just-recorded issue names. A report-only fluid failure (a missing lane, a blocked fluid output)
+  therefore ships an untrimmed, uncompacted blueprint even though the rest of the layout is fine;
+  the 24/min electrolyte row is the current case.
 - **A belt tile faces the tile it turns into, so a route must not judge its arrival
   direction.** `BeltRouteRules` used to reject a tile that would side-load a foreign
   belt in the direction it arrived from; at a corner that is not the belt's facing, so
@@ -589,7 +593,9 @@ trusting this paragraph. The `./gradlew check` gate is described in
   layouts stay uncompacted. Translating the areas is not equivalent: a corridor can straddle an
   area or delete the tile it names. Evidence:
   `aRowThatCannotFitReportsTheMissingMaterials` checks that the row issue still contains its
-  machine and that the import markers are still at the untrimmed column.
+  machine and that the import markers are still at the untrimmed column;
+  `aDrainFailureAppendedAfterTheTrimGateIsVisibleToTheCompactionGate` pins the state the
+  compaction gate reads after `outputColumn.place()` appends a failure.
 - **Scaled belt rates drive the strips, not the row topology.** `planRows`/`rowBeltPacking`
   size a row with `BlueprintPlan.machineRate`, but `RowTopology` must keep the whole-machine
   `rowInputs`/`rowOutputs`: scaling them changed the producer order and side, moved the

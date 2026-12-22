@@ -78,15 +78,17 @@ internal fun rowLayout(
     fluidFeeder.placeDrains(rows)
     // a failure recorded before these passes names a tile on the current board; the import
     // trim and compaction move those tiles, so keep the failing layout in the coordinates
-    // its issues were found in
+    // its issues were found in. Each gate reads failures.isEmpty() at its own point in the
+    // pipeline: outputColumn.place() and placeTargetOutput() can append failures after an
+    // earlier gate passed, and a frozen snapshot would let compaction move the tiles a
+    // just-recorded issue names
     // shortcut: one failure, even a report-only fluid one, skips the trim and compaction
     // below; revisit if report-only failures become common
-    val canOptimize = failures.isEmpty()
-    if (canOptimize) importTrimmer.trim()
-    UndergroundStretcher(placer).stretchAll(merge = canOptimize)
+    if (failures.isEmpty()) importTrimmer.trim()
+    UndergroundStretcher(placer).stretchAll(merge = failures.isEmpty())
     // the fluid drains set the shared output column the product connector joins later
     outputColumn.place()
-    if (canOptimize) compactionPass.compact()
+    if (failures.isEmpty()) compactionPass.compact()
     // the connector goes last so compaction cannot drag it back over the routes
     deliveryRouter.placeTargetOutput(rows)
     val poleStats =
@@ -95,7 +97,7 @@ internal fun rowLayout(
     powerPlacer.place(wire = false)
     // a pole can claim a belt tile and bury the belt under itself, which is the last run the layout
     // gains; stretch it along the plain belts on either side like every other run
-    UndergroundStretcher(placer).stretchAll(merge = canOptimize)
+    UndergroundStretcher(placer).stretchAll(merge = failures.isEmpty())
     // the stretcher rewrites the placed list, so wire the poles against the final entity numbers
     if (poleStats != null) powerPlacer.wirePoles()
     // compaction accepts a corridor only when the whole layout validates, so an earlier

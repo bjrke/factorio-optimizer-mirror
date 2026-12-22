@@ -26,7 +26,9 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.test.assertAll
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -172,6 +174,47 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
                 )
             },
             { assertTrue(stage.placer.isFree(port), "the port merged with the foreign fluid") },
+        )
+    }
+
+    /**
+     * `outputColumn.place()` runs after the point where `rowLayout` used to freeze `canOptimize`,
+     * and it can append a failure. The compaction gate must read `failures.isEmpty()` at its own
+     * point in the pipeline — after the output pass — not a snapshot taken before it, or compaction
+     * would move the tiles the just-recorded issue names. This test pins the state the gate reads:
+     * the output pass has appended a failure whose area names the blocked port, so
+     * `failures.isEmpty()` is false and the fixed `rowLayout` skips compaction.
+     */
+    @Test
+    fun aDrainFailureAppendedAfterTheTrimGateIsVisibleToTheCompactionGate() {
+        val stage =
+            FluidStage(
+                twoFluidOutputPlan(Factory.ELECTROMAGNETIC_PLANT, Category.ELECTROMAGNETICS),
+            )
+        stage.feeder.placeImports(stage.rows)
+        stage.feeder.placeDrains(stage.rows)
+        val machine = stage.rows.single().machines.single()
+        val port =
+            assertNotNull(
+                RowFluidLane().assignedPort(machine, petroleum, Io.OUTPUT),
+                "the table assigns the byproduct no port",
+            )
+        // the old rowLayout froze canOptimize = failures.isEmpty() here, before the output pass
+        assertEquals(emptyList(), stage.failures)
+        stage.placer.placePipe(port.south(), water)
+
+        stage.outputColumn.place()
+
+        val issue = assertNotNull(stage.failures.firstOrNull(), "the blocked drain must report it")
+        assertAll(
+            { assertContains(issue.message, "from its drain") },
+            { assertTrue(port in issue.area, "the issue area must name the blocked port") },
+            {
+                assertFalse(
+                    stage.failures.isEmpty(),
+                    "the compaction gate reads failures.isEmpty() after the output pass",
+                )
+            },
         )
     }
 }
