@@ -71,6 +71,26 @@ class IntermediateLimitInputTest : ComponentTest() {
     }
 
     @Test
+    fun aPendingEditUsesTheLatestChangeCallback() = withFakeTimers {
+        val latestChanges = mutableListOf<Int>()
+        val rendered = renderInput()
+
+        fireEvent.change(input(), changeTo("7"))
+        rendered.rerender(
+            intermediateLimitInput.create {
+                value = 10
+                change = { latestChanges += it }
+            },
+        )
+        runPending()
+
+        assertAll(
+            { assertEquals(emptyList(), changes) },
+            { assertEquals(listOf(7), latestChanges) },
+        )
+    }
+
+    @Test
     fun typingTheCurrentLimitReportsNothing() = withFakeTimers {
         renderInput()
 
