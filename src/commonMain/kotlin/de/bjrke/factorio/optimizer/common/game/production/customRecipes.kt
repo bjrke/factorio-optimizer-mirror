@@ -60,7 +60,8 @@ private fun MaterialRegistry.launchRecipe(root: JsonObject): Recipe? {
         result = mapOf(Material(ROCKET_PART) to parts),
         time = parts * part.time,
         categories = part.categories,
-        surfaceConditions = (part.surfaceConditions + siloJson.surfaceConditions()).distinct(),
+        surfaceConditions =
+            (part.surfaceConditions + siloJson.surfaceConditions(ROCKET_SILO)).distinct(),
     )
 }
 

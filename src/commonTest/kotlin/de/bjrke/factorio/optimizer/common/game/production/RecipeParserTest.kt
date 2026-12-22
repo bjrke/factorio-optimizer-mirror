@@ -291,13 +291,113 @@ class RecipeParserTest : BaseGameCtxTest() {
                   "subgroup":"agriculture-processes",
                   "surface_conditions":[
                     {"property":"pressure","min":2000,"max":2000},
-                    {"property":"gravity"},
-                    {"property":"unknown","min":1}
+                    {"property":"gravity"}
                   ]
                 }}}
                 """,
             ),
         )
+
+    @Test
+    fun unknownSurfacePropertyIsRejected() =
+        assertFailsWith<IllegalArgumentException> {
+            parse(
+                """
+                {"recipe":{"bad-recipe":{
+                  "type":"recipe","name":"bad-recipe","categories":["crafting"],
+                  "ingredients":[{"type":"item","name":"iron-plate","amount":1}],
+                  "results":[{"type":"item","name":"iron-gear-wheel","amount":1}],
+                  "surface_conditions":[{"property":"unknown","min":1}]
+                }}}
+                """,
+            )
+        }
+
+    @Test
+    fun zeroEnergyRequiredIsRejected() =
+        assertFailsWith<IllegalArgumentException> {
+            parse(
+                """
+                {"recipe":{"bad-recipe":{
+                  "type":"recipe","name":"bad-recipe","categories":["crafting"],
+                  "energy_required":0,
+                  "ingredients":[{"type":"item","name":"iron-plate","amount":1}],
+                  "results":[{"type":"item","name":"iron-gear-wheel","amount":1}]
+                }}}
+                """,
+            )
+        }
+
+    @Test
+    fun negativeEnergyRequiredIsRejected() =
+        assertFailsWith<IllegalArgumentException> {
+            parse(
+                """
+                {"recipe":{"bad-recipe":{
+                  "type":"recipe","name":"bad-recipe","categories":["crafting"],
+                  "energy_required":-1,
+                  "ingredients":[{"type":"item","name":"iron-plate","amount":1}],
+                  "results":[{"type":"item","name":"iron-gear-wheel","amount":1}]
+                }}}
+                """,
+            )
+        }
+
+    @Test
+    fun zeroIngredientAmountIsRejected() =
+        assertFailsWith<IllegalArgumentException> {
+            parse(
+                """
+                {"recipe":{"bad-recipe":{
+                  "type":"recipe","name":"bad-recipe","categories":["crafting"],
+                  "ingredients":[{"type":"item","name":"iron-plate","amount":0}],
+                  "results":[{"type":"item","name":"iron-gear-wheel","amount":1}]
+                }}}
+                """,
+            )
+        }
+
+    @Test
+    fun negativeIngredientAmountIsRejected() =
+        assertFailsWith<IllegalArgumentException> {
+            parse(
+                """
+                {"recipe":{"bad-recipe":{
+                  "type":"recipe","name":"bad-recipe","categories":["crafting"],
+                  "ingredients":[{"type":"item","name":"iron-plate","amount":-1}],
+                  "results":[{"type":"item","name":"iron-gear-wheel","amount":1}]
+                }}}
+                """,
+            )
+        }
+
+    @Test
+    fun zeroResultAmountIsRejected() =
+        assertFailsWith<IllegalArgumentException> {
+            parse(
+                """
+                {"recipe":{"bad-recipe":{
+                  "type":"recipe","name":"bad-recipe","categories":["crafting"],
+                  "ingredients":[{"type":"item","name":"iron-plate","amount":1}],
+                  "results":[{"type":"item","name":"iron-gear-wheel","amount":0}]
+                }}}
+                """,
+            )
+        }
+
+    @Test
+    fun negativeResultAmountIsRejected() =
+        assertFailsWith<IllegalArgumentException> {
+            parse(
+                """
+                {"recipe":{"bad-recipe":{
+                  "type":"recipe","name":"bad-recipe","categories":["crafting"],
+                  "ingredients":[{"type":"item","name":"iron-plate","amount":1}],
+                  "results":[{"type":"item","name":"iron-gear-wheel","amount":-1}]
+                }}}
+                """,
+            )
+        }
 
     @Test
     fun parseMultipleCategories() {

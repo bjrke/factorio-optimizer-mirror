@@ -31,7 +31,7 @@ internal fun MaterialRegistry.recipePrototype(
     val subgroupName = element.string("subgroup")
     if (subgroupName == "fill-barrel") return null
 
-    val result = recipeResults(element)
+    val result = recipeResults(name, element)
     val ignoredByProductivity = recipeIgnoredByProductivity(element)
     if (result.isEmpty()) return null
 
@@ -44,26 +44,31 @@ internal fun MaterialRegistry.recipePrototype(
     // the recycler's real production recipes and must be kept.
     if (element.boolean("hidden") == true && !recycling) return null
 
-    val ingredients = recipeIngredients(element)
+    val ingredients = recipeIngredients(name, element)
     // a self-recycling recipe (an ingredient is also a result) is a lossy raw->raw
     // conversion that would let any resource "produce itself"; drop it.
     if (recycling && ingredients.keys.any { it in result.keys }) return null
+
+    val time = element.number("energy_required") ?: 0.5
+    require(time > 0.0) { "Recipe '$name' has non-positive energy_required: $time" }
 
     return Recipe(
         name = name,
         ingredients = ingredients,
         result = result,
-        time = element.number("energy_required") ?: 0.5,
+        time = time,
         subgroup = subgroup(subgroupName),
         categories = categories,
-        surfaceConditions = element.surfaceConditions(),
+        surfaceConditions = element.surfaceConditions(name),
         ignoredByProductivity = ignoredByProductivity,
     )
 }
 
-private fun MaterialRegistry.recipeResults(element: JsonObject) = buildMap {
+private fun MaterialRegistry.recipeResults(name: String, element: JsonObject) = buildMap {
     element.string("result")?.also {
-        put(Material(it), element.number("result_count") ?: DEFAULT_AMOUNT)
+        val amount = element.number("result_count") ?: DEFAULT_AMOUNT
+        require(amount > 0.0) { "Recipe '$name' result '$it' has non-positive amount: $amount" }
+        put(Material(it), amount)
     }
     for (entry in element.objects("results")) {
         val resultName = entry.string("name") ?: continue
@@ -74,7 +79,11 @@ private fun MaterialRegistry.recipeResults(element: JsonObject) = buildMap {
         // on top of `amount` (usually 0), so they must be added, not replaced
         val amount = entry.number("amount") ?: DEFAULT_AMOUNT
 
-        put(Material(resultName), (amount + extraCountFraction) * resultProbability(entry))
+        val total = (amount + extraCountFraction) * resultProbability(entry)
+        require(total > 0.0) {
+            "Recipe '$name' result '$resultName' has non-positive amount: $total"
+        }
+        put(Material(resultName), total)
     }
 }
 
@@ -99,10 +108,14 @@ private fun resultProbability(result: JsonObject): Double =
         ?: result.number("independent_probability")
         ?: DEFAULT_PROBABILITY
 
-private fun MaterialRegistry.recipeIngredients(element: JsonObject) = buildMap {
+private fun MaterialRegistry.recipeIngredients(name: String, element: JsonObject) = buildMap {
     for (entry in element.objects("ingredients")) {
         entry.string("name")?.also {
-            put(Material(it), entry.number("amount") ?: DEFAULT_AMOUNT)
+            val amount = entry.number("amount") ?: DEFAULT_AMOUNT
+            require(amount > 0.0) {
+                "Recipe '$name' ingredient '$it' has non-positive amount: $amount"
+            }
+            put(Material(it), amount)
         }
     }
 }
@@ -115,9 +128,14 @@ private fun recipeCategories(element: JsonObject) =
         .toSet()
 
 /** The `surface_conditions` a prototype declares; also read for a synthetic launch recipe. */
-internal fun JsonObject.surfaceConditions() =
-    objects("surface_conditions").mapNotNull { table ->
-        val property = table.string("property")?.let(::surfaceProperty) ?: return@mapNotNull null
+internal fun JsonObject.surfaceConditions(recipeName: String? = null) =
+    objects("surface_conditions").map { table ->
+        val propertyName = table.string("property")
+        val property =
+            propertyName?.let(::surfaceProperty)
+                ?: throw IllegalArgumentException(
+                    "Unknown surface property '$propertyName'${recipeName?.let { " in recipe '$it'" }.orEmpty()}",
+                )
         val min = table.number("min")?.toInt() ?: Int.MIN_VALUE
         val max = table.number("max")?.toInt() ?: Int.MAX_VALUE
         SurfaceCondition(property = property, range = min..max)
