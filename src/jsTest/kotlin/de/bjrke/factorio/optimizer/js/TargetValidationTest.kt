@@ -9,6 +9,8 @@ import de.bjrke.factorio.optimizer.common.optimize.Optimizer
 import de.bjrke.factorio.optimizer.js.component.planFailurePanel
 import de.bjrke.test.ComponentTest
 import de.bjrke.test.assertAll
+import de.bjrke.test.assertContainsNot
+import de.bjrke.test.assertTableOf
 import de.bjrke.test.render
 import de.bjrke.test.screen
 import kotlin.test.Test
@@ -56,6 +58,20 @@ class TargetValidationTest : ComponentTest() {
 
         assertEquals("Unknown material '$BIOCHAMBER_FUEL_NAME'", failure.message)
     }
+
+    @Test
+    fun shippedFluidPlaceholdersAreNotUrlTargets() =
+        assertTableOf("fluid-unknown", "parameter-0") { name ->
+            val parsedRecipes = RecipeLoader.forSurface(false, Surface.NAUVIS)
+            val material = assertNotNull(parsedRecipes.gameCtx.materialRegistry.existing(name))
+
+            val failure = assertFailsWith<IllegalStateException> { parsedRecipes.urlTarget(name) }
+
+            assertAll(
+                { assertContainsNot(parsedRecipes.materials, material) },
+                { assertEquals("Unknown material '$name'", failure.message) },
+            )
+        }
 
     @Test
     fun defaultUrlStillPlans() {

@@ -53,6 +53,8 @@ class CliValueValidationTest {
     @Test
     fun invalidExplicitValuesExitNonZero() =
         assertTableOf(
+            listOf("fluid-unknown", "--base-game") to "Unknown material 'fluid-unknown'",
+            listOf("parameter-0", "--base-game") to "Unknown material 'parameter-0'",
             listOf("--normalize=0") to "Unknown --normalize value '0'",
             listOf("--normalize=abc") to "Unknown --normalize value 'abc'",
             listOf("--normalize=1000001") to "Unknown --normalize value '1000001'",
