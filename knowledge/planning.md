@@ -411,9 +411,11 @@ start at the west edge where the first side port is free. Evidence:
   two-stage solve with `normalizeRows = true`, which divides each row by its largest
   entry. The raw solve runs first because normalizing changes the pivot path and
   which of several equally optimal vertices a tie resolves to: an always-on
-  normalization flipped Gleba's spoilage source from jellynut to yumako. Evidence:
-  `OptimizerUraniumTest` plans `atomic-bomb` and `nuclear-fuel` at
-  `MAX_INTERMEDIATE_LIMIT`.
+  normalization flipped Gleba's spoilage source from jellynut to yumako. Keep each
+  `LinearProgramResult` through both stages and the retry: casting to `Optimal?` erases the
+  distinction between `Infeasible` and `Unbounded`. If both attempts fail, the error names their
+  statuses. Evidence: `OptimizerUraniumTest` plans `atomic-bomb` and `nuclear-fuel` at
+  `MAX_INTERMEDIATE_LIMIT`; `anInfeasiblePlanReportsTheSolverStatus` pins the failure message.
 - **A non-stacking inserter leaves its belt unstacked.** `LogisticsCalculator.beltStack` is the
   requested research level, but `inserterBeltStack` and `oneLaneCapacity()` use it only when the
   selected inserter has `stacksOnBelt`; a fast or bulk inserter places single items. A direct-output

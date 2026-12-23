@@ -11,6 +11,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.test.assertAll
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -69,5 +70,30 @@ class OptimizerTargetTest : BaseGameCtxTest() {
                 )
             },
         )
+    }
+
+    @Test
+    fun anInfeasiblePlanReportsTheSolverStatus() {
+        // The target consumes more of itself than it produces and cannot be imported, so no
+        // non-negative machine count can meet demand.
+        val target = Material("target")
+        val recipe =
+            Recipe(
+                name = "target",
+                ingredients = mapOf(target to 2.0),
+                result = mapOf(target to 1.0),
+                time = 1.0,
+                categories = setOf(Category.CRAFTING),
+            )
+
+        val failure =
+            assertFailsWith<IllegalStateException> {
+                Optimizer(
+                    ParsedRecipe(emptyList(), listOf(recipe), gameCtx = gameCtx),
+                    setOf(Factory.ASSEMBLING_MACHINE_3),
+                )[target]
+            }
+
+        assertEquals("no feasible production plan for target: Infeasible", failure.message)
     }
 }

@@ -262,9 +262,7 @@ class Optimizer(
         // have no base input): a producible material must be built, because importing a finished
         // composite is always "cheaper" in raw units and would otherwise import the whole target.
         val importMaterials = importableMaterials(target, materials, finalRecipes)
-        val solution =
-            solve(target, materials, finalRecipes, importMaterials)
-                ?: error("no feasible production plan for ${target.name}")
+        val solution = solve(target, materials, finalRecipes, importMaterials)
 
         val factories =
             factoryProductions(
@@ -289,8 +287,8 @@ class Optimizer(
 
     /**
      * Solves the material balance as a linear program minimizing, in order, imported materials and
-     * total machines. Returns `null` when no stage finds an optimum, including after the retry on a
-     * unit-normalized copy of the matrix.
+     * total machines. If neither the raw solve nor its unit-normalized retry finds an optimum, the
+     * error reports both solver statuses so a modeling failure stays distinct from a numerical one.
      *
      * Each objective is a separate program: the next stage constrains the previous one to its
      * optimum (plus [SLACK]) and minimizes the next. This lexicographic optimum removes the
@@ -302,7 +300,7 @@ class Optimizer(
         materials: List<Material>,
         recipes: List<Recipe>,
         importMaterials: List<Material>,
-    ): DoubleArray? {
+    ): DoubleArray {
         val recipeVariables = recipes.size
         val variables = recipeVariables + importMaterials.size
 
@@ -337,31 +335,33 @@ class Optimizer(
             extraBounds: List<Double>,
             cost: DoubleArray,
             normalizeRows: Boolean,
-        ) =
+        ): LinearProgramResult =
             LinearProgram(
                     (demandRows.toList() + extraRows).toTypedArray<DoubleArray>(),
                     (demandBounds.toList() + extraBounds).toDoubleArray(),
                     cost,
                     normalizeRows,
                 )
-                .minimize() as? LinearProgramResult.Optimal
+                .minimize()
 
-        fun twoStage(normalizeRows: Boolean): DoubleArray? {
-            val imports = stage(emptyList(), emptyList(), importRow, normalizeRows) ?: return null
+        fun twoStage(normalizeRows: Boolean): LinearProgramResult {
+            val imports = stage(emptyList(), emptyList(), importRow, normalizeRows)
+            if (imports !is LinearProgramResult.Optimal) return imports
             return stage(
-                    listOf(importRow),
-                    listOf(imports.value + SLACK),
-                    machineRow,
-                    normalizeRows,
-                )
-                ?.solution
+                listOf(importRow),
+                listOf(imports.value + SLACK),
+                machineRow,
+                normalizeRows,
+            )
         }
 
         // a badly scaled matrix can make the simplex report a bounded, feasible program as
         // unbounded; the rows' scale spread (uranium processing next to a boiler's 2000 steam) is
         // inherent, so retry the unit-normalized copy. The raw solve runs first to keep the vertex
         // choice of every plan that already works.
-        return twoStage(normalizeRows = false) ?: twoStage(normalizeRows = true)
+        return optimalSolution(target, twoStage(normalizeRows = false)) {
+            twoStage(normalizeRows = true)
+        }
     }
 
     /**
@@ -463,6 +463,22 @@ class Optimizer(
             }
 
     operator fun get(target: Material) = cache.getOrPut(target) { compute(target) }
+}
+
+/**
+ * Keeps the raw optimum without a retry; otherwise tries the lazy normalized solve and reports both
+ * statuses if neither attempt is optimal.
+ */
+private fun optimalSolution(
+    target: Material,
+    raw: LinearProgramResult,
+    normalized: () -> LinearProgramResult,
+): DoubleArray {
+    if (raw is LinearProgramResult.Optimal) return raw.solution
+    val retry = normalized()
+    if (retry is LinearProgramResult.Optimal) return retry.solution
+    val status = if (raw == retry) "$raw" else "raw: $raw, normalized: $retry"
+    error("no feasible production plan for ${target.name}: $status")
 }
 
 /**
