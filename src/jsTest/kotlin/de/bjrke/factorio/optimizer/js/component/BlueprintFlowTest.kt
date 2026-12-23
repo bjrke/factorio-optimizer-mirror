@@ -39,6 +39,7 @@ import de.bjrke.test.screen
 import js.promise.Promise
 import js.promise.PromiseResolve
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -78,7 +79,7 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
         )
 
     @Test
-    fun aFullSingleMaterialBeltUsesOneCenterCurve() {
+    fun aFullSingleMaterialBeltUsesOneBoldCenterCurve() {
         val paths =
             flowDrawPaths(
                 materialFlow(
@@ -94,6 +95,7 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
             { assertEquals(ironPlate, path.material) },
             { assertEquals(2, path.points.size) },
             { assertEquals(0.5, path.points.first().y, TOLERANCE) },
+            { assertTrue(path.bold) },
         )
     }
 
@@ -155,8 +157,15 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
             { assertEquals(3, path.points.size) },
             { assertEquals(0.32, path.points.first().y, TOLERANCE) },
             { assertEquals(1.68, path.points[1].x, TOLERANCE) },
-            { assertEquals(0.5, path.points[1].y, TOLERANCE) },
+            { assertEquals(0.32, path.points[1].y, TOLERANCE) },
             { assertEquals(1.68, path.points.last().x, TOLERANCE) },
+            {
+                assertContains(
+                    flowPathData(path.points),
+                    "Q 1.68 0.32 1.68 0.91",
+                    message = "half-belt corner",
+                )
+            },
         )
     }
 
@@ -198,12 +207,28 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
         assertAll(
             { assertEquals(0.5, underground.points.first().x, TOLERANCE) },
             { assertEquals(2.5, underground.points.last().x, TOLERANCE) },
-            { assertEquals(listOf("6 4", "6 4", null, null, null, null), dashPattern) },
+            { assertEquals(listOf("6 16", "6 16", null, null, null, null), dashPattern) },
         )
     }
 
     @Test
     fun flowCurvesUseASlimCasing() {
+        val load = LaneLoad.half(ironPlate, left = true)
+        val result =
+            renderView(
+                BeltEntity(areaTile(0, 0), "transport-belt", EAST, load),
+                BeltEntity(areaTile(1, 0), "transport-belt", EAST, load),
+            )
+        val paths = result.container.querySelectorAll(".blueprint-flow-overlay path")
+
+        assertAll(
+            { assertEquals("4", paths.item(0)?.getAttribute("stroke-width")) },
+            { assertEquals("3", paths.item(1)?.getAttribute("stroke-width")) },
+        )
+    }
+
+    @Test
+    fun aFullSingleMaterialBeltDoublesBothStrokeWidths() {
         val result =
             renderView(
                 BeltEntity(areaTile(0, 0), "transport-belt", ironPlate, EAST),
@@ -212,8 +237,8 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
         val paths = result.container.querySelectorAll(".blueprint-flow-overlay path")
 
         assertAll(
-            { assertEquals("4", paths.item(0)?.getAttribute("stroke-width")) },
-            { assertEquals("3", paths.item(1)?.getAttribute("stroke-width")) },
+            { assertEquals("8", paths.item(0)?.getAttribute("stroke-width")) },
+            { assertEquals("6", paths.item(1)?.getAttribute("stroke-width")) },
         )
     }
 
@@ -234,6 +259,7 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
             { assertTrue(path.id.startsWith("pipe-")) },
             { assertFalse(path.underground) },
             { assertFalse(path.arrow) },
+            { assertTrue(path.bold) },
         )
     }
 

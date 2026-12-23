@@ -11,11 +11,15 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.TransportEntity
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Material
+import de.bjrke.factorio.optimizer.common.core.model.directionBetween
 
 /** A point in tile units; the SVG renderer applies the blueprint's origin and tile size. */
 internal data class FlowPoint(val x: Double, val y: Double)
 
-/** One uniformly styled curve. [control] is non-null only for an inserter's quadratic arc. */
+/**
+ * One uniformly styled curve. [control] is non-null only for an inserter's quadratic arc, and
+ * [bold] doubles the stroke width for full same-material belts and pipe curves.
+ */
 internal data class FlowDrawPath(
     val id: String,
     val material: Material,
@@ -23,6 +27,7 @@ internal data class FlowDrawPath(
     val underground: Boolean = false,
     val arrow: Boolean = true,
     val control: FlowPoint? = null,
+    val bold: Boolean = false,
 )
 
 internal data class VisibleEdge(
@@ -133,17 +138,6 @@ private fun beltPaths(flow: MaterialFlow, edges: List<VisibleEdge>): List<FlowDr
     val outgoing = belts.groupBy { FlowJoint(it.from, it.fromLane, it.material, it.underground) }
     val incoming = belts.groupBy { FlowJoint(it.to, it.toLane, it.material, it.underground) }
     val visited = mutableSetOf<Int>()
-    val endpoint = { node: Int, lane: FlowLane ->
-        val entity = flow.nodes[node].entity
-        if (entity is SplitterEntity) {
-            FlowPoint(
-                entity.area.x + entity.area.width / 2.0,
-                entity.area.y + entity.area.height / 2.0,
-            )
-        } else {
-            nodePoint(flow, node, lane)
-        }
-    }
     return buildList {
         for (first in belts) {
             if (first.id in visited) continue
@@ -164,18 +158,80 @@ private fun beltPaths(flow: MaterialFlow, edges: List<VisibleEdge>): List<FlowDr
                 route.addLast(next[0])
                 visited += next[0].id
             }
-            val points =
-                listOf(endpoint(route.first().from, route.first().fromLane)) +
-                    route.map { endpoint(it.to, it.toLane) }
+            val nodes = listOf(route.first().from) + route.map { it.to }
+            val points = nodes.mapIndexed { index, node ->
+                val lane = if (index == 0) route.first().fromLane else route[index - 1].toLane
+                beltEndpoint(
+                    flow,
+                    node,
+                    lane,
+                    nodes.getOrNull(index - 1),
+                    nodes.getOrNull(index + 1),
+                )
+            }
+            val conveyors =
+                route
+                    .flatMap { listOf(it.from, it.to) }
+                    .distinct()
+                    .mapNotNull {
+                        flow.nodes[it].entity as? ConveyorEntity
+                    }
             add(
                 FlowDrawPath(
                     id = "belt-${route.first().id}-${route.last().id}",
                     material = first.material,
                     points = points,
                     underground = first.underground,
+                    bold =
+                        conveyors.isNotEmpty() && conveyors.all { it.load.left == it.load.right },
                 ),
             )
         }
+    }
+}
+
+/** A lane corner is the intersection of its incoming and outgoing straight center lines. */
+private fun beltEndpoint(
+    flow: MaterialFlow,
+    node: Int,
+    lane: FlowLane,
+    previous: Int?,
+    next: Int?,
+): FlowPoint {
+    val entity = flow.nodes[node].entity
+    if (entity is SplitterEntity) {
+        return FlowPoint(
+            entity.area.x + entity.area.width / 2.0,
+            entity.area.y + entity.area.height / 2.0,
+        )
+    }
+    val point = nodePoint(flow, node, lane)
+    if (lane == FlowLane.CENTER || entity !is ConveyorEntity) return point
+    val previousNode = previous ?: return point
+    val nextNode = next ?: return point
+    val tile = flow.nodes[node].tile
+    val incoming = directionBetween(flow.nodes[previousNode].tile, tile)
+    val outgoing = directionBetween(tile, flow.nodes[nextNode].tile)
+    if (incoming == outgoing || incoming == outgoing.opposite()) return point
+    val center = FlowPoint(tile.x + 0.5, tile.y + 0.5)
+    val incomingSide =
+        if (lane == FlowLane.LEFT) LaneLoad.leftSide(incoming) else LaneLoad.rightSide(incoming)
+    val outgoingSide =
+        if (lane == FlowLane.LEFT) LaneLoad.leftSide(outgoing) else LaneLoad.rightSide(outgoing)
+    val incomingOffset =
+        FlowPoint(
+            center.x + incomingSide.step.x * LANE_OFFSET,
+            center.y + incomingSide.step.y * LANE_OFFSET,
+        )
+    val outgoingOffset =
+        FlowPoint(
+            center.x + outgoingSide.step.x * LANE_OFFSET,
+            center.y + outgoingSide.step.y * LANE_OFFSET,
+        )
+    return if (incoming.step.x != 0) {
+        FlowPoint(outgoingOffset.x, incomingOffset.y)
+    } else {
+        FlowPoint(incomingOffset.x, outgoingOffset.y)
     }
 }
 
@@ -201,24 +257,6 @@ private fun continuations(
     val opposite = (if (forward) incoming[joint] else outgoing[joint]).orEmpty().size
     return if (opposite == 1) matching else emptyList()
 }
-
-/** Pipe hover lines are straight mutual connections; only their buried spans are dashed. */
-private fun pipePaths(flow: MaterialFlow, edges: List<VisibleEdge>): List<FlowDrawPath> =
-    edges
-        .filter { it.pipe }
-        .map { edge ->
-            FlowDrawPath(
-                id = "pipe-${edge.id}",
-                material = edge.material,
-                points =
-                    listOf(
-                        nodePoint(flow, edge.from, edge.fromLane),
-                        nodePoint(flow, edge.to, edge.toLane),
-                    ),
-                underground = edge.underground,
-                arrow = edge.underground,
-            )
-        }
 
 /** A separate bowed arc for every material, using the inserter's actual pickup and drop tiles. */
 private fun inserterPaths(flow: MaterialFlow): List<FlowDrawPath> =

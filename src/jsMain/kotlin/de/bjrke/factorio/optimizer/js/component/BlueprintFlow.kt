@@ -43,6 +43,8 @@ internal external interface BlueprintFlowOverlayProps : Props {
 
 private const val CASING_WIDTH = 4.0
 private const val FLOW_WIDTH = 3.0
+/** Dash and gap in screen pixels; the wide gap keeps buried routes visually separate. */
+private const val UNDERGROUND_DASH_PATTERN = "6 16"
 
 /**
  * Loads icon colors through the existing cache, then assigns one distinct palette per blueprint.
@@ -114,8 +116,9 @@ private fun ChildrenBuilder.drawFlowPath(
     if (data.isEmpty()) return
     val color = flowColor(flowPath.material, props.colors)
     val core = color.core.toCss()
-    flowSvgPath(flowPath, data, color.casing, CASING_WIDTH, "casing")
-    flowSvgPath(flowPath, data, core, FLOW_WIDTH, "core")
+    val widthScale = if (flowPath.bold) 2.0 else 1.0
+    flowSvgPath(flowPath, data, color.casing, CASING_WIDTH * widthScale, "casing")
+    flowSvgPath(flowPath, data, core, FLOW_WIDTH * widthScale, "core")
     if (flowPath.arrow) {
         val arrow = flowArrowData(points, control)
         if (arrow != null) {
@@ -146,7 +149,7 @@ private fun ChildrenBuilder.flowSvgPath(
         strokeWidth = width
         strokeLinecap = StrokeLinecap.round
         strokeLinejoin = StrokeLinejoin.round
-        if (flowPath.underground) strokeDasharray = "6 4"
+        if (flowPath.underground) strokeDasharray = UNDERGROUND_DASH_PATTERN
     }
 }
 

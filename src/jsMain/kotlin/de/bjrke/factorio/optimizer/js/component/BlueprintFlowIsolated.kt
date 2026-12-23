@@ -68,6 +68,7 @@ private fun isolatedConveyorPaths(
                         FlowPoint(middle.x - step.x * 0.22, middle.y - step.y * 0.22),
                         FlowPoint(middle.x + step.x * 0.22, middle.y + step.y * 0.22),
                     ),
+                bold = entity.load.left == entity.load.right,
             )
         }
 }
@@ -108,5 +109,6 @@ private fun isolatedPipePath(
                 FlowPoint(middle.x + 0.01, middle.y),
             ),
         arrow = false,
+        bold = true,
     )
 }
