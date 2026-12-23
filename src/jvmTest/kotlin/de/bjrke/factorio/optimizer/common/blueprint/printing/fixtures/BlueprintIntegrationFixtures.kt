@@ -10,10 +10,9 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.TransportEntit
 import de.bjrke.factorio.optimizer.common.blueprint.planning.blueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlanResult
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.isInputPort
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.isOutputPort
 import de.bjrke.factorio.optimizer.common.blueprint.rowLayout
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
+import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.boundingBox
 import de.bjrke.factorio.optimizer.common.fixtures.GameCtxTestMixin
 import de.bjrke.factorio.optimizer.common.game.prototype.BeltTier
@@ -220,24 +219,23 @@ data class Layout(
      */
     val inputPipes by lazy {
         portPipes.filterKeys { tile ->
-            portEntryAt(tile)?.let { (factory, port) -> isInputPort(factory, port) } == true
+            portEntryAt(tile)?.let { Io.INPUT in it.flow.io } == true
         }
     }
 
     /** The fed pipes on a machine's own output side: every port the edge flow lets fluid out of. */
     val outputPipes by lazy {
         portPipes.filterKeys { tile ->
-            portEntryAt(tile)?.let { (factory, port) -> isOutputPort(factory, port) } == true
+            portEntryAt(tile)?.let { Io.OUTPUT in it.flow.io } == true
         }
     }
 
-    /** The port table entry a pipe at [tile] stands on, with the machine that owns it. */
-    private fun portEntryAt(tile: Coordinate): Pair<Factory, FluidPort>? =
+    /** The port table entry a pipe at [tile] stands on. */
+    private fun portEntryAt(tile: Coordinate): FluidPort? =
         machineEntities.firstNotNullOfOrNull { machine ->
-            val factory = machine.factory
-            prototypeFluidPorts(factory, machine.direction, machine.mirror)
-                .firstOrNull { machine.area.topLeft + it.tile == tile }
-                ?.let { factory to it }
+            prototypeFluidPorts(machine.factory, machine.direction, machine.mirror).firstOrNull {
+                machine.area.topLeft + it.tile == tile
+            }
         }
 
     val dimension

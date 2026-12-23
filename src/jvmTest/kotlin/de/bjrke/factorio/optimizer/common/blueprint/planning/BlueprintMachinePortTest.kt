@@ -2,10 +2,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning
 
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineDirection
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineEdge
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineEdgeFlow
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineInputPort
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineMirror
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineOutputPort
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Dimension
 import de.bjrke.factorio.optimizer.common.core.model.Direction
@@ -16,10 +13,7 @@ import de.bjrke.test.assertAll
 import de.bjrke.test.assertTable
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
-import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -51,7 +45,7 @@ class BlueprintMachinePortTest {
     private fun edgePorts(factory: Factory) =
         prototypeFluidPorts(factory).map {
             val edge = blueprintMachineEdge(factory, it)
-            EdgePort(it.tile, edge, blueprintMachineEdgeFlow(factory, it, edge))
+            EdgePort(it.tile, edge, it.flow)
         }
 
     /** Whether this tile lies just outside the machine, within its edge's extent. */
@@ -382,37 +376,5 @@ class BlueprintMachinePortTest {
                     assertEquals(emptyList(), prototypeFluidPorts(factory, direction, mirror))
                 }
             }
-        }
-
-    /**
-     * The feed and the placer each pick one port per direction: the feed's input port feeds and the
-     * placer's output port drains, and both are ports the table really lists.
-     */
-    @Test
-    fun theChosenPortsAreOnePerDirectionAndComeFromTheTable() =
-        assertTable(machines) { factory ->
-            val ports = prototypeFluidPorts(factory)
-            val input = blueprintMachineInputPort(factory)
-            val output = blueprintMachineOutputPort(factory)
-            assertAll(
-                { assertContains(ports, input) },
-                {
-                    val feed = assertNotNull(input, "$factory has no port to feed it")
-                    val flow =
-                        blueprintMachineEdgeFlow(
-                            factory,
-                            feed,
-                            blueprintMachineEdge(factory, feed),
-                        )
-                    assertNotEquals(PortFlow.OUTPUT, flow, "$factory's feed port is an output")
-                },
-                {
-                    // a machine that gives fluid must have a drain port that the table lists
-                    if (ports.any { it.flow != PortFlow.INPUT }) {
-                        assertNotNull(output, "$factory gives fluid but has no output port")
-                        assertContains(ports, output)
-                    }
-                },
-            )
         }
 }

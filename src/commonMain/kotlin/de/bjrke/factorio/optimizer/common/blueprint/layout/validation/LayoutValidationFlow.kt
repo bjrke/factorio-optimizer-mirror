@@ -14,6 +14,7 @@ import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.core.model.area
 import de.bjrke.factorio.optimizer.common.core.model.boundingBox
+import de.bjrke.factorio.optimizer.common.util.drain
 
 /**
  * The belt-flow checks: a splitter has to be fed from its back, and no belt may run in a circle
@@ -166,11 +167,10 @@ private fun circleGroups(circles: Set<Int>, edges: List<List<Int>>): List<List<I
         val group = mutableListOf<Int>()
         val queue = ArrayDeque<Int>()
         queue.add(start)
-        while (queue.isNotEmpty()) {
-            val node = queue.removeFirst()
+        queue.drain { node ->
             group += node
             for (next in adjacent[node].orEmpty()) {
-                if (seen.add(next)) queue.add(next)
+                if (seen.add(next)) addLast(next)
             }
         }
         groups += group

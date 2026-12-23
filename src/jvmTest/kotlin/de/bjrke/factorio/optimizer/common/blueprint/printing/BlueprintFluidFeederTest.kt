@@ -12,7 +12,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLa
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedSource
-import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineOutputPort
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.FIRST_MACHINE_X
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.NORTH_MARGIN
 import de.bjrke.factorio.optimizer.common.blueprint.planning.row.Row
@@ -377,10 +376,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                 RowFluidLane().assignedPort(machine, petroleum, Io.OUTPUT),
                 "the table assigns the target no port",
             )
-        val first =
-            assertNotNull(blueprintMachineOutputPort(Factory.ELECTROMAGNETIC_PLANT)).let {
-                Coordinate(machine.left + it.tile.x, row.factoryTop + it.tile.y)
-            }
+        val first = assertNotNull(RowFluidLane().assignedPort(machine, heavyOil, Io.OUTPUT))
         stage.feeder.placeImports(stage.rows)
         stage.feeder.placeDrains(stage.rows)
         stage.outputColumn.place()

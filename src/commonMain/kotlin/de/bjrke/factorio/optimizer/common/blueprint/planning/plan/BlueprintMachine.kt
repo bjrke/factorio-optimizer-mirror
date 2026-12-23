@@ -4,8 +4,6 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.FluidPort
-import de.bjrke.factorio.optimizer.common.game.prototype.PortFlow
-import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 
 /**
@@ -48,51 +46,3 @@ fun blueprintMachineEdge(factory: Factory, port: FluidPort): Direction {
             }
     }
 }
-
-/**
- * The flow [port] carries on [edge], read from the prototype table. [edge] must be the side the
- * port's tile sits on; an edge the port does not touch keeps [PortFlow.BOTH], which is only the
- * total fallback for a caller that passes a wrong side.
- */
-fun blueprintMachineEdgeFlow(factory: Factory, port: FluidPort, edge: Direction): PortFlow {
-    val (x, y) = port.tile
-    val (width, height) = factory.size
-    val onEdge =
-        when (edge) {
-            Direction.NORTH -> y == -1
-            Direction.SOUTH -> y == height
-            Direction.WEST -> x == -1
-            Direction.EAST -> x == width
-        }
-    return if (onEdge) port.flow else PortFlow.BOTH
-}
-
-/**
- * The port a fluid enters [factory] through, if any: the first input port in [prototypeFluidPorts].
- * A machine may list more than one such pipe (the chemical plant's two top corners, the foundry's
- * two top pipes), but a row feeds it through one — the table order is the recipe's fluid order. A
- * further fluid moves on to the next port.
- */
-fun blueprintMachineInputPort(
-    factory: Factory,
-    direction: Direction = blueprintMachineDirection(factory),
-    mirror: Boolean = false,
-) = prototypeFluidPorts(factory, direction, mirror).firstOrNull { isInputPort(factory, it) }
-
-/**
- * The port a fluid leaves [factory] through, if any: the first output port in
- * [prototypeFluidPorts], which is the recipe's first fluid result.
- */
-fun blueprintMachineOutputPort(
-    factory: Factory,
-    direction: Direction = blueprintMachineDirection(factory),
-    mirror: Boolean = false,
-) = prototypeFluidPorts(factory, direction, mirror).firstOrNull { isOutputPort(factory, it) }
-
-/** Whether [port] is an input in [prototypeFluidPorts], by [blueprintMachineEdgeFlow]. */
-internal fun isInputPort(factory: Factory, port: FluidPort) =
-    blueprintMachineEdgeFlow(factory, port, blueprintMachineEdge(factory, port)) != PortFlow.OUTPUT
-
-/** Whether [port] is an output in [prototypeFluidPorts], by [blueprintMachineEdgeFlow]. */
-internal fun isOutputPort(factory: Factory, port: FluidPort) =
-    blueprintMachineEdgeFlow(factory, port, blueprintMachineEdge(factory, port)) != PortFlow.INPUT
