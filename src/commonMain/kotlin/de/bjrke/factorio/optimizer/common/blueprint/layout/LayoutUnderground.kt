@@ -49,6 +49,25 @@ private fun UndergroundEntity.pairsWith(candidate: UndergroundEntity): Boolean {
 internal fun LayoutPlacer.rangeOf(material: Material) =
     if (material.isFluid) PIPE_UNDERGROUND_RANGE else logistics.undergroundRange
 
+/** The output [input] pairs with, looking along its direction within its run's reach. */
+internal fun findUndergroundOutput(
+    index: LayoutIndex,
+    input: UndergroundEntity,
+): UndergroundEntity? = pairedUndergroundOutput(input, undergroundReach(input)) { index.at(it) }
+
+/**
+ * How far an underground run reaches: pipes-to-ground span ten tiles, and among underground belts
+ * the tier decides it (the faster the belt, the longer the run).
+ */
+internal fun undergroundReach(input: UndergroundEntity): Int =
+    when {
+        input is PipeToGroundEntity -> PIPE_UNDERGROUND_RANGE
+        input.name.contains("turbo") -> 11
+        input.name.contains("express") -> 9
+        input.name.contains("fast") -> 7
+        else -> 5
+    }
+
 /** Re-marks every underground run after the grid was rebuilt. */
 internal fun LayoutPlacer.rebuildTunnels() {
     tunnels.clear()

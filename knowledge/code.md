@@ -152,6 +152,11 @@ CLI (JVM) from one shared core.
       ordered `rowLayout()` pipeline lives in `RowLayout.kt` and its read-back in
       `LayoutResult.kt` at the `blueprint` root, not in this stage (see
       `layout.md`).
+    - `blueprint/flow` — the derived candidate material topology over finished entities:
+      `MaterialFlow`, covered-tile `FlowNode`s, directed `FlowEdge`s and inserter endpoints. It
+      preserves materials, exact belt lanes and underground links without filtering invalid
+      candidates, so the web preview and future validations can share it. It reads `LayoutIndex`
+      and entity/layout helpers, never validation or preview code.
     - `blueprint/preview` — what the web preview draws: the variant keys the bake
       (`updateSprites`) and the view share (`spriteVariant`), the neighbour lookup
       behind them, the catalogue lookup with its upright-rotation fallback
@@ -213,6 +218,7 @@ Package sizes (files, verified 2026-12-03). The budget rule lives in
 | blueprint.layout | 11 |
 | blueprint.layout.entity | 5 |
 | blueprint.layout.validation | 8 |
+| blueprint.flow | 6 |
 | blueprint.planning | 3 |
 | blueprint.planning.plan | 5 |
 | blueprint.planning.row | 13 |
@@ -226,7 +232,7 @@ Package sizes (files, verified 2026-12-03). The budget rule lives in
 | blueprint.printing.json | 3 |
 | blueprint.printing.inspection | 3 |
 | blueprint.printing.output | 3 |
-| blueprint.preview | 5 |
+| blueprint.preview | 6 |
 
 `game.prototype` and `game.production` are at 10 files — the warn line itself, so split one
 before adding a file; `blueprint.layout` (11) and `blueprint.planning.row` (13) are next.
@@ -248,6 +254,8 @@ dependencies at the bottom, the assembly root at the top):
 ```
 core.model < game.context < game.prototype < game.production
 core.model, util, game.prototype < model < optimize < blueprint
+blueprint.layout, blueprint.layout.entity, core.model < blueprint.flow
+blueprint.flow < blueprint.layout.validation, blueprint.preview, the JS entry point
 blueprint.layout < blueprint.placing.route, blueprint.planning.plan
 blueprint.layout, blueprint.planning.plan < blueprint.planning.row,
   blueprint.placing.compaction
@@ -278,7 +286,9 @@ other.
 | `blueprint` | `blueprint.layout`, `blueprint.layout.validation`, the placing stages, `blueprint.planning.{plan,row}`, `blueprint.printing.{model,output,inspection}`, `game.prototype` | `blueprint.printing.json`, `optimize` (the optimizer stays out) |
 | `blueprint.layout` | `blueprint.layout.entity`, `core.model`, `game.prototype` | `optimize`, `blueprint`, the stages above |
 | `blueprint.layout.entity` | `core.model`, `game.prototype` | everything else |
-| `blueprint.layout.validation` | `blueprint.layout`, `blueprint.layout.entity`, `core.model`, `util` | `blueprint` and above |
+| `blueprint.layout.validation` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.flow`, `core.model`, `util` | `blueprint` and above |
+| `blueprint.flow` | `blueprint.layout`, `blueprint.layout.entity`, `core.model` | validation, preview, printing, placing, planning, `blueprint`, `optimize` |
+| `blueprint.preview` | `blueprint.flow`, `blueprint.layout.entity`, `core.model` | validation, printing, placing, planning, `blueprint`, `optimize` |
 | `blueprint.planning` | `blueprint.planning.{band,plan,row}`, `core.model`, `game.production`, `game.prototype`, `model`, `util` | `layout` (it builds a plan, not a grid), the placing/printing stages |
 | `blueprint.planning.plan` | `core.model`, `game.prototype`, `model` | `layout`, `blueprint` |
 | `blueprint.planning.row` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.placing.route`, `blueprint.planning.plan`, `core.model`, `game.prototype`, `model`, `util` | `routing`, `blueprint` |

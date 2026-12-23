@@ -3,6 +3,8 @@
 
 package de.bjrke.factorio.optimizer.js.component
 
+import de.bjrke.factorio.optimizer.common.blueprint.flow.MaterialFlow
+import de.bjrke.factorio.optimizer.common.blueprint.flow.materialFlow
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PowerPole
@@ -40,8 +42,12 @@ import react.Props
 import react.dom.html.ReactHTML.button
 import react.dom.html.ReactHTML.div
 import react.dom.html.ReactHTML.img
+import react.dom.html.ReactHTML.input
+import react.dom.html.ReactHTML.label
 import react.dom.svg.ReactSVG.foreignObject
 import react.dom.svg.ReactSVG.svg
+import react.useMemo
+import react.useState
 import web.cssom.Border
 import web.cssom.BoxSizing
 import web.cssom.ClassName
@@ -53,6 +59,8 @@ import web.cssom.deg
 import web.cssom.pct
 import web.cssom.px
 import web.cssom.rotate
+import web.html.InputType
+import web.html.checkbox
 
 private const val TILE = 24.0
 
@@ -128,6 +136,9 @@ external interface BlueprintViewProps : Props {
      * catalog; the tests and a build that has not run `updateSprites` yet leave it null.
      */
     var catalog: SpriteCatalog?
+
+    /** Null keeps the default-on overlay for callers that do not expose the panel's toggle. */
+    var flowVisible: Boolean?
 }
 
 /**
@@ -192,10 +203,16 @@ private fun ChildrenBuilder.spriteImage(
  * overhangs its tile (a belt's curve, a pole's shadow), and the viewport cuts off anything left
  * outside it.
  *
+ * The default-on flow overlay traces the shared material graph above entity pictures but below
+ * recipe and material signals: solid curves for belts, dashed curves for underground runs,
+ * hover-style pipe connections and bowed inserter arrows. It ignores pointer events so every
+ * footprint keeps its native tooltip. The panel's local Flow toggle hides it without changing the
+ * URL or blueprint.
+ *
  * A layout [LayoutIssue] draws a translucent red box over the area it blames; issues that share an
  * area share one box, and its native tooltip lists their messages. The boxes come after the
- * pictures, so they paint above them, and they are part of the bounding box so an issue outside
- * every entity is still visible instead of being clipped.
+ * pictures and flow curves, so they paint above them, and they are part of the bounding box so an
+ * issue outside every entity is still visible instead of being clipped.
  */
 internal val blueprintView =
     FC<BlueprintViewProps>("blueprintView") { props ->
@@ -204,8 +221,20 @@ internal val blueprintView =
         val catalog = props.catalog ?: SpriteCatalog.EMPTY
         val neighbours = entities.spriteNeighbours()
         val placements = entities.map { catalog.placement(it, neighbours) }
+        val flow =
+            useMemo(entities, props.flowVisible != false) {
+                if (props.flowVisible == false) {
+                    MaterialFlow(emptyList(), emptyList(), emptyList())
+                } else {
+                    materialFlow(entities)
+                }
+            }
+        val palette = useFlowColors(flow)
 
-        val boxes = entities.map { it.area } + issues.map { it.area }
+        val boxes =
+            entities.map { it.area } +
+                issues.map { it.area } +
+                flow.inserters.map { Area(it.source, it.drop).grow(1) }
         var extent = boxes.boundingBox()?.let(TileBox::of) ?: TileBox.of(Area(0, 0, 1, 1))
         for ((index, entity) in entities.withIndex()) {
             extent = placements[index]?.let { extent.union(it.bounds(entity.area)) } ?: extent
@@ -323,6 +352,17 @@ internal val blueprintView =
                             }
                         }
                     }
+                    if (props.flowVisible != false) {
+                        blueprintFlowOverlay {
+                            this.flow = flow
+                            colors = palette
+                            this.minX = minX
+                            this.minY = minY
+                            this.gridWidth = gridWidth
+                            this.gridHeight = gridHeight
+                            this.tileSize = TILE
+                        }
+                    }
                     for (index in drawOrder) {
                         val entity = entities[index]
                         val overlay = blueprintOverlay(entity) ?: continue
@@ -414,15 +454,29 @@ external interface BlueprintPanelProps : Props {
 internal val blueprintPanel =
     FC<BlueprintPanelProps>("blueprintPanel") { props ->
         val blueprint = props.blueprint
+        val (flowVisible, setFlowVisible) = useState(true)
         if (blueprint != null) {
             div {
                 className = ClassName("blueprint-panel")
+                div {
+                    className = ClassName("blueprint-toolbar")
+                    label {
+                        className = ClassName("blueprint-flow-toggle")
+                        input {
+                            type = InputType.checkbox
+                            checked = flowVisible
+                            onChange = { event -> setFlowVisible(event.target.checked) }
+                        }
+                        +" Flow"
+                    }
+                }
                 div {
                     className = ClassName("blueprint-preview")
                     blueprintView {
                         this.blueprint = blueprint
                         this.issues = props.issues
                         this.catalog = spriteCatalog
+                        this.flowVisible = flowVisible
                     }
                 }
             }

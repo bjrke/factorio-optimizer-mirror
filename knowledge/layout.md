@@ -46,6 +46,14 @@ on it through the `Layout` fixture in
 `jvmTest/…/common/blueprint/printing/fixtures/BlueprintIntegrationFixtures.kt`, so `rowLayout`
 and `LayoutResult` are `internal` and keep their accessors private.
 
+`blueprint/flow` is the derived read model over the same finished entity list. `materialFlow`
+keeps one node per covered transport tile and directed candidate edges with material, exact lane
+and underground facts; invalid/foreign candidates remain visible to future validations instead of
+being filtered out. The web preview filters and traces this graph for its flow curves. Shared
+list-based underground pairing (`findUndergroundOutput`/`undergroundReach`) lives in
+`blueprint/layout/LayoutUnderground.kt`, below flow and validation, so none of them imports the
+other.
+
 The layout is split into a small mutable kernel plus stages. The kernel is
 private: `LayoutPlacer(bounds, logistics)` is the one surface a stage holds — the
 tile queries, the write primitives and the entity vocabulary — so no stage can
@@ -384,7 +392,7 @@ trusting this paragraph. The `./gradlew check` gate is described in
   corridor's far or near edge and the shift lands the lane next to the feeder.
   Evidence: `aCornerBeltIsDroppedAndItsFeederSideLoadsTheLane`,
   `theReportedLogisticScienceUrlCompacts`.
-- **Underground pairing has one rule for placement and validation.** `pairedUndergroundOutput`
+- **Underground pairing has one rule for placement, validation and flow.** `pairedUndergroundOutput`
   allows adjacent pipe ends, but belt ends keep one buried tile and must match material and exact
   `LaneLoad`; the stretcher and merger inherit the placer's lookup. Run growth checks the candidate
   new end, not the current one, for an existing same-axis tunnel of the same kind. Evidence:

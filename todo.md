@@ -6,6 +6,14 @@ file lists open work only.
 - if one side of the larger machine doesn't use the belt, it can be moved closer (http://localhost:8080/#/3/advanced-circuit/CFSXbmr/1/1/10/-)
 - red blink for errors
 
+from the flow graph
+- underground behind
+- splitter should have some sort of Y connection
+- more arrows
+- thinner wight line, probably just put it behind
+- use the correct side of the belt
+
+
 ## Feature findings — prompt-ready
 
 Each block below is self-contained: copy one as the task prompt.

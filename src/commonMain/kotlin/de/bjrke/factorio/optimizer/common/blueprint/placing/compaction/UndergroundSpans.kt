@@ -2,7 +2,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.compaction
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIndex
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.findUndergroundOutput
+import de.bjrke.factorio.optimizer.common.blueprint.layout.findUndergroundOutput
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Io

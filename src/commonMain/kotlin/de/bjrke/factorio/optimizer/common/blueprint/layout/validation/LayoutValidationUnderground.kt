@@ -8,12 +8,11 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InserterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LoaderEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MarkerEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.isSingleMaterial
+import de.bjrke.factorio.optimizer.common.blueprint.layout.findUndergroundOutput
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
-import de.bjrke.factorio.optimizer.common.blueprint.layout.pairedUndergroundOutput
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.directionBetween
 
@@ -180,23 +179,4 @@ private fun LayoutEntity?.isConnectorFurniture() =
         is InserterEntity,
         is LoaderEntity -> true
         else -> false
-    }
-
-/** The output [input] pairs with, looking along its direction within its run's reach. */
-internal fun findUndergroundOutput(
-    index: LayoutIndex,
-    input: UndergroundEntity,
-): UndergroundEntity? = pairedUndergroundOutput(input, undergroundReach(input)) { index.at(it) }
-
-/**
- * How far an underground run reaches: pipes-to-ground span ten tiles, and among underground belts
- * the tier decides it (the faster the belt, the longer the run).
- */
-internal fun undergroundReach(input: UndergroundEntity): Int =
-    when {
-        input is PipeToGroundEntity -> 10
-        input.name.contains("turbo") -> 11
-        input.name.contains("express") -> 9
-        input.name.contains("fast") -> 7
-        else -> 5
     }

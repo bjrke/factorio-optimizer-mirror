@@ -7,7 +7,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MarkerEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Signal
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.findUndergroundOutput
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
 import de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing.drainColumnWest
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
