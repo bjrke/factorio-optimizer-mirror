@@ -7,7 +7,6 @@ file lists open work only.
 - red blink for errors
 
 from the flow graph
-- splitter should have some sort of Y connection
 - more arrows
 - use the correct side of the belt
 

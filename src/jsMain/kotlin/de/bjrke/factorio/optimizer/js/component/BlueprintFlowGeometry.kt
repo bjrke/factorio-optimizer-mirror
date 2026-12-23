@@ -123,12 +123,27 @@ internal fun nodePoint(flow: MaterialFlow, node: Int, lane: FlowLane): FlowPoint
     return FlowPoint(center.x + side.step.x * LANE_OFFSET, center.y + side.step.y * LANE_OFFSET)
 }
 
-/** Traces maximal linear belt runs; merges and splits deliberately start a new curve. */
+/**
+ * Traces maximal linear belt runs; merges and splits deliberately start a new curve. Splitter
+ * endpoints share the entity center, so the separate curves meet as a Y instead of starting in
+ * empty space.
+ */
 private fun beltPaths(flow: MaterialFlow, edges: List<VisibleEdge>): List<FlowDrawPath> {
     val belts = edges.filterNot { it.pipe }
     val outgoing = belts.groupBy { FlowJoint(it.from, it.fromLane, it.material, it.underground) }
     val incoming = belts.groupBy { FlowJoint(it.to, it.toLane, it.material, it.underground) }
     val visited = mutableSetOf<Int>()
+    val endpoint = { node: Int, lane: FlowLane ->
+        val entity = flow.nodes[node].entity
+        if (entity is SplitterEntity) {
+            FlowPoint(
+                entity.area.x + entity.area.width / 2.0,
+                entity.area.y + entity.area.height / 2.0,
+            )
+        } else {
+            nodePoint(flow, node, lane)
+        }
+    }
     return buildList {
         for (first in belts) {
             if (first.id in visited) continue
@@ -150,8 +165,8 @@ private fun beltPaths(flow: MaterialFlow, edges: List<VisibleEdge>): List<FlowDr
                 visited += next[0].id
             }
             val points =
-                listOf(nodePoint(flow, route.first().from, route.first().fromLane)) +
-                    route.map { nodePoint(flow, it.to, it.toLane) }
+                listOf(endpoint(route.first().from, route.first().fromLane)) +
+                    route.map { endpoint(it.to, it.toLane) }
             add(
                 FlowDrawPath(
                     id = "belt-${route.first().id}-${route.last().id}",

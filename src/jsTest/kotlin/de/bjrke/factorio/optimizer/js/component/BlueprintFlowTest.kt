@@ -277,7 +277,7 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
     }
 
     @Test
-    fun oneSplitterInputAndTwoOutputsStayOnSeparateCurves() {
+    fun oneSplitterInputAndTwoOutputsMeetAtAYJunction() {
         val paths =
             flowDrawPaths(
                 materialFlow(
@@ -289,10 +289,16 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
                     ),
                 ),
             )
+        val junction = FlowPoint(0.5, 1.0)
+        val input = assertNotNull(paths.singleOrNull { it.points.first().x < 0.0 })
+        val outputs = paths.filter { it.points.first() == junction }
 
         assertAll(
             { assertEquals(3, paths.size) },
             { assertEquals(3, paths.count { it.points.size == 2 }) },
+            { assertEquals(junction, input.points.last()) },
+            { assertEquals(2, outputs.size) },
+            { assertEquals(setOf(0.5, 1.5), outputs.map { it.points.last().y }.toSet()) },
         )
     }
 
