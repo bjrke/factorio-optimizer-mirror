@@ -21,6 +21,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
 import de.bjrke.factorio.optimizer.js.component.fixtures.OptimizationResultTestBase
+import de.bjrke.test.TestingLibrary
 import de.bjrke.test.assertAll
 import de.bjrke.test.screen
 import kotlin.test.Test
@@ -101,6 +102,25 @@ class OptimizationResultPresenterTest :
             { assertNotEquals("rgba(0, 0, 0, 0)", computedStyle(group, "borderTopColor")) },
         )
     }
+
+    @Test
+    fun factoryBlockChangesFromFallbackToIconTint(): dynamic =
+        iconColor(gear.prototypeName).then {
+            val rendered =
+                renderResult(
+                    optimizationResult(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1),
+                )
+            val block = rendered.container.querySelector(":scope > div")!!
+            val fallback = computedStyle(block, "backgroundColor")
+
+            TestingLibrary.waitFor(
+                {
+                    val background = computedStyle(block, "backgroundColor")
+                    assertNotEquals(fallback, background)
+                    background
+                },
+            )
+        }
 
     @Test
     fun theFactoryAndRecipeAreBoxedTogetherInTheRow() {

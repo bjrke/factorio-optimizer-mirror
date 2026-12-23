@@ -6,6 +6,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
+import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
 import de.bjrke.factorio.optimizer.common.model.factoryProductionComparator
 import de.bjrke.factorio.optimizer.common.model.sourceIdentifier
@@ -400,84 +401,103 @@ private fun ChildrenBuilder.materialLogistics(
     }
 }
 
+external interface FactoryProductionRowProps : Props {
+    var presenter: OptimizationResultPresenterProps
+    var factoryProduction: FactoryProduction
+}
+
+private val factoryProductionRow =
+    FC<FactoryProductionRowProps>("factoryProductionRow") { rowProps ->
+        val props = rowProps.presenter
+        val factoryProduction = rowProps.factoryProduction
+        val tint = useIconColor(factoryProduction.material.prototypeName)
+        div {
+            css {
+                // one factory per row, so the result stays a single column next to the blueprint
+                display = Display.block
+                padding = 0.5.rem
+                // The prominent icon color keeps the material's identity, mixed with the themed
+                // panel so it stays muted in dark mode. Loading and failures use the plain panel.
+                backgroundColor =
+                    if (tint == null) {
+                        Color("var(--factory-panel, #fff)")
+                    } else {
+                        Color(
+                            "color-mix(in oklch, $tint " +
+                                "var(--factory-tint, 70%), var(--factory-panel, #fff))",
+                        )
+                    }
+            }
+            div {
+                css {
+                    display = Display.inlineBlock
+                    verticalAlign = VerticalAlign.middle
+                    // recipes without ingredients (mining, pumping, ...) still reserve the
+                    // full column so every recipe block keeps the same width
+                    width = COLUMN_WIDTH
+                }
+                factoryProduction.recipe.ingredients.keys.forEach {
+                    materialGroup(
+                        props,
+                        factoryProduction.factory,
+                        it,
+                        factoryProduction.consumption(it),
+                        isOutput = false,
+                    )
+                }
+            }
+
+            groupBox(inline = true) {
+                exclusionCheckbox(
+                    props,
+                    factoryProduction.material,
+                    imported = Category.IMPORT in factoryProduction.recipe.categories,
+                )
+                amountInputIcon(
+                    props,
+                    factoryProduction.sourceIdentifier(
+                        props.surface,
+                        props.producesMaterial(factoryProduction.material),
+                        props.spaceAge,
+                    ),
+                    factoryProduction.amount,
+                )
+                // middle-clicking the recipe icon picks the produced material as the target
+                amountIcon(
+                    props,
+                    factoryProduction.recipe.name,
+                    factoryProduction.amount,
+                    factoryProduction.material,
+                )
+            }
+
+            div {
+                css {
+                    display = Display.inlineBlock
+                    verticalAlign = VerticalAlign.middle
+                    // the fixed width keeps the output column aligned with the input column
+                    width = COLUMN_WIDTH
+                }
+                factoryProduction.recipe.result.keys.forEach {
+                    materialGroup(
+                        props,
+                        factoryProduction.factory,
+                        it,
+                        factoryProduction.production(it),
+                        isOutput = true,
+                    )
+                }
+            }
+        }
+    }
+
 internal val optimizationResult =
     FC<OptimizationResultPresenterProps>("optimizationResult") { props ->
         props.optimizationResult.factories.values.sortedWith(factoryProductionComparator).forEach {
             factoryProduction ->
-            div {
-                css {
-                    // one factory per row, so the result stays a single column next to the
-                    // blueprint
-                    display = Display.block
-                    padding = 0.5.rem
-                    // the material hue tints the block (keeping its identity) but is mixed with
-                    // the themed panel so it stays muted in dark mode
-                    backgroundColor =
-                        Color(
-                            "color-mix(in srgb, ${hashColor(factoryProduction.material.name)} " +
-                                "var(--factory-tint, 70%), var(--factory-panel, #fff))",
-                        )
-                }
-                div {
-                    css {
-                        display = Display.inlineBlock
-                        verticalAlign = VerticalAlign.middle
-                        // recipes without ingredients (mining, pumping, ...) still reserve the
-                        // full column so every recipe block keeps the same width
-                        width = COLUMN_WIDTH
-                    }
-                    factoryProduction.recipe.ingredients.keys.forEach {
-                        materialGroup(
-                            props,
-                            factoryProduction.factory,
-                            it,
-                            factoryProduction.consumption(it),
-                            isOutput = false,
-                        )
-                    }
-                }
-
-                groupBox(inline = true) {
-                    exclusionCheckbox(
-                        props,
-                        factoryProduction.material,
-                        imported = Category.IMPORT in factoryProduction.recipe.categories,
-                    )
-                    amountInputIcon(
-                        props,
-                        factoryProduction.sourceIdentifier(
-                            props.surface,
-                            props.producesMaterial(factoryProduction.material),
-                            props.spaceAge,
-                        ),
-                        factoryProduction.amount,
-                    )
-                    // middle-clicking the recipe icon picks the produced material as the target
-                    amountIcon(
-                        props,
-                        factoryProduction.recipe.name,
-                        factoryProduction.amount,
-                        factoryProduction.material,
-                    )
-                }
-
-                div {
-                    css {
-                        display = Display.inlineBlock
-                        verticalAlign = VerticalAlign.middle
-                        // the fixed width keeps the output column aligned with the input column
-                        width = COLUMN_WIDTH
-                    }
-                    factoryProduction.recipe.result.keys.forEach {
-                        materialGroup(
-                            props,
-                            factoryProduction.factory,
-                            it,
-                            factoryProduction.production(it),
-                            isOutput = true,
-                        )
-                    }
-                }
+            factoryProductionRow {
+                presenter = props
+                this.factoryProduction = factoryProduction
             }
         }
 
@@ -507,15 +527,6 @@ internal val optimizationResult =
                 }
             }
     }
-
-fun hashColor(s: String, alpha: Double = 1.0): Color {
-    val hash = s.hashCode()
-    val r = hash and 0x7F0000 shr 16
-    val g = hash and 0x007F00 shr 8
-    val b = hash and 0x00007F
-
-    return rgb(r + 128, g + 128, b + 128, alpha)
-}
 
 fun ChildrenBuilder.urlOptimizationResultPresenter(props: FactorioOptimizerProps) {
     optimizationResult {
