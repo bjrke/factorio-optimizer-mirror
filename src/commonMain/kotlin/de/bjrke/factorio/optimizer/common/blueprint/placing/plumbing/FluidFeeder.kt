@@ -230,6 +230,11 @@ internal class FluidFeeder(
                 io = Io.OUTPUT,
                 edge = edge,
             )
+        if (source == null) {
+            failures +=
+                machine.area.issue("${material.name} from ${factory.identifier} (no fluid marker)")
+            return
+        }
         placer.reserve(source, material)
         val segment = placer.fluidRoute(router, source, EAST, coordinate, material)
         if (segment == null) {
@@ -276,8 +281,9 @@ internal class FluidFeeder(
     }
 
     /**
-     * Places a fluid marker and returns the free tile its pipe lane starts on. A sink marker takes
-     * the fluid away instead of supplying it: its cheat pipe is unfiltered and deletes what enters.
+     * Places a fluid marker and returns the free tile its pipe lane starts on, or null when its
+     * complete block fits on no on-board row. A sink marker takes the fluid away instead of
+     * supplying it: its cheat pipe is unfiltered and deletes what enters.
      */
     private fun fluidMarker(
         material: Material,
@@ -287,7 +293,7 @@ internal class FluidFeeder(
          * The side of the machine the target port is on; the marker row is searched away from it.
          */
         edge: Direction = SOUTH,
-    ): Coordinate {
+    ): Coordinate? {
         // The connector sits just west of the sink, so the fluid only runs a short lane. A solid
         // import keeps a label at the far west and is trimmed after routing; a fluid route is not
         // straight, so its marker is placed near the machine from the start instead.
@@ -295,15 +301,21 @@ internal class FluidFeeder(
         // the connector tiles west of the source: a single infinity pipe or the input/label/output
         // triple that hides the fluid under the combinator (a chest cannot carry a fluid)
         val firstColumn = source.x - beltEnd.fluidMarkerWidth
+        val columns = firstColumn..source.x
         // keep the connector's buried run clear of any other fluid near the machine, and off a
         // marker row a previous import already claimed; search outward from the port, so a north
         // port keeps its marker north and a south port keeps it south
-        val step = if (edge == NORTH) -1 else 1
-        var row = target.y
-        while (
-            row in imports.markerRows ||
-                !(firstColumn..source.x).all { placer.canPlacePipes(Coordinate(it, row), material) }
-        ) row += step
+        val rows =
+            if (edge == NORTH) target.y downTo placer.bounds.y else target.y..placer.bounds.endY - 1
+        val row =
+            if (firstColumn < placer.bounds.x || source.x >= placer.bounds.endX) {
+                null
+            } else {
+                rows.firstOrNull { row ->
+                    row !in imports.markerRows &&
+                        columns.all { placer.canPlacePipes(Coordinate(it, row), material) }
+                }
+            } ?: return null
         imports.markerRows += row
         // the cheat variant replaces the label with a single infinity pipe: a filter supplies the
         // fluid, while an unfiltered pipe deletes it, which is what a sink needs
@@ -339,7 +351,7 @@ private class ChainedFluidFeed(
     private val model: RowFluidLane,
     private val lanes: FluidLaneFeed,
     private val failures: MutableList<LayoutIssue>,
-    private val marker: (Material, Coordinate, Io, Direction) -> Coordinate,
+    private val marker: (Material, Coordinate, Io, Direction) -> Coordinate?,
 ) {
     private val fed = mutableSetOf<Coordinate>()
 
@@ -368,6 +380,14 @@ private class ChainedFluidFeed(
 
     private fun place(machine: PlacedMachine, material: Material, port: Coordinate) {
         val source = marker(material, port, Io.INPUT, WEST)
+        if (source == null) {
+            failures +=
+                machine.area.issue(
+                    "${material.name} to ${machine.production.factory.identifier} " +
+                        "(no fluid marker)",
+                )
+            return
+        }
         placer.reserve(source, material)
         val segment = placer.fluidRoute(router, source, EAST, port, material)
         if (segment == null) {

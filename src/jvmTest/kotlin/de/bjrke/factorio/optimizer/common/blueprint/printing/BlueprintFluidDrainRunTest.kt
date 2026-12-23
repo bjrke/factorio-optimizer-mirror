@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.printing
 
+import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MarkerEntity
@@ -19,6 +20,7 @@ import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.area
 import de.bjrke.factorio.optimizer.common.core.model.south
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
+import de.bjrke.factorio.optimizer.common.fixtures.heavyOil
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.petroleum
 import de.bjrke.factorio.optimizer.common.fixtures.water
@@ -175,6 +177,67 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
             },
             { assertTrue(stage.placer.isFree(port), "the port merged with the foreign fluid") },
         )
+    }
+
+    @Test
+    fun aMarkerSearchAtTheBoardEdgeReportsInsteadOfThrowing() {
+        val stage =
+            FluidStage(
+                twoFluidOutputPlan(Factory.ELECTROMAGNETIC_PLANT, Category.ELECTROMAGNETICS),
+            )
+        val machine = stage.rows.single().machines.single()
+        val port =
+            assertNotNull(
+                RowFluidLane().assignedPort(machine, heavyOil, Io.OUTPUT),
+                "the table assigns the target no port",
+            )
+        val sourceX = port.x - 1
+        val firstColumn = sourceX - BeltEnd.CONSTANT_COMBINATOR.fluidMarkerWidth
+        for (y in port.y until stage.placer.bounds.endY) {
+            for (x in firstColumn..sourceX) {
+                val tile = Coordinate(x, y)
+                if (stage.placer.isFree(tile)) stage.placer.placeBelt(tile, ironPlate, EAST)
+            }
+        }
+
+        stage.feeder.placeDrains(stage.rows)
+
+        assertEquals(
+            listOf(
+                LayoutIssue(
+                    "heavy-oil from electromagnetic-plant (no fluid marker)",
+                    machine.area,
+                ),
+            ),
+            stage.failures,
+        )
+    }
+
+    @Test
+    fun anOutputColumnSearchAtTheBoardEdgeReportsInsteadOfThrowing() {
+        val stage = FluidStage(twoFluidOutputPlan())
+        stage.feeder.placeImports(stage.rows)
+        stage.feeder.placeDrains(stage.rows)
+        val outlets = stage.imports.drainOutlets.toList()
+        assertNotNull(outlets.firstOrNull(), "the plan has no drain outlet")
+        assertEquals(emptyList(), stage.failures)
+        val firstEast = stage.placer.endX - 1
+        for (outlet in outlets) {
+            for (x in firstEast until stage.placer.bounds.endX) {
+                val tile = Coordinate(x, outlet.runStart.y)
+                if (stage.placer.isFree(tile)) stage.placer.placeBelt(tile, ironPlate, EAST)
+            }
+        }
+
+        stage.outputColumn.place()
+
+        val expected = outlets.map {
+            LayoutIssue(
+                "${it.material.name} from its drain (no output column)",
+                it.outlet.area().grow(1),
+            )
+        }
+        assertEquals(expected, stage.failures)
     }
 
     /**

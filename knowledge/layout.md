@@ -326,6 +326,14 @@ trusting this paragraph. The `./gradlew check` gate is described in
   there is rejected; a unit test that needs negative coordinates declares its own `Area` around
   them. `assertNonNegativeOrigin` runs on the real plans, the cheat plans and every chest marker
   design in the integration tables, and `LayoutOriginTest` covers the fixture plans.
+- **Out-of-board queries look empty, so placement searches must clip before writing.** `entityAt`
+  returns null outside the fixed rectangle and `isFree` is therefore true there; an unclipped
+  marker, column or pole search can select a tile whose reserve/place then throws. Clip both axes
+  and the complete entity footprint to `placer.bounds`, and record a `LayoutIssue` when no candidate
+  fits (power uses the final `validatePower`). Evidence:
+  `aMarkerSearchAtTheBoardEdgeReportsInsteadOfThrowing`,
+  `anOutputColumnSearchAtTheBoardEdgeReportsInsteadOfThrowing` and
+  `aPoleSearchAtTheBoardEdgeReportsInsteadOfThrowing`.
 - **A route must not need the wide search box.** `RouteSearch` searches north, south and east only
   `ROUTE_MARGIN` (3) tiles past everything placed — one ring lane for the route and one for its turn.
   `LayoutRouter.routeWide` retries with `WIDE_ROUTE_MARGIN` (24) and still appends

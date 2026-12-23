@@ -66,6 +66,29 @@ class PowerPlacerTest : BaseGameCtxTest() {
     }
 
     @Test
+    fun aPoleSearchAtTheBoardEdgeReportsInsteadOfThrowing() {
+        val area = Area(0, 0, 3, 3)
+        val entity = MachineEntity(Factory.ELECTRIC_FURNACE, area, "iron-plate")
+        val placer = testPlacer(area).also { it.place(entity) }
+
+        placePoles(placer)
+
+        val failures = mutableListOf<LayoutIssue>()
+        validatePower(placer.placed, smallPole.supplyRadius, failures)
+        assertAll(
+            { assertEquals(emptyList(), poles(placer)) },
+            {
+                assertEquals(
+                    listOf(
+                        LayoutIssue("electric-furnace at (0,0) has no power pole", area),
+                    ),
+                    failures,
+                )
+            },
+        )
+    }
+
+    @Test
     fun nearbyPolesAreWiredAndTheTileQuerySeesTheWire() {
         val left = PoleEntity(Area(4, 4, 1, 1), PowerPole.SMALL_ELECTRIC_POLE.identifier)
         val right = PoleEntity(Area(8, 4, 1, 1), PowerPole.SMALL_ELECTRIC_POLE.identifier)

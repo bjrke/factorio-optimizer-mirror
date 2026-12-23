@@ -49,7 +49,8 @@ internal class PowerPlacer(
     /**
      * Covers every machine, inserter and loader with a pole and wires the poles together. A tile
      * with no free spot in reach borrows a belt tile instead: the belt tunnels under the pole (see
-     * [tunnelBeltUnderPole]).
+     * [tunnelBeltUnderPole]). An area with neither stays uncovered for the final power validation
+     * to report.
      */
     private fun placePoles() {
         val machineAreas =
@@ -161,14 +162,16 @@ internal class PowerPlacer(
         }
     }
 
-    /** The free tile near [tile] that powers the most not-yet-[covered] machines, if any. */
+    /** The free on-board tile near [tile] that powers the most not-yet-[covered] machines. */
     private fun bestPoleSpot(
         tile: Area,
         covered: Set<Coordinate>,
         poles: MutableSet<Coordinate>,
     ): Coordinate? {
         val tilesWhichWouldCover =
-            tile.grow(supplyRadius).filter { placer.isFree(it) && it.x >= westBound }
+            tile.grow(supplyRadius).filter {
+                it in placer.bounds && placer.isFree(it) && it.x >= westBound
+            }
         val tilesInReachOfOtherPoles = tilesWhichWouldCover.filter { pos ->
             poles.any { pos.distanceSq(it) <= wireReachSq }
         }

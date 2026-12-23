@@ -44,8 +44,19 @@ internal class FluidOutputColumn(
         placer.clearRowReservations()
         if (imports.drainOutlets.isEmpty()) return
         val rows = imports.drainOutlets.map { it.runStart.y }.distinct()
-        var east = placer.endX - 1
-        while (rows.any { row -> !placer.isFree(Coordinate(east, row)) }) east++
+        val firstEast = maxOf(placer.endX, placer.bounds.x + 1) - 1
+        val lastEast = placer.bounds.endX - beltEnd.fluidMarkerWidth - 1
+        val east =
+            (firstEast..lastEast).firstOrNull { candidate ->
+                rows.all { row ->
+                    row in placer.bounds.y until placer.bounds.endY &&
+                        placer.isFree(Coordinate(candidate, row))
+                }
+            }
+        if (east == null) {
+            reportNoColumn()
+            return
+        }
         // claim the column on every drain row, so a routed drain never crosses another drain's
         // feed or the marker block that follows it
         for (outlet in imports.drainOutlets) {
@@ -84,6 +95,17 @@ internal class FluidOutputColumn(
                 outlet.material,
                 Io.OUTPUT,
             )
+        }
+    }
+
+    /** Reports every drain that cannot fit its feed and complete marker block on the board. */
+    private fun reportNoColumn() {
+        for (outlet in imports.drainOutlets) {
+            failures +=
+                outlet.outlet
+                    .area()
+                    .grow(1)
+                    .issue("${outlet.material.name} from its drain (no output column)")
         }
     }
 
