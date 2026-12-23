@@ -13,6 +13,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBel
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.isSingleMaterial
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
+import de.bjrke.factorio.optimizer.common.blueprint.layout.pairedUndergroundOutput
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.directionBetween
 
@@ -185,17 +186,7 @@ private fun LayoutEntity?.isConnectorFurniture() =
 internal fun findUndergroundOutput(
     index: LayoutIndex,
     input: UndergroundEntity,
-): UndergroundEntity? {
-    val step = input.direction.step
-    // a pipe-to-ground may surface in the very next tile: that one buried tile is the walkway the
-    // player crosses the line on. Underground belts keep one tile between their ends.
-    val nearest = if (input is PipeToGroundEntity) 1 else 2
-    for (distance in nearest..undergroundReach(input)) {
-        val candidate = index.at(input.area.topLeft + step * distance) as? UndergroundEntity
-        if (candidate != null && pairsWith(input, candidate)) return candidate
-    }
-    return null
-}
+): UndergroundEntity? = pairedUndergroundOutput(input, undergroundReach(input)) { index.at(it) }
 
 /**
  * How far an underground run reaches: pipes-to-ground span ten tiles, and among underground belts
@@ -209,15 +200,3 @@ internal fun undergroundReach(input: UndergroundEntity): Int =
         input.name.contains("fast") -> 7
         else -> 5
     }
-
-/** Whether [candidate] is the partner of [input]: an output of its own run. */
-private fun pairsWith(input: UndergroundEntity, candidate: UndergroundEntity): Boolean {
-    if (candidate.io != Io.OUTPUT) return false
-    if (candidate.direction != input.direction) return false
-    if ((input is PipeToGroundEntity) != (candidate is PipeToGroundEntity)) return false
-    return if (input is UndergroundBeltEntity && candidate is UndergroundBeltEntity) {
-        input.load == candidate.load
-    } else {
-        input.material == candidate.material
-    }
-}

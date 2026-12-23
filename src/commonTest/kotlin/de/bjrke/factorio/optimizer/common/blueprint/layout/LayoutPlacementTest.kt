@@ -2,10 +2,12 @@ package de.bjrke.factorio.optimizer.common.blueprint.layout
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InfinityPipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InfinityPipeSettings
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MarkerEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Signal
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.findUndergroundOutput
 import de.bjrke.factorio.optimizer.common.blueprint.layout.validation.validateLayout
 import de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing.drainColumnWest
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
@@ -347,6 +349,35 @@ class LayoutPlacementTest : BaseGameCtxTest() {
         placer.placeBelt(Coordinate(8, 0), gear, Direction.EAST)
 
         assertEquals(emptyList(), validateLayout(placer.placed))
+    }
+
+    @Test
+    fun adjacentPipeEndsPairInPlacementAndValidation() {
+        val placer = testPlacer()
+        placer.placeTunnel(water, Coordinate(1, 0), Coordinate(2, 0), Direction.EAST)
+        val input = placer.entityAt(Coordinate(1, 0)) as PipeToGroundEntity
+        val output = placer.entityAt(Coordinate(2, 0)) as PipeToGroundEntity
+
+        assertAll(
+            { assertEquals(output, placer.undergroundOutputOf(input)) },
+            { assertEquals(output, findUndergroundOutput(LayoutIndex(placer.placed), input)) },
+        )
+    }
+
+    @Test
+    fun undergroundEndsWithDifferentLaneLoadsDoNotPair() {
+        val placer = testPlacer()
+        val half = LaneLoad.half(gear, left = true)
+        placer.placeEnd(gear, Coordinate(1, 0), Direction.EAST, Io.INPUT, half)
+        placer.placeEnd(gear, Coordinate(3, 0), Direction.EAST, Io.OUTPUT)
+        placer.placeEnd(gear, Coordinate(4, 0), Direction.EAST, Io.OUTPUT, half)
+        val input = placer.entityAt(Coordinate(1, 0)) as UndergroundBeltEntity
+        val matching = placer.entityAt(Coordinate(4, 0)) as UndergroundBeltEntity
+
+        assertAll(
+            { assertEquals(matching, placer.undergroundOutputOf(input)) },
+            { assertEquals(matching, findUndergroundOutput(LayoutIndex(placer.placed), input)) },
+        )
     }
 
     @Test

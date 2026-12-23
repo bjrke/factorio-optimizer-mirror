@@ -1,5 +1,8 @@
 package de.bjrke.factorio.optimizer.common.blueprint.layout
 
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundEntity
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Io
@@ -9,17 +12,38 @@ import de.bjrke.factorio.optimizer.common.core.model.chebyshevLen
 import de.bjrke.factorio.optimizer.common.core.model.direction
 
 /** The output end of the underground run [input] feeds, within the material's reach, if any. */
-internal fun LayoutPlacer.undergroundOutputOf(input: UndergroundEntity): UndergroundEntity? {
+internal fun LayoutPlacer.undergroundOutputOf(input: UndergroundEntity): UndergroundEntity? =
+    pairedUndergroundOutput(input, rangeOf(input.material)) { entityAt(it) }
+
+/**
+ * The output [input] pairs with, using one rule for the placer and validation. Pipe ends may be
+ * adjacent; belt ends keep one tile between them, and a belt run keeps its exact lane load.
+ */
+internal fun pairedUndergroundOutput(
+    input: UndergroundEntity,
+    reach: Int,
+    entityAt: (Coordinate) -> LayoutEntity?,
+): UndergroundEntity? {
     val step = input.direction.step
-    for (reach in 2..rangeOf(input.material)) {
-        val entity = entityAt(input.area.topLeft + step * reach)
-        if (entity is UndergroundEntity && entity.isOutputOf(input)) return entity
+    val nearest = if (input is PipeToGroundEntity) 1 else 2
+    for (distance in nearest..reach) {
+        val candidate = entityAt(input.area.topLeft + step * distance) as? UndergroundEntity
+        if (candidate != null && input.pairsWith(candidate)) return candidate
     }
     return null
 }
 
-private fun UndergroundEntity.isOutputOf(input: UndergroundEntity) =
-    io == Io.OUTPUT && direction == input.direction && material == input.material
+/** Whether [candidate] is the partner of [input]: an output of its own run. */
+private fun UndergroundEntity.pairsWith(candidate: UndergroundEntity): Boolean {
+    if (candidate.io != Io.OUTPUT) return false
+    if (candidate.direction != direction) return false
+    if ((this is PipeToGroundEntity) != (candidate is PipeToGroundEntity)) return false
+    return if (this is UndergroundBeltEntity && candidate is UndergroundBeltEntity) {
+        material == candidate.material && load == candidate.load
+    } else {
+        material == candidate.material
+    }
+}
 
 /** How far [material] may travel underground: a pipe's own reach or the belt tier's. */
 internal fun LayoutPlacer.rangeOf(material: Material) =

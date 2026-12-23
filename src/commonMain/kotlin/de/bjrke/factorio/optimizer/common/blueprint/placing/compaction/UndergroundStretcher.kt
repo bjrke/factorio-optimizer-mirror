@@ -145,7 +145,7 @@ private class RunGrowth(
         // the new end must still join a conveyor of its own material: the feed behind a moved
         // entrance and the lane in front of a moved exit both face into the run
         if (!fluid && !continues(beyond, entrance = step == backward)) return false
-        return !placer.hasTunnel(start + step * count, step, fluid)
+        return !placer.hasTunnel(next, step, fluid)
     }
 
     /**

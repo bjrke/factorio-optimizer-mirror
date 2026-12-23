@@ -376,6 +376,13 @@ trusting this paragraph. The `./gradlew check` gate is described in
   corridor's far or near edge and the shift lands the lane next to the feeder.
   Evidence: `aCornerBeltIsDroppedAndItsFeederSideLoadsTheLane`,
   `theReportedLogisticScienceUrlCompacts`.
+- **Underground pairing has one rule for placement and validation.** `pairedUndergroundOutput`
+  allows adjacent pipe ends, but belt ends keep one buried tile and must match material and exact
+  `LaneLoad`; the stretcher and merger inherit the placer's lookup. Run growth checks the candidate
+  new end, not the current one, for an existing same-axis tunnel of the same kind. Evidence:
+  `adjacentPipeEndsPairInPlacementAndValidation`,
+  `undergroundEndsWithDifferentLaneLoadsDoNotPair`,
+  `aRunDoesNotGrowOntoAnExistingTunnelSpan`.
 - **A grown underground run must leave a belt or splitter of its own material beyond the tile it
   swallows.** `UndergroundStretcher.RunGrowth` grows a run by swallowing plain same-material belts,
   so a moved entrance is fed by the belt past the swallowed one and a moved exit pours into the lane

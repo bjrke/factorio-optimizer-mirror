@@ -9,6 +9,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEn
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
+import de.bjrke.factorio.optimizer.common.blueprint.layout.markTunnel
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeInserter
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placePipe
@@ -51,6 +52,22 @@ class UndergroundStretcherTest : BaseGameCtxTest() {
 
         val output = assertIs<UndergroundBeltEntity>(placer.entityAt(Coordinate(5, 0)))
         assertEquals(Io.OUTPUT, output.io)
+    }
+
+    @Test
+    fun aRunDoesNotGrowOntoAnExistingTunnelSpan() {
+        val placer = placer()
+        placer.tunnelWithLane()
+        // the candidate end at (3,0) is buried; the current end at (2,0) is not
+        placer.markTunnel(Coordinate(2, 0), Coordinate(4, 0), pipe = false)
+
+        UndergroundStretcher(placer).stretchAll(merge = false)
+
+        val output = assertIs<UndergroundBeltEntity>(placer.entityAt(Coordinate(2, 0)))
+        assertAll(
+            { assertEquals(Io.OUTPUT, output.io) },
+            { assertIs<BeltEntity>(placer.entityAt(Coordinate(3, 0))) },
+        )
     }
 
     @Test
