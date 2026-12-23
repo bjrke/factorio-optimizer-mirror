@@ -41,8 +41,8 @@ internal external interface BlueprintFlowOverlayProps : Props {
     var tileSize: Double
 }
 
-private const val CASING_WIDTH = 5.0
-private const val FLOW_WIDTH = 2.25
+private const val CASING_WIDTH = 4.0
+private const val FLOW_WIDTH = 3.0
 
 /**
  * Loads icon colors through the existing cache, then assigns one distinct palette per blueprint.

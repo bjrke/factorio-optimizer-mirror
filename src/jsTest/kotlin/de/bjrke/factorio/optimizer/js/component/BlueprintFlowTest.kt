@@ -179,6 +179,21 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
     }
 
     @Test
+    fun flowCurvesUseASlimCasing() {
+        val result =
+            renderView(
+                BeltEntity(areaTile(0, 0), "transport-belt", ironPlate, EAST),
+                BeltEntity(areaTile(1, 0), "transport-belt", ironPlate, EAST),
+            )
+        val paths = result.container.querySelectorAll(".blueprint-flow-overlay path")
+
+        assertAll(
+            { assertEquals("4", paths.item(0)?.getAttribute("stroke-width")) },
+            { assertEquals("3", paths.item(1)?.getAttribute("stroke-width")) },
+        )
+    }
+
+    @Test
     fun surfacePipeDirectionsShareOneHoverLine() {
         val paths =
             flowDrawPaths(
