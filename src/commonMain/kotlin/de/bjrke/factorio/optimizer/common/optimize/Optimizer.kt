@@ -106,26 +106,6 @@ class Optimizer(
     }
 
     /**
-     * Every material reachable from [target] by following [recipes] through to their inputs. Only
-     * the given recipes are considered, so forbidden forward recipes do not pull in their inputs.
-     */
-    private fun reachableMaterials(target: Material, recipes: List<Recipe>): Set<Material> {
-        return buildSet {
-            add(target)
-            var changed = true
-            while (changed) {
-                changed = false
-                for (recipe in recipes) {
-                    if (recipe.result.keys.none { it in this }) continue
-                    for (ingredient in recipe.ingredients.keys) {
-                        if (this.add(ingredient)) changed = true
-                    }
-                }
-            }
-        }
-    }
-
-    /**
      * Drops the recipes of the most-used produced materials until at most [maxIntermediates]
      * remain. The target is always kept. A material used by many recipes is a hub (plates) and
      * becomes an import first; the least-used materials near the target are built. A material a
@@ -141,16 +121,16 @@ class Optimizer(
         materials: Set<Material>,
         recipes: List<Recipe>,
     ): List<Recipe> {
+        val producedByRecipe = mutableSetOf<Material>()
         val supplied = buildSet {
             for (recipe in recipes) {
+                producedByRecipe += recipe.result.keys
                 if (recipe.extractsFromMap || recipe.isUnbarrel) addAll(recipe.result.keys)
             }
         }
         val produced =
             materials.filterTo(mutableSetOf()) { material ->
-                material != target &&
-                    material !in supplied &&
-                    recipes.any { material in it.result.keys }
+                material != target && material !in supplied && material in producedByRecipe
             }
         if (produced.size <= maxIntermediates) return recipes
         val kept =
@@ -163,44 +143,6 @@ class Optimizer(
             recipe.extractsFromMap ||
                 recipe.isUnbarrel ||
                 recipe.result.keys.any { it == target || it in kept }
-        }
-    }
-
-    /**
-     * The materials that may be imported: those no recipe produces, plus any material caught in a
-     * production cycle (a filled/empty barrel pair, for example) which would otherwise make the
-     * program infeasible. Materials downstream of a cycle stay producible once a cycle member may
-     * be imported. The target is the exception: when a recipe produces it, it must be built, or the
-     * LP would import the whole plan and leave no target factory.
-     */
-    private fun importableMaterials(
-        target: Material,
-        materials: List<Material>,
-        recipes: List<Recipe>,
-    ): List<Material> {
-        val dependency = materials.associateWithTo(mutableMapOf()) { mutableSetOf<Material>() }
-        for (recipe in recipes) {
-            for (result in recipe.result.keys) {
-                dependency.getOrPut(result) { mutableSetOf() }.addAll(recipe.ingredients.keys)
-            }
-        }
-        val inCycle =
-            materials.filterTo(mutableSetOf()) { start ->
-                val seen = mutableSetOf<Material>()
-                val stack = ArrayDeque(dependency.getValue(start))
-                while (stack.isNotEmpty()) {
-                    val material = stack.removeLast()
-                    if (!seen.add(material)) continue
-                    stack.addAll(dependency[material].orEmpty())
-                }
-                start in seen
-            }
-        return materials.filter { material ->
-            val notProduced = recipes.none { material in it.result.keys }
-            // the target must be built when a recipe produces it: importing it would make the
-            // whole plan empty, and a cycle that contains the target must be broken by producing
-            // it. A target no recipe produces is still a free source.
-            notProduced || material != target && material in inCycle
         }
     }
 
@@ -249,19 +191,19 @@ class Optimizer(
 
     /** The optimal plan for [target] over exactly [allowed] recipes. */
     private fun plan(target: Material, allowed: List<Recipe>): OptimizationResult {
-        val reachable = reachableMaterials(target, allowed)
-        val recipes = allowed.filter { it.result.keys.any(reachable::contains) }
+        val allowedGraph = RecipeGraph(allowed)
+        val reachable = allowedGraph.reachableFrom(target)
+        val recipes = allowedGraph.recipesProducing(reachable)
         val limitedRecipes = limitProducedMaterials(target, reachable, recipes)
-        val reachableMaterials = reachableMaterials(target, limitedRecipes)
+        val limitedGraph = RecipeGraph(limitedRecipes)
+        val reachableMaterials = limitedGraph.reachableFrom(target)
         val materials = reachableMaterials.toList()
-        val finalRecipes = limitedRecipes.filter {
-            it.result.keys.any(reachableMaterials::contains)
-        }
+        val finalRecipes = limitedGraph.recipesProducing(reachableMaterials)
 
         // An import is only allowed for materials no recipe produces (and for recipe cycles that
         // have no base input): a producible material must be built, because importing a finished
         // composite is always "cheaper" in raw units and would otherwise import the whole target.
-        val importMaterials = importableMaterials(target, materials, finalRecipes)
+        val importMaterials = RecipeGraph(finalRecipes).importableMaterials(target, materials)
         val solution = solve(target, materials, finalRecipes, importMaterials)
 
         val factories =

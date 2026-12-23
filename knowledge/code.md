@@ -62,8 +62,9 @@ CLI (JVM) from one shared core.
     belt speed and underground reach, inserter and pole stats); `recipeParser.kt`
     also reads the `fuelValues` of burnable items and the per-surface
     `surfaceProperties`.
-  - `optimize` — the optimizer: `Optimizer.kt` and `MachineCatalog.kt`
-    (machine choice and rates) and `LinearProgram.kt`. It takes a `ParsedRecipe`
+  - `optimize` — the optimizer: `Optimizer.kt`, `RecipeGraph.kt` (producer and
+    dependency adjacency), `MachineCatalog.kt` (machine choice and rates) and
+    `LinearProgram.kt`. It takes a `ParsedRecipe`
     in and returns an `OptimizationResult` (from `model`); it never loads the
     dump or builds a blueprint. `MachineCatalog.fuelled` adds the fuel in
     `FactorySpec.fuel`: the surface's burning fuel for the furnaces, and the
@@ -207,7 +208,7 @@ Package sizes (files, verified 2026-12-03). The budget rule lives in
 | game.production | 10 |
 | game.selection | 4 |
 | model | 4 |
-| optimize | 3 |
+| optimize | 4 |
 | blueprint | 3 |
 | blueprint.layout | 11 |
 | blueprint.layout.entity | 5 |
