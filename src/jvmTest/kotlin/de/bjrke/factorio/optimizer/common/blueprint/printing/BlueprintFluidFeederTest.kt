@@ -420,11 +420,27 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         fun pipes(material: Material) =
             layout.entities.filterIsInstance<Plumbing>().filter { it.material == material }
 
+        val heavyOilPipes = pipes(heavyOil)
+        val petroleumPipes = pipes(petroleum)
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
+            { assertNotNull(heavyOilPipes.firstOrNull(), "no heavy-oil drain pipes") },
+            { assertNotNull(petroleumPipes.firstOrNull(), "no petroleum drain pipes") },
             // the west result's marker stands west of the machine, the east one leaves east of it
-            { assertTrue(pipes(heavyOil).all { it.area.x < machine.x }) },
-            { assertTrue(pipes(petroleum).all { it.area.x >= machine.endX }) },
+            {
+                assertEquals(
+                    emptyList(),
+                    heavyOilPipes.filterNot { it.area.x < machine.x },
+                    "a heavy-oil drain pipe is not west of the machine",
+                )
+            },
+            {
+                assertEquals(
+                    emptyList(),
+                    petroleumPipes.filterNot { it.area.x >= machine.endX },
+                    "a petroleum drain pipe is not east of the machine",
+                )
+            },
         )
     }
 

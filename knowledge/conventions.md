@@ -82,6 +82,10 @@ area-specific facts are in the other knowledge files.
   (`FactorySpec`, `Selection`, `RowLanes`) where the fields belong together; do
   not convert an arbitrary argument tuple into a data class just to silence the
   rule.
+- **A Detekt PSI crash was fixed by extracting a qualified receiver.** In
+  `JsonFieldsTest`, an expression-body `JsonObject(...).energyValue(...)` made detekt
+  2.0.0-alpha.6 fail with `No receiver found in qualified expression`; a block body
+  with a local `json` passed `./gradlew detekt` (verified 2026-12-23).
 - **A file with one top-level declaration must be named after it.**
   `MatchingDeclarationName` flagged `LayoutTunnels.kt` once `Tunnels` was its only
   type; renaming the file (not suppressing the rule) is the fix. Files with several

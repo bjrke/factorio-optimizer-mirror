@@ -7,6 +7,7 @@ import de.bjrke.test.assertTableOf
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 /** The material list the parser offers: no phantom item from a hidden or cheat recipe. */
 class RecipeParserMaterialsTest {
@@ -106,10 +107,15 @@ class RecipeParserMaterialsTest {
             "base" to RecipeLoader.forActiveMods(false),
             "space-age" to RecipeLoader.forActiveMods(),
         ) { (label, parsed) ->
-            assertEquals(
-                emptyList(),
-                parsed.materials.map(Material::name).filter { it in phantomMaterials },
-                "$label lists phantom materials",
+            assertAll(
+                { assertNotNull(parsed.materials.firstOrNull(), "$label dump has no materials") },
+                {
+                    assertEquals(
+                        emptyList(),
+                        parsed.materials.map(Material::name).filter { it in phantomMaterials },
+                        "$label lists phantom materials",
+                    )
+                },
             )
         }
 
@@ -140,6 +146,7 @@ class RecipeParserMaterialsTest {
         val baseNames = RecipeLoader.forActiveMods(false).materials.map(Material::name)
         val spaceAgeNames = RecipeLoader.forActiveMods().materials.map(Material::name)
         assertAll(
+            { assertNotNull(baseNames.firstOrNull(), "base game dump has no materials") },
             {
                 assertEquals(
                     emptyList(),

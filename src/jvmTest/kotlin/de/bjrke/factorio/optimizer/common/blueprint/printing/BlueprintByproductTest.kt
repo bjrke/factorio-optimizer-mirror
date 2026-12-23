@@ -72,6 +72,7 @@ class BlueprintByproductTest : BaseGameCtxTest() {
             { assertContains(planned.solidSinks, seed) },
             { assertContains(planned.solidSinks, jellynutSeed) },
             { assertConnectorLabels(listOf(seed, jellynutSeed), markers) },
+            { assertNotNull(seedInserters.firstOrNull(), "no seed inserters") },
             {
                 assertEquals(
                     emptyList(),

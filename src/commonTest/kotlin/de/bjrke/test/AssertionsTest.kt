@@ -7,6 +7,15 @@ import kotlin.test.assertFailsWith
 class AssertionsTest {
 
     @Test
+    fun emptyAssertionGroupsAndTablesFail() =
+        assertAll(
+            { assertFailsWith<AssertionError> { assertAll(emptyList()) } },
+            { assertFailsWith<AssertionError> { assertAll() } },
+            { assertFailsWith<AssertionError> { assertTable(emptyList<Int>()) {} } },
+            { assertFailsWith<AssertionError> { assertTableOf<Int> {} } },
+        )
+
+    @Test
     fun absentElementsPassForEveryContainer() =
         assertAll(
             { assertContainsNot(listOf("a", "b"), "c") },

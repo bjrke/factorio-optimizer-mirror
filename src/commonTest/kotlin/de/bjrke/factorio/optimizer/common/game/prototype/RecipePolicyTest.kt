@@ -13,6 +13,7 @@ import de.bjrke.test.assertTable
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 /** The explicit recipe exclusions the optimizer and the blueprint planner share. */
 class RecipePolicyTest : BaseGameCtxTest() {
@@ -120,6 +121,7 @@ class RecipePolicyTest : BaseGameCtxTest() {
     private fun selfConsumingRecipesThePolicyAllows() = buildSet {
         for (surface in Surface.entries) {
             val parsed = forSurface(surface)
+            assertNotNull(parsed.recipes.firstOrNull(), "no recipes for $surface")
             val banned = unplannedRecipes(surface)
             parsed.recipes
                 .filter { recipe -> recipe.result.keys.any { it in recipe.ingredients } }

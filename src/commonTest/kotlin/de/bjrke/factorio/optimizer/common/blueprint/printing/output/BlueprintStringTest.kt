@@ -3,8 +3,8 @@ package de.bjrke.factorio.optimizer.common.blueprint.printing.output
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class BlueprintStringTest {
 
@@ -36,8 +36,36 @@ class BlueprintStringTest {
     }
 
     @Test
-    fun aBlueprintStringStartsWithTheVersionByte() {
+    fun aBlueprintStringMatchesAKnownAnswer() {
         val string = blueprintString("""{"blueprint":{"item":"blueprint"}}""")
-        assertTrue(string.startsWith("0"), "expected the '0' version prefix, got ${string.take(4)}")
+        assertEquals("0eAEBIgDd/3siYmx1ZXByaW50Ijp7Iml0ZW0iOiJibHVlcHJpbnQifX3ZSgyK", string)
+    }
+
+    @Test
+    fun storedBlocksCoverEmptyAndChunkBoundaries() {
+        val empty = zlibStored(ByteArray(0))
+        val chunked = zlibStored(ByteArray(65_536))
+
+        assertAll(
+            {
+                assertContentEquals(
+                    byteArrayOf(0x78, 0x01, 0x01, 0, 0, 0xFF.toByte(), 0xFF.toByte(), 0, 0, 0, 1),
+                    empty,
+                )
+            },
+            { assertEquals(65_552, chunked.size) },
+            {
+                assertContentEquals(
+                    byteArrayOf(0, 0xFF.toByte(), 0xFF.toByte(), 0, 0),
+                    chunked.copyOfRange(2, 7),
+                )
+            },
+            {
+                assertContentEquals(
+                    byteArrayOf(1, 1, 0, 0xFE.toByte(), 0xFF.toByte()),
+                    chunked.copyOfRange(65_542, 65_547),
+                )
+            },
+        )
     }
 }

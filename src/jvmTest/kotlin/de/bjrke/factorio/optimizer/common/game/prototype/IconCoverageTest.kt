@@ -3,9 +3,11 @@ package de.bjrke.factorio.optimizer.common.game.prototype
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.core.model.iconLayers
 import de.bjrke.factorio.optimizer.common.game.production.RecipeLoader
+import de.bjrke.test.assertAll
 import de.bjrke.test.assertTable
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -30,6 +32,20 @@ class IconCoverageTest {
     private fun iconNames(): Set<String> = buildSet {
         for (spaceAge in listOf(true, false)) {
             val parsed = RecipeLoader.forActiveMods(spaceAge)
+            assertAll(
+                {
+                    assertNotNull(
+                        parsed.materials.firstOrNull(),
+                        "spaceAge=$spaceAge dump has no materials",
+                    )
+                },
+                {
+                    assertNotNull(
+                        parsed.recipes.firstOrNull(),
+                        "spaceAge=$spaceAge dump has no recipes",
+                    )
+                },
+            )
             addAll(parsed.materials.map { it.name })
             addAll(parsed.recipes.map { it.name })
             // a barrelled fluid is an ingredient, not a produced material, but the result view

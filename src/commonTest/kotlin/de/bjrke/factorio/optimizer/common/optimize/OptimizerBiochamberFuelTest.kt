@@ -17,6 +17,7 @@ import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** The biochamber's fuel: nutrients, booked as an imported pseudo material to break the cycle. */
@@ -61,6 +62,14 @@ class OptimizerBiochamberFuelTest : BaseGameCtxTest() {
         assertTableOf(nutrients, bioflux) { target ->
             val result = gleba[target]
             assertAll(
+                {
+                    assertNotNull(
+                        result.factories.values.firstOrNull {
+                            Category.IMPORT !in it.recipe.categories
+                        },
+                        "$target has no built production to check for cycles",
+                    )
+                },
                 { assertEquals(emptySet(), result.productionCycles(), "$target: $result") },
                 {
                     assertTrue(

@@ -279,23 +279,27 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
             val recipes = layout.plan.recipes.associate { it.recipe.name to it.recipe }
             val belts = entities.filterIsInstance<BeltEntity>()
 
-            val missing =
+            val applicable =
                 entities.filterIsInstance<MachineEntity>().mapNotNull { machine ->
                     val recipe = recipes[machine.recipe] ?: return@mapNotNull null
-                    val solids = recipe.ingredients.keys.filterNot { it.isFluid }.toSet()
-                    if (solids.isEmpty()) return@mapNotNull null
-                    val area = machine.area
-                    val laneRows = setOf(area.y - 2, area.y - 3, area.endY + 1, area.endY + 2)
-                    val reachesEdge = belts.any {
-                        it.area.x == area.x &&
-                            it.area.y in laneRows &&
-                            it.materials.any { material -> material in solids }
-                    }
-                    if (reachesEdge) null else "${machine.recipe}@${area.topLeft}"
+                    if (recipe.ingredients.keys.all { it.isFluid }) return@mapNotNull null
+                    machine to recipe
                 }
+            val missing = applicable.mapNotNull { (machine, recipe) ->
+                val solids = recipe.ingredients.keys.filterNot { it.isFluid }.toSet()
+                val area = machine.area
+                val laneRows = setOf(area.y - 2, area.y - 3, area.endY + 1, area.endY + 2)
+                val reachesEdge = belts.any {
+                    it.area.x == area.x &&
+                        it.area.y in laneRows &&
+                        it.materials.any { material -> material in solids }
+                }
+                if (reachesEdge) null else "${machine.recipe}@${area.topLeft}"
+            }
 
             assertAll(
                 { assertEquals(emptyList(), layout.failures) },
+                { assertNotNull(applicable.firstOrNull(), "no machines with solid inputs") },
                 {
                     assertEquals(
                         emptyList(),

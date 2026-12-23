@@ -118,6 +118,10 @@ whenever they apply.
   element (`String`, `Pair`, `Triple`, local data class). `assertTable` labels each
   failure with `case: <value>`, so no manual counting is needed; do not collect case
   lambdas in `assertAll`.
+- `assertAll` and `assertTable`/`assertTableOf` reject empty input. Loop-based suites
+  derived from dumps or filtered production tables need their own per-group non-empty
+  checks; broken or empty data is a failure, not a skipped test. The same guard is
+  required before an `all`/`none` assertion whose source can be empty.
 - Do not append the actual value's `.toString()` to a message; equality assertions
   already print it. Keep only messages that add context.
 - **Build each real layout once and assert every invariant on it.** A layout costs

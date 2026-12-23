@@ -17,6 +17,7 @@ import de.bjrke.test.assertContainsNot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -109,6 +110,7 @@ class PrototypeDumpTest : BaseGameCtxTest() {
         val names = forSurface(Surface.FULGORA).recipes.map { it.name }.toSet()
 
         assertAll(
+            { assertNotNull(names.firstOrNull(), "Fulgora dump has no recipes") },
             { assertFalse("tree-seed" in names, "tree-seed needs pressure 1000") },
             { assertFalse("fish-breeding" in names, "fish-breeding needs pressure 1000") },
         )

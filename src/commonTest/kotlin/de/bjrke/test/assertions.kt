@@ -13,6 +13,7 @@ fun assertAll(assertions: Iterable<() -> Unit>) {
 }
 
 fun assertAll(assertionList: List<() -> Unit>) {
+    if (assertionList.isEmpty()) fail("Expected at least one assertion")
     val failures = assertionList.mapNotNull { runCatching(it).exceptionOrNull() }
     if (failures.isNotEmpty()) {
         throw AssertionError(
@@ -69,9 +70,11 @@ private fun containsNotMessage(
 fun <T> assertTableOf(vararg cases: T, assertion: (T) -> Unit) =
     assertTable(cases.asIterable(), assertion)
 
-fun <T> assertTable(cases: Iterable<T>, assertion: (T) -> Unit) =
+fun <T> assertTable(cases: Iterable<T>, assertion: (T) -> Unit) {
+    val caseList = cases.toList()
+    if (caseList.isEmpty()) fail("Expected at least one test case")
     assertAll(
-        cases.map {
+        caseList.map {
             {
                 val failure = runCatching { assertion(it) }.exceptionOrNull()
                 if (failure != null) {
@@ -80,5 +83,6 @@ fun <T> assertTable(cases: Iterable<T>, assertion: (T) -> Unit) =
             }
         },
     )
+}
 
 internal expect fun shortMessage(failure: Throwable): String

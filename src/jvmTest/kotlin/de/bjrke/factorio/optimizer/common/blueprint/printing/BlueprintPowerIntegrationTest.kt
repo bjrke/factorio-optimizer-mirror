@@ -11,7 +11,7 @@ import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.assertNotNull
 
 /** Pole coverage, pole networks and the neighbor list a blueprint needs to rebuild wires. */
 class BlueprintPowerIntegrationTest : BaseGameCtxTest() {
@@ -45,6 +45,14 @@ class BlueprintPowerIntegrationTest : BaseGameCtxTest() {
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
+            {
+                assertNotNull(
+                    entities.firstOrNull {
+                        it.name == PowerPole.SMALL_ELECTRIC_POLE.identifier
+                    },
+                    "no small electric pole",
+                )
+            },
             {
                 assertEquals(
                     emptyList(),
@@ -106,12 +114,15 @@ class BlueprintPowerIntegrationTest : BaseGameCtxTest() {
     @Test
     fun glebaBiochambersDoNotNeedPower() {
         val layout = Layout("bioflux", surface = Surface.GLEBA)
+        val machines = layout.machineEntities
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
+            { assertNotNull(machines.firstOrNull(), "the biochamber row has no machines") },
             {
-                assertTrue(
-                    layout.machineEntities.none { it.isPowered },
+                assertEquals(
+                    emptyList(),
+                    machines.filter { it.isPowered },
                     "a biochamber body must not require a pole",
                 )
             },
@@ -125,6 +136,7 @@ class BlueprintPowerIntegrationTest : BaseGameCtxTest() {
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
+            { assertNotNull(entities.firstOrNull(), "space platform blueprint has no entities") },
             {
                 assertEquals(
                     emptyList(),

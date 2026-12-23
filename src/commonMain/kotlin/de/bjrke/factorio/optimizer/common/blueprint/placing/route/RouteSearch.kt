@@ -67,6 +67,7 @@ internal class RouteSearch(
     private val placer: LayoutPlacer,
     request: RouteRequest,
     margin: Int = ROUTE_MARGIN,
+    private val maxExpansions: Int = MAX_ROUTE_EXPANSIONS,
 ) {
 
     private val from = request.from
@@ -112,7 +113,7 @@ internal class RouteSearch(
         heap.add(RouteEntry(cheapestTile * from.manhattanDist(to), 0, seq++, start))
 
         var popped = 0
-        while (!heap.isEmpty() && popped++ < MAX_ROUTE_EXPANSIONS) {
+        while (!heap.isEmpty() && popped++ < maxExpansions) {
             val entry = heap.removeFirst()
             val current = entry.node
             if (entry.g > grid.score(current)) continue

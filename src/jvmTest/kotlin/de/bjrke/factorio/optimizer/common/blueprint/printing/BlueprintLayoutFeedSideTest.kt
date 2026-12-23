@@ -48,6 +48,7 @@ class BlueprintLayoutFeedSideTest : BaseGameCtxTest() {
 
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
+            { assertNotNull(circuits.firstOrNull(), "no electronic-circuit machines") },
             { assertEquals(emptyList(), validateLayout(entities)) },
             { assertContains(circuitBand.fullyInternalInputs, electronicCircuit) },
             {
