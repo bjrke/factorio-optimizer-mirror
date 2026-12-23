@@ -56,11 +56,16 @@ data class Selection(
 /**
  * Encodes [selection] into the single URL parameter. Only non-default choices carry a code (Space
  * Age stays "on" via [SelectionFlag.SPACE_AGE]), every option contributes its unique [code], and
- * sorting keeps the URL canonical. An all-defaults choice returns the empty string; callers
- * substitute [EMPTY_SELECTION] to keep the segment.
+ * sorting keeps the URL canonical. Factory defaults are surface-aware, so a surface default stays
+ * omitted instead of being emitted as an explicit machine code. An all-defaults choice returns the
+ * empty string; callers substitute [EMPTY_SELECTION] to keep the segment.
  */
 fun selectionString(selection: Selection) = buildList {
-    addAll(FactoryConfig(selection.spaceAge).toUrlParam(selection.factories).toList())
+    addAll(
+        FactoryConfig(selection.spaceAge, selection.surface)
+            .toUrlParam(selection.factories)
+            .toList(),
+    )
     if (selection.spaceAge) add(SelectionFlag.SPACE_AGE.code)
     selection.surface.code?.let { add(it) }
     if (selection.fullBelt) add(SelectionFlag.FULL_BELT.code)

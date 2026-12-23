@@ -26,16 +26,17 @@ data class FactorioUrl(
 /**
  * Parses a Factorio-Optimizer web URL in any form a user might paste: a full
  * `http://localhost:8080/#/...`, a host and hash without scheme (`localhost:8080/#/...`) or a bare
- * `#/...`. Returns null when [text] is not such a URL (no `#`, or too few path segments).
+ * `#/...`. Returns null when [text] is not such a URL (no `#`, too few path segments, or an empty
+ * middle segment).
  */
 fun parseFactorioUrl(text: String): FactorioUrl? {
     val hash = text.indexOf('#')
     if (hash < 0) return null
     // everything after a `?` is a query, not part of the path
     val fragment = text.substring(hash + 1).substringBefore('?')
-    val segments = fragment.trim('/').split('/').filter { it.isNotEmpty() }
+    val segments = fragment.trim('/').split('/')
     // normalizeTarget and target are required; the later segments default when absent
-    if (segments.size < 2) return null
+    if (segments.size < 2 || segments.any { it.isEmpty() }) return null
     return FactorioUrl(
         normalizeTarget = normalizeTargetFromUrl(segments[0]),
         target = segments[1],

@@ -7,6 +7,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.FactoryConfig
 import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.test.assertAll
+import de.bjrke.test.assertContainsNot
 import de.bjrke.test.assertTable
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
@@ -29,12 +30,12 @@ class SelectionTest {
     private val belt = BeltTier.FAST_TRANSPORT_BELT
     private val inserter = InserterTier.FAST_INSERTER
 
-    private fun defaultSelection(spaceAge: Boolean) =
+    private fun defaultSelection(spaceAge: Boolean, surface: Surface = Surface.NAUVIS) =
         selectionString(
             Selection(
-                FactoryConfig(spaceAge).defaults,
+                FactoryConfig(spaceAge, surface).defaults,
                 spaceAge,
-                Surface.NAUVIS,
+                surface,
                 fullBelt = false,
                 belt,
                 inserter,
@@ -73,6 +74,17 @@ class SelectionTest {
 
             assertEquals(config.defaults, config.fromUrl(defaultSelection(spaceAge)), "$spaceAge")
         }
+
+    @Test
+    fun aSurfaceDefaultFactoryIsOmittedAndRestored() {
+        val config = FactoryConfig(spaceAge = true, surface = Surface.SPACE)
+        val selection = defaultSelection(spaceAge = true, surface = Surface.SPACE)
+
+        assertAll(
+            { assertContainsNot(selection, "h") },
+            { assertEquals(config.defaults, config.fromUrl(selection)) },
+        )
+    }
 
     @Test
     fun defaultSpaceAgeSelectionKeepsTheDefaultOnMachines() {

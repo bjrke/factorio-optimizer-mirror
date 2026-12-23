@@ -75,6 +75,7 @@ class FactorioUrlTest {
             "iron-plate",
             "#/only-one-segment",
             "#/",
+            "#/1.0/iron-plate//1/1/10/-",
             "https://example.com/page",
         ) { text ->
             assertNull(parseFactorioUrl(text.orEmpty()), text)
