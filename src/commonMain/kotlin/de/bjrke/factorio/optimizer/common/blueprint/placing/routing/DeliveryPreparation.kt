@@ -3,6 +3,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.routing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.IMPORT_FEED
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.placing.special.BeltEndConnector
@@ -50,6 +51,8 @@ internal class Delivery(
     val start: Coordinate,
     val direction: Direction,
     val sink: Sink,
+    /** The producer's lane load, or null for an import that fills both lanes. */
+    val load: LaneLoad? = null,
     val followUps: List<Sink> = emptyList(),
     val split: Boolean = false,
 ) {
@@ -237,6 +240,7 @@ internal class DeliveryPreparation(
                 start = source.start,
                 direction = source.direction,
                 sink = sorted.first(),
+                load = outputBelt.load,
                 followUps = sorted.drop(1),
             ),
         )

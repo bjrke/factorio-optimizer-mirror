@@ -79,10 +79,18 @@ internal class DeliveryRouter(
             pending.remove(next)
             val routed =
                 if (next.split) splits.deliver(next.material, next.sink)
-                else deliver(next.material, next.start, next.direction, next.sink)
+                else deliver(next.material, next.start, next.direction, next.sink, next.load)
             if (routed) {
                 for (sink in next.followUps) {
-                    pending += Delivery(next.material, next.start, EAST, sink, split = true)
+                    pending +=
+                        Delivery(
+                            next.material,
+                            next.start,
+                            EAST,
+                            sink,
+                            load = next.load,
+                            split = true,
+                        )
                 }
             }
         }
@@ -187,7 +195,13 @@ internal class DeliveryRouter(
 
     private fun connectSink(sink: SinkBelt, east: Int, connectorEnd: Int) {
         val beltEnd = trimProductBelt(placer, sink, east, connectorEnd, sink.endBelt)
-        connector.placeSolidConnector(sink.material, connectorEnd, sink.rowY, input = false)
+        connector.placeSolidConnector(
+            sink.material,
+            connectorEnd,
+            sink.rowY,
+            input = false,
+            load = beltEnd.load,
+        )
         val start = beltEnd.area.endX
         // a loader at [east] takes directly from the belt at [east] - 1; only the tiles before its
         // feed tile need a route

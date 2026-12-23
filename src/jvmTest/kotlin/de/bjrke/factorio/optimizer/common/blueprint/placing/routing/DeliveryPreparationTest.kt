@@ -41,7 +41,7 @@ import kotlin.test.assertTrue
 class DeliveryPreparationTest : BaseGameCtxTest() {
 
     @Test
-    fun everyProductStartsOnItsOwnOutputBelt() {
+    fun everyProductStartsOnItsOwnOutputBeltWithItsLoad() {
         val plan = twoProductPlan()
         val (placer, rows) = place(plan)
         val deliveries =
@@ -59,12 +59,12 @@ class DeliveryPreparationTest : BaseGameCtxTest() {
                     producer.belts.single {
                         it.io == Io.OUTPUT && it.material == delivery.material
                     }
-                delivery.material to Coordinate(producer.right + 1, outlet.y)
+                delivery.material to (Coordinate(producer.right + 1, outlet.y) to outlet.load)
             }
 
         assertEquals(
             expected,
-            deliveries.produced.associate { it.material to it.start },
+            deliveries.produced.associate { it.material to (it.start to it.load) },
         )
     }
 

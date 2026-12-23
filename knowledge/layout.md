@@ -26,8 +26,9 @@ underground stretch, compaction before the poles. `blueprint/layout/validation` 
 requires every routed underground belt end to connect through a same-material
 belt or the previous run (an output end may feed the next input directly), every
 splitter to be fed on its back face, no belt to circle back into itself
-(`LayoutValidationFlow.kt`), no loader standing above a tunnel span, and every
-fluid network to end at a source, a machine output or a drain
+(`LayoutValidationFlow.kt`), every lane claimed at a connection boundary to have
+a feeder (`LayoutValidationLaneCoverage.kt`), no loader standing above a tunnel
+span, and every fluid network to end at a source, a machine output or a drain
 (`LayoutValidationFluid.kt`); compaction rejects a corridor that would leave an
 entrance or exit orphaned (connector ends are recognized by their 2/4-tile partner
 pattern). After power placement `rowLayout` also runs `validatePower` (every

@@ -159,8 +159,9 @@ internal data class BeltMerge(
 }
 
 /**
- * One belt row of a row. A plain input belt fills both lanes with [LaneLoad.material]; a mixed
- * input belt has one material per lane; a product belt fills only the lane its inserters drop onto.
+ * One belt row of a row. An imported plain input fills both lanes, a produced plain input inherits
+ * its producer outlet's load, a mixed input has one material per lane, and a product belt fills
+ * only the lane its inserters drop onto.
  */
 internal data class RowBelt(
     val y: Int,
@@ -218,6 +219,8 @@ internal class Row(
      */
     val bandHeight: Int,
     val lanes: RowLanes,
+    /** Actual producer outlet loads used by produced inputs and their routed turn tiles. */
+    val producedLoads: Map<Material, LaneLoad> = emptyMap(),
 ) {
 
     /** The direct insertions between the machines, by the gap they sit in. */

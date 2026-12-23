@@ -117,17 +117,38 @@ internal class RowPlanner(
     fun productDirection(material: Material) = topology.feedSides.productDirection(material)
 
     /**
-     * Plans every row once, without placing a single entity. A row whose solid belts do not fit
+     * Plans every row's geometry once, then aligns produced inputs and turn tiles with their actual
+     * producer outlet loads, without placing a single entity. A row whose solid belts do not fit
      * appends an issue to [failures], so the caller must pass the list the layout reports from.
      */
     fun planRows(failures: MutableList<LayoutIssue>): List<Row> {
         var y = NORTH_MARGIN
-        return buildList {
+        val rows = buildList {
             for (unit in units) {
                 val row = planRow(unit, y, failures)
                 add(row)
                 y = row.belts.map { it.y }.plus(row.factoryBottom).max() + ROW_GAP
             }
+        }
+        val producedLoads = rows.producedOutputLoads(plan)
+        return rows.map { row ->
+            val belts =
+                row.belts.map { belt ->
+                    val produced =
+                        if (belt.io == Io.INPUT && belt.merge == null) {
+                            producedLoads[belt.material]
+                        } else {
+                            null
+                        }
+                    if (produced == null) belt else belt.copy(load = produced)
+                }
+            Row(
+                row.plannedRow,
+                row.machines,
+                row.bandHeight,
+                row.lanes.copy(belts = belts),
+                producedLoads,
+            )
         }
     }
 
@@ -296,6 +317,21 @@ internal class RowPlanner(
                 produced = plan.producerOf(merge.turnMaterial) != null,
             ) ?: false
         return RowBelt(y, load, direction, io, location.side, location.slot, merge, sideLoadsTurn)
+    }
+}
+
+/** The actual outlet load each plan producer puts on its material's belt. */
+private fun List<Row>.producedOutputLoads(plan: BlueprintPlan) = buildMap {
+    for (row in this@producedOutputLoads) {
+        for (belt in row.belts) {
+            if (
+                belt.io == Io.OUTPUT &&
+                    plan.producerOf(belt.material) == row.plannedRow &&
+                    belt.material !in this
+            ) {
+                put(belt.material, belt.load)
+            }
+        }
     }
 }
 

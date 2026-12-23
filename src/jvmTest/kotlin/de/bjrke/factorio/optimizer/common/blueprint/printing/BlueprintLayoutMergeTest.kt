@@ -17,6 +17,7 @@ import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 
 /**
@@ -79,8 +80,8 @@ class BlueprintLayoutMergeTest : BaseGameCtxTest() {
 
     /**
      * The same two-sided merge above the chemical-science row: sulfur enters from the west and the
-     * produced engine-unit trunk from the east, so neither known-full belt has to side-load the
-     * lane directly.
+     * produced engine-unit trunk from the east on its producer's half load, so neither belt has to
+     * side-load the lane directly.
      */
     @Test
     fun theReportedChemicalScienceUrlFeedsItsUpperMergeFromBothSides() {
@@ -104,7 +105,6 @@ class BlueprintLayoutMergeTest : BaseGameCtxTest() {
             assertNotNull(
                 belts.firstOrNull {
                     it.area.topLeft == Coordinate(merge.area.x + 1, merge.area.y) &&
-                        it.load.isFull &&
                         !it.load.isMixed
                 },
                 "the turn feeder does not reach the merge",
@@ -121,6 +121,7 @@ class BlueprintLayoutMergeTest : BaseGameCtxTest() {
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
             { assertEquals(WEST, feed.direction) },
+            { assertFalse(feed.load.isFull, "the produced turn feeder must stay half") },
             { assertEquals(EAST, straight.direction) },
             { assertEquals(lane.load.materials, merge.load.materials) },
         )

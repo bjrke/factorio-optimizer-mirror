@@ -137,6 +137,30 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
     }
 
     @Test
+    fun aHalfProductRouteKeepsItsLaneThroughACorner() {
+        val load = LaneLoad.half(ironPlate, left = true)
+        val paths =
+            flowDrawPaths(
+                materialFlow(
+                    listOf(
+                        BeltEntity(areaTile(0, 0), "transport-belt", EAST, load),
+                        BeltEntity(areaTile(1, 0), "transport-belt", SOUTH, load),
+                        BeltEntity(areaTile(1, 1), "transport-belt", SOUTH, load),
+                    ),
+                ),
+            )
+
+        val path = assertNotNull(paths.singleOrNull())
+        assertAll(
+            { assertEquals(3, path.points.size) },
+            { assertEquals(0.32, path.points.first().y, TOLERANCE) },
+            { assertEquals(1.68, path.points[1].x, TOLERANCE) },
+            { assertEquals(0.5, path.points[1].y, TOLERANCE) },
+            { assertEquals(1.68, path.points.last().x, TOLERANCE) },
+        )
+    }
+
+    @Test
     fun undergroundRunsAreDashedAndPaintBehindSurfaceCurves() {
         val input =
             UndergroundBeltEntity(

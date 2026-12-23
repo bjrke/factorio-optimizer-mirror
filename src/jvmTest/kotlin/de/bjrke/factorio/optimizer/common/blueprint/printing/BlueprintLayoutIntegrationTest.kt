@@ -654,8 +654,8 @@ class BlueprintLayoutUrlCompactionTest : BaseGameCtxTest() {
     /**
      * The raised row cap changes the satellite geometry. Its battery and LDS lanes still join
      * tunnel runs through plain belts, but foreign crossings now require two runs per lane. Pin
-     * those ends and the 70-row result; `UndergroundMergerTest` covers chains that one run can
-     * replace.
+     * those ends and the 70-row result after produced routes retain their half loads;
+     * `UndergroundMergerTest` covers chains that one run can replace.
      */
     @Test
     fun theReportedSatelliteUrlCompactsAroundRequiredTunnelRuns() {
@@ -680,7 +680,7 @@ class BlueprintLayoutUrlCompactionTest : BaseGameCtxTest() {
                         Triple(lowDensityStructure, Coordinate(57, 50), Io.INPUT),
                         Triple(lowDensityStructure, Coordinate(57, 53), Io.OUTPUT),
                         Triple(battery, Coordinate(26, 82), Io.OUTPUT),
-                        Triple(battery, Coordinate(33, 82), Io.INPUT),
+                        Triple(battery, Coordinate(31, 82), Io.INPUT),
                         Triple(battery, Coordinate(36, 82), Io.OUTPUT),
                         Triple(battery, Coordinate(43, 82), Io.INPUT),
                     ),

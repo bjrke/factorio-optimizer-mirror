@@ -299,21 +299,27 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   marker; placing it before compaction instead drags it over that LDS belt, because a seam west of
   it moves the connector but not the belt. Leaving a belt east of the finished connector is
   reported in `failures`. Evidence: `theReportedUtilityScienceUrlKeepsTheProductRowClear`.
-- **A half output belt may feed a full trunk, and a tunnel keeps the load it is given.** Compare
-  the lane frame with `LaneLoad.takesStraightFrom` for a straight continuation, a tunnel exit's turn
-  and a seam splice: every lane the feeder fills must be the same lane here, while a single-material
-  target may be fuller (its other lane is a capacity reservation, not a content claim). Use
-  `feedsInto` at a tunnel end: it allows that single-material reservation, requires a mixed target
-  to match lane for lane, and rejects a feeder that would leave a target lane it claims unfed.
-  A half product belt that tunnels stays half: `placePath` forwards its load to `placeEnd`.
-  Underground ends and splitters carry a `LaneLoad` too (both splitter outputs keep it), so a mixed
-  belt can run through either and turn at the exit. The stretcher still swallows only a full plain
-  belt or a straight pipe and never grows an entrance into a splitter: it never swallows a mixed
-  belt, and compaction never splices one into a tunnel. The plan scales a producer to one lane
-  rather than propagating the half load. Evidence: `aRunLeavesAHalfBeltLane`,
-  `aMixedBeltRunsThroughAMixedTunnel`, `aMixedBeltTurnsOffAMixedTunnel`,
-  `aFullBeltDoesNotFeedAHalfTunnel`, `aHalfBeltFeedsAFullBeltStraight`,
-  `aHalfBeltDoesNotFeedAMixedBeltStraight`.
+- **A produced output keeps its half load through its route and consumer handoff.** The planner caps
+  each solid product at one lane. `RowPlanner` copies the actual outlet load onto plain produced
+  inputs and records it for turn/approach tiles; `DeliveryPreparation` and `DeliveryRouter` carry it
+  through `placePath`, and `BeltEndConnector` gives it to output tunnels. Imports remain full.
+  `validateLaneCoverage` reports a connected conveyor tile that claims a lane no compatible
+  straight, perpendicular, underground, loader or inserter feed supplies. A single-material
+  perpendicular feeder may supply the target's near lane. Isolated entities and connector starts
+  have no boundary to check; splitters keep their existing internal-distribution checks.
+  `LaneLoad.takesStraightFrom` remains a compatibility check and may allow a fuller single-material
+  target; the coverage check requires that target's extra lane to have its own feeder. `feedsInto`
+  applies the same compatibility rule at tunnel ends and requires mixed targets to match lane for
+  lane. `placePath` forwards the load to surface belts and `placeEnd`, so corners and tunnels stay
+  half. Underground ends and splitters carry a `LaneLoad` too, so mixed belts keep their frame. The
+  stretcher still swallows only a full plain belt or a straight pipe and never grows an entrance
+  into a splitter: it never swallows a mixed or half belt, and compaction never splices a mixed belt
+  into a tunnel. Evidence: `theReportedProcessingUnitUrlKeepsCopperPlateOnOneLane`,
+  `aHalfBeltDoesNotFeedAnUnfedFullBeltLaneStraight`, `aSecondLaneMayBeFedFromTheSide`,
+  `everyProductStartsOnItsOwnOutputBeltWithItsLoad`,
+  `aProducedRouteKeepsItsHalfLoadThroughACorner`, `aHalfLoadSurvivesAnUndergroundRun`,
+  `aSplitOffAHalfTrunkKeepsTheHalfLoad`, `aMixedBeltRunsThroughAMixedTunnel`,
+  `aFullBeltDoesNotFeedAHalfTunnel`, `aHalfBeltDoesNotFeedAMixedBeltStraight`.
 - **Where belts meet perpendicular, compare the receiving lane, not the material set.**
   `sameMaterialsAs` ignores lane order and accepts a mixed source wherever the target has the same
   materials. A lane head that is not fed from behind turns the run and keeps the source's lane

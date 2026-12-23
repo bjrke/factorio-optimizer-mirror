@@ -10,10 +10,10 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
 /**
  * What a belt tile carries in its two lanes, in the belt's own left/right frame.
  *
- * A plain input belt fills both lanes with the same [material]. A mixed input belt carries one
- * material per lane. An output belt only fills the lane its inserters drop onto; the other lane is
- * `null` until a later feed fills it and marks it. Left and right are the belt's own sides (looking
- * along [BeltEntity.direction]), not the compass; a turn keeps the slots.
+ * An imported plain input belt fills both lanes with the same [material], while a produced input
+ * inherits its producer outlet's load. A mixed input belt carries one material per lane. An output
+ * belt only fills the lane its inserters drop onto. Left and right are the belt's own sides
+ * (looking along [BeltEntity.direction]), not the compass; a turn keeps the slots.
  */
 data class LaneLoad(val left: Material?, val right: Material?) {
 
@@ -35,8 +35,8 @@ data class LaneLoad(val left: Material?, val right: Material?) {
 
     /**
      * Whether both loads carry the same materials, ignoring lane order and an empty lane. This is
-     * the allocation-free form of `materials == other.materials`: a half output belt may feed a
-     * full trunk. Compare the loads themselves where the lane frame is kept.
+     * the allocation-free form of `materials == other.materials`. Compare the loads themselves
+     * where the lane frame is kept.
      */
     fun sameMaterialsAs(other: LaneLoad): Boolean =
         when {
@@ -51,17 +51,17 @@ data class LaneLoad(val left: Material?, val right: Material?) {
         }
 
     /**
-     * Whether [feeder] may pour into this load at a tunnel end. A mixed load must match lane for
-     * lane; a single material may feed a fuller target (the other lane is a capacity reservation),
-     * but a feeder lane the target does not claim is rejected.
+     * Whether [feeder] is compatible with this load at a tunnel end. A mixed load must match lane
+     * for lane. A single-material target may be fuller, but connection validation requires its
+     * extra lane to have an independent feeder; a feeder lane the target does not claim is
+     * rejected.
      */
     fun feedsInto(feeder: LaneLoad): Boolean = takesStraightFrom(feeder)
 
     /**
-     * Whether [feeder] pours into this load in the same lane frame. A mixed target must match it
-     * lane for lane, because both its lanes claim content. A single-material target may be fuller
-     * than the feeder: an empty feeder lane leaves this lane free, since that lane only reserves
-     * capacity.
+     * Whether [feeder] is compatible with this load in the same lane frame. A mixed target must
+     * match it lane for lane, because both its lanes claim content. A single-material target may be
+     * fuller than the feeder, but connection validation requires the extra lane's own feeder.
      */
     fun takesStraightFrom(feeder: LaneLoad): Boolean =
         if (isMixed) {

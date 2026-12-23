@@ -55,9 +55,17 @@ class BlueprintLayoutFeedSideTest : BaseGameCtxTest() {
                 circuits
                     .map { it.area.endY + 1 }
                     .distinct()
-                    .forEach { y -> assertProductRow(belts, bandProduct, y, EAST) }
+                    .forEach { y -> assertProductRow(belts, circuits, bandProduct, y, EAST) }
             },
-            { assertProductRow(belts, transportBelt, foundry.area.endY + 1, WEST) },
+            {
+                assertProductRow(
+                    belts,
+                    listOf(foundry),
+                    transportBelt,
+                    foundry.area.endY + 1,
+                    WEST,
+                )
+            },
             { assertFeedLane(belts, transportBelt, scienceTop - 3, EAST) },
             { assertFeedLane(belts, bandProduct, scienceTop - 2, WEST) },
         )
@@ -102,14 +110,22 @@ class BlueprintLayoutFeedSideTest : BaseGameCtxTest() {
         )
     }
 
-    /** The one-lane product belt of [material] on row [y]: present, and exiting [direction]. */
+    /** The one-lane product belt of [material] on the [machines'] row [y], exiting [direction]. */
     private fun assertProductRow(
         belts: List<BeltEntity>,
+        machines: List<MachineEntity>,
         material: Material,
         y: Int,
         direction: Direction,
     ) {
-        val product = belts.filter { it.material == material && !it.load.isFull && it.area.y == y }
+        val rowLeft = machines.minOf { it.area.x }
+        val rowRight = machines.maxOf { it.area.endX }
+        val product = belts.filter {
+            it.material == material &&
+                !it.load.isFull &&
+                it.area.y == y &&
+                it.area.x in rowLeft until rowRight
+        }
         assertAll(
             {
                 assertNotNull(

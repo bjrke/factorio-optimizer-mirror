@@ -8,8 +8,6 @@ file lists open work only.
 
 from the flow graph
 - more arrows
-- use the correct side of the belt
-
 
 ## Feature findings — prompt-ready
 

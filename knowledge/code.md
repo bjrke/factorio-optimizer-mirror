@@ -200,7 +200,7 @@ target-specific `loadRecipe.kt`/`index.kt` files (the `loadRecipe.kt` ones are
 `expect`/`actual` pairs with the common declaration, both in
 `common.production`).
 
-Package sizes (files, verified 2026-12-03). The budget rule lives in
+Package sizes (files, verified 2026-12-23). The budget rule lives in
 `conventions.md`; recheck a count with
 `find src/commonMain/…/<package> -maxdepth 1 -name '*.kt' | wc -l`.
 
@@ -217,7 +217,7 @@ Package sizes (files, verified 2026-12-03). The budget rule lives in
 | blueprint | 3 |
 | blueprint.layout | 11 |
 | blueprint.layout.entity | 5 |
-| blueprint.layout.validation | 8 |
+| blueprint.layout.validation | 9 |
 | blueprint.flow | 6 |
 | blueprint.planning | 3 |
 | blueprint.planning.plan | 5 |

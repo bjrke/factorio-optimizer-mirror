@@ -72,16 +72,18 @@ private fun placeLanes(
         )
         if (!belt.sideLoadsTurn) {
             val turnRow = merge.turnRow(belt.y)
+            val turnLoad =
+                row.producedLoads[merge.turnMaterial] ?: LaneLoad.full(merge.turnMaterial)
             mergeBelt(
                 Coordinate(merge.turnColumn, turnRow),
-                LaneLoad.full(merge.turnMaterial),
+                turnLoad,
                 merge.mergeDirection,
                 placer,
                 failures,
             )
             mergeBelt(
                 Coordinate(merge.turnColumn, mergeRow),
-                LaneLoad.full(merge.turnMaterial),
+                turnLoad,
                 merge.approachDirection,
                 placer,
                 failures,

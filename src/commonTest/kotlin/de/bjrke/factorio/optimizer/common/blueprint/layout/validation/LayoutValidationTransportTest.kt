@@ -203,17 +203,33 @@ class LayoutValidationTransportTest : BaseGameCtxTest() {
         )
     }
 
-    /**
-     * A full single-material belt reserves its second lane instead of claiming that lane is fed, so
-     * a half product belt may feed a consumer path straight; the plan bounds that producer by one
-     * lane's capacity.
-     */
+    /** A full target may not claim the lane its half feeder does not supply. */
     @Test
-    fun aHalfBeltFeedsAFullBeltStraight() {
+    fun aHalfBeltDoesNotFeedAnUnfedFullBeltLaneStraight() {
         val entities: List<LayoutEntity> =
             listOf(
                 belt(0, 0, load = LaneLoad.half(ironOre, left = true)),
                 belt(1, 0, load = LaneLoad.full(ironOre)),
+            )
+
+        assertEquals(
+            listOf("iron-ore right lane at (1,0) has no feeder"),
+            validateLayout(entities).map { it.message },
+        )
+    }
+
+    @Test
+    fun aSecondLaneMayBeFedFromTheSide() {
+        val entities: List<LayoutEntity> =
+            listOf(
+                belt(0, 0, load = LaneLoad.half(ironOre, left = true)),
+                belt(1, 0, load = LaneLoad.full(ironOre)),
+                belt(
+                    1,
+                    1,
+                    direction = Direction.NORTH,
+                    load = LaneLoad.half(ironOre, left = true),
+                ),
             )
 
         assertEquals(emptyList(), validateLayout(entities))
