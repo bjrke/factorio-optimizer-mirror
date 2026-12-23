@@ -73,10 +73,13 @@ internal fun useFlowColors(
     return flowColors(materials.map { it.name }, iconColors)
 }
 
-/** Draws the shared material graph above the sprites without intercepting their hover targets. */
+/**
+ * Draws the shared material graph above the sprites without intercepting their hover targets.
+ * Underground paths come first because SVG paints later siblings on top.
+ */
 internal val blueprintFlowOverlay =
     FC<BlueprintFlowOverlayProps>("blueprintFlowOverlay") { props ->
-        val paths = useMemo(props.flow) { flowDrawPaths(props.flow) }
+        val paths = useMemo(props.flow) { flowDrawPaths(props.flow).sortedBy { !it.underground } }
         div {
             // Emotion replaces className on an element that also has css; this plain wrapper keeps
             // a stable hook for browser tests without changing the SVG's generated style class.

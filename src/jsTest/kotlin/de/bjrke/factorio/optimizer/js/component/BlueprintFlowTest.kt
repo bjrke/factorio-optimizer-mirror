@@ -137,7 +137,7 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
     }
 
     @Test
-    fun anUndergroundRunHasADedicatedDashedCurve() {
+    fun undergroundRunsAreDashedAndPaintBehindSurfaceCurves() {
         val input =
             UndergroundBeltEntity(
                 areaTile(0, 0),
@@ -154,16 +154,27 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
                 EAST,
                 OUTPUT,
             )
-        val paths = flowDrawPaths(materialFlow(listOf(input, output)))
+        val surface =
+            listOf(
+                BeltEntity(areaTile(1, -1), "transport-belt", copperPlate, SOUTH),
+                BeltEntity(areaTile(1, 0), "transport-belt", copperPlate, SOUTH),
+                BeltEntity(areaTile(1, 1), "transport-belt", copperPlate, SOUTH),
+            )
+        val entities = surface + listOf(input, output)
+        val paths = flowDrawPaths(materialFlow(entities))
         val underground = assertNotNull(paths.singleOrNull { it.underground })
-        val result = renderView(input, output)
+        val result = renderView(*entities.toTypedArray())
         val overlay = assertNotNull(result.container.querySelector(".blueprint-flow-overlay"))
-        val dashed = overlay.querySelectorAll("path[stroke-dasharray]")
+        val svgPaths = overlay.querySelectorAll("path")
+        val dashPattern =
+            (0 until svgPaths.length).map { index ->
+                svgPaths.item(index)?.getAttribute("stroke-dasharray")
+            }
 
         assertAll(
             { assertEquals(0.5, underground.points.first().x, TOLERANCE) },
             { assertEquals(2.5, underground.points.last().x, TOLERANCE) },
-            { assertEquals(2, dashed.length) },
+            { assertEquals(listOf("6 4", "6 4", null, null, null, null), dashPattern) },
         )
     }
 
