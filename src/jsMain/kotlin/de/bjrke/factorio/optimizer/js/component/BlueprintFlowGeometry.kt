@@ -11,7 +11,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.TransportEntity
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Material
-import de.bjrke.factorio.optimizer.common.core.model.directionBetween
 
 /** A point in tile units; the SVG renderer applies the blueprint's origin and tile size. */
 internal data class FlowPoint(val x: Double, val y: Double)
@@ -49,7 +48,7 @@ private data class FlowJoint(
     val underground: Boolean,
 )
 
-private const val LANE_OFFSET = 0.18
+internal const val LANE_OFFSET = 0.18
 
 /** Converts the shared candidate graph into material-compatible, non-duplicated preview curves. */
 internal fun flowDrawPaths(flow: MaterialFlow): List<FlowDrawPath> {
@@ -130,14 +129,14 @@ internal fun nodePoint(flow: MaterialFlow, node: Int, lane: FlowLane): FlowPoint
 
 /**
  * Traces maximal linear belt runs; merges and splits deliberately start a new curve. Splitter
- * endpoints share the entity center, so the separate curves meet as a Y instead of starting in
- * empty space.
+ * endpoints share a junction, so the separate curves meet instead of starting in empty space.
  */
 private fun beltPaths(flow: MaterialFlow, edges: List<VisibleEdge>): List<FlowDrawPath> {
     val belts = edges.filterNot { it.pipe }
     val outgoing = belts.groupBy { FlowJoint(it.from, it.fromLane, it.material, it.underground) }
     val incoming = belts.groupBy { FlowJoint(it.to, it.toLane, it.material, it.underground) }
     val visited = mutableSetOf<Int>()
+    val junctions = splitterJunctions(flow, belts)
     return buildList {
         for (first in belts) {
             if (first.id in visited) continue
@@ -161,13 +160,15 @@ private fun beltPaths(flow: MaterialFlow, edges: List<VisibleEdge>): List<FlowDr
             val nodes = listOf(route.first().from) + route.map { it.to }
             val points = nodes.mapIndexed { index, node ->
                 val lane = if (index == 0) route.first().fromLane else route[index - 1].toLane
-                beltEndpoint(
-                    flow,
-                    node,
-                    lane,
-                    nodes.getOrNull(index - 1),
-                    nodes.getOrNull(index + 1),
-                )
+                junctions.getOrElse(flow.nodes[node].entityIndex to first.material) {
+                    beltEndpoint(
+                        flow,
+                        node,
+                        lane,
+                        nodes.getOrNull(index - 1),
+                        nodes.getOrNull(index + 1),
+                    )
+                }
             }
             val conveyors =
                 route
@@ -187,51 +188,6 @@ private fun beltPaths(flow: MaterialFlow, edges: List<VisibleEdge>): List<FlowDr
                 ),
             )
         }
-    }
-}
-
-/** A lane corner is the intersection of its incoming and outgoing straight center lines. */
-private fun beltEndpoint(
-    flow: MaterialFlow,
-    node: Int,
-    lane: FlowLane,
-    previous: Int?,
-    next: Int?,
-): FlowPoint {
-    val entity = flow.nodes[node].entity
-    if (entity is SplitterEntity) {
-        return FlowPoint(
-            entity.area.x + entity.area.width / 2.0,
-            entity.area.y + entity.area.height / 2.0,
-        )
-    }
-    val point = nodePoint(flow, node, lane)
-    if (lane == FlowLane.CENTER || entity !is ConveyorEntity) return point
-    val previousNode = previous ?: return point
-    val nextNode = next ?: return point
-    val tile = flow.nodes[node].tile
-    val incoming = directionBetween(flow.nodes[previousNode].tile, tile)
-    val outgoing = directionBetween(tile, flow.nodes[nextNode].tile)
-    if (incoming == outgoing || incoming == outgoing.opposite()) return point
-    val center = FlowPoint(tile.x + 0.5, tile.y + 0.5)
-    val incomingSide =
-        if (lane == FlowLane.LEFT) LaneLoad.leftSide(incoming) else LaneLoad.rightSide(incoming)
-    val outgoingSide =
-        if (lane == FlowLane.LEFT) LaneLoad.leftSide(outgoing) else LaneLoad.rightSide(outgoing)
-    val incomingOffset =
-        FlowPoint(
-            center.x + incomingSide.step.x * LANE_OFFSET,
-            center.y + incomingSide.step.y * LANE_OFFSET,
-        )
-    val outgoingOffset =
-        FlowPoint(
-            center.x + outgoingSide.step.x * LANE_OFFSET,
-            center.y + outgoingSide.step.y * LANE_OFFSET,
-        )
-    return if (incoming.step.x != 0) {
-        FlowPoint(outgoingOffset.x, incomingOffset.y)
-    } else {
-        FlowPoint(incomingOffset.x, outgoingOffset.y)
     }
 }
 

@@ -5,6 +5,8 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
+import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Direction.SOUTH
 import de.bjrke.factorio.optimizer.common.core.model.Io
@@ -48,6 +50,37 @@ class BlueprintFlowCurveTest : BaseGameCtxTest() {
                 { assertFalse(path.bold) },
             )
         }
+    }
+
+    @Test
+    fun aLowerSplitterInputAlsoKeepsTheThroughBeltStraight() {
+        val paths =
+            flowDrawPaths(
+                materialFlow(
+                    listOf(
+                        BeltEntity(areaTile(-1, 1), "transport-belt", ironPlate, EAST),
+                        SplitterEntity(Area(0, 0, 1, 2), "fast-splitter", ironPlate, EAST),
+                        BeltEntity(areaTile(1, 0), "transport-belt", ironPlate, EAST),
+                        BeltEntity(areaTile(1, 1), "transport-belt", ironPlate, EAST),
+                    ),
+                ),
+            )
+        val junction = FlowPoint(0.5, 1.5)
+        val input = assertNotNull(paths.singleOrNull { it.points.first().x < 0.0 })
+        val outputs = paths.filter { it.points.first() == junction }
+
+        assertAll(
+            { assertEquals(listOf(FlowPoint(-0.5, 1.5), junction), input.points) },
+            {
+                assertEquals(
+                    setOf(
+                        listOf(junction, FlowPoint(1.5, 0.5)),
+                        listOf(junction, FlowPoint(1.5, 1.5)),
+                    ),
+                    outputs.map { it.points }.toSet(),
+                )
+            },
+        )
     }
 
     @Test
