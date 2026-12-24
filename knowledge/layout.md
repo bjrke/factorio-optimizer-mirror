@@ -637,3 +637,15 @@ trusting this paragraph. The `./gradlew check` gate is described in
   `theTargetSitsBelowEveryProducerBranch`, `aConsumedTargetStillExportsSouth`,
   `aConsumedTargetKeepsItsProductRowAtTheBottom`,
   `theReportedUtilityScienceUrlPutsTheTargetProductSouth`.
+- **Flow curve width changes at tile boundaries, after tracing the whole route.** Computing one
+  `bold` value for a maximal route makes a mixed merge flatten its full feed; splitting the route
+  before computing corners disconnects them. `beltWidthPaths` therefore splits the computed points
+  at the tile boundary, where both width runs share an endpoint. Evidence:
+  `aFullFeedStaysBoldBeforeAMixedBelt`, `aFullToMixedCornerKeepsItsCurveAtTheTileBoundary`, and
+  `http://localhost:8080/#/1/logistic-science-pack/CFSbmr/1/1/10/-` at `(28,26)` → `(29,26)`.
+- **A single-material perpendicular feed needs both turn and near-lane candidates.** The preserved
+  turn lane can carry a foreign material while the target's near lane carries the feed; emitting
+  only the former leaves the preview with no compatible edge. `conveyorTargetLanes` keeps both
+  candidates for a turn head, without adding a near-lane candidate for a mixed source. Evidence:
+  `perpendicularFeedKeepsTheTurnCandidateAndAddsTheNearLane` and the logistic-science URL above,
+  whose iron-gear feed connects `(30,26)` → `(29,26)`.

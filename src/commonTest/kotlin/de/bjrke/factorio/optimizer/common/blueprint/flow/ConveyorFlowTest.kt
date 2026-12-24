@@ -16,6 +16,7 @@ import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.areaTile
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
+import de.bjrke.factorio.optimizer.common.fixtures.gear
 import de.bjrke.factorio.optimizer.common.fixtures.ironOre
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,6 +50,26 @@ class ConveyorFlowTest : BaseGameCtxTest() {
                 FlowEdge(0, 1, ironOre, RIGHT, LEFT),
             ),
             flow.edges.filter { it.fromNode == 0 },
+        )
+    }
+
+    @Test
+    fun perpendicularFeedKeepsTheTurnCandidateAndAddsTheNearLane() {
+        val targetLoad = LaneLoad.mixed(ironOre, gear)
+        val flow =
+            materialFlow(
+                listOf(
+                    belt(1, 0, WEST, LaneLoad.half(gear, left = true)),
+                    belt(0, 0, NORTH, targetLoad),
+                ),
+            )
+
+        assertEquals(
+            listOf(
+                FlowEdge(0, 1, gear, LEFT, LEFT),
+                FlowEdge(0, 1, gear, LEFT, RIGHT),
+            ),
+            flow.edges,
         )
     }
 

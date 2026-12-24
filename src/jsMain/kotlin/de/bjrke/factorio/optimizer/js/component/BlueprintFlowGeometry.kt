@@ -170,23 +170,7 @@ private fun beltPaths(flow: MaterialFlow, edges: List<VisibleEdge>): List<FlowDr
                     )
                 }
             }
-            val conveyors =
-                route
-                    .flatMap { listOf(it.from, it.to) }
-                    .distinct()
-                    .mapNotNull {
-                        flow.nodes[it].entity as? ConveyorEntity
-                    }
-            add(
-                FlowDrawPath(
-                    id = "belt-${route.first().id}-${route.last().id}",
-                    material = first.material,
-                    points = points,
-                    underground = first.underground,
-                    bold =
-                        conveyors.isNotEmpty() && conveyors.all { it.load.left == it.load.right },
-                ),
-            )
+            addAll(beltWidthPaths(flow, route.toList(), nodes, points))
         }
     }
 }

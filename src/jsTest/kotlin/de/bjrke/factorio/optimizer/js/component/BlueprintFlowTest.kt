@@ -100,6 +100,31 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
     }
 
     @Test
+    fun aFullFeedStaysBoldBeforeAMixedBelt() {
+        val mixed = LaneLoad.mixed(ironPlate, copperPlate)
+        val paths =
+            flowDrawPaths(
+                materialFlow(
+                    listOf(
+                        BeltEntity(areaTile(0, 0), "transport-belt", ironPlate, EAST),
+                        BeltEntity(areaTile(1, 0), "transport-belt", ironPlate, EAST),
+                        BeltEntity(areaTile(2, 0), "transport-belt", EAST, mixed),
+                        BeltEntity(areaTile(3, 0), "transport-belt", EAST, mixed),
+                    ),
+                ),
+            )
+        val full = assertNotNull(paths.singleOrNull { it.material == ironPlate && it.bold })
+        val thin = assertNotNull(paths.singleOrNull { it.material == ironPlate && !it.bold })
+
+        assertAll(
+            { assertEquals(3, full.points.size) },
+            { assertEquals(3, thin.points.size) },
+            { assertEquals(FlowPoint(2.0, 0.5), full.points.last()) },
+            { assertEquals(full.points.last(), thin.points.first()) },
+        )
+    }
+
+    @Test
     fun reversedEntityOrderStillTracesFromTheSource() {
         val paths =
             flowDrawPaths(
@@ -379,7 +404,7 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
 
         val copper = assertNotNull(paths.singleOrNull { it.material == copperPlate })
         assertAll(
-            { assertEquals(2, paths.size) },
+            { assertEquals(1, paths.count { it.material == copperPlate }) },
             { assertTrue(copper.id.startsWith("isolated-")) },
         )
     }

@@ -8,6 +8,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEn
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
+import de.bjrke.factorio.optimizer.common.core.model.Direction.NORTH
 import de.bjrke.factorio.optimizer.common.core.model.Direction.SOUTH
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.areaTile
@@ -50,6 +51,31 @@ class BlueprintFlowCurveTest : BaseGameCtxTest() {
                 { assertFalse(path.bold) },
             )
         }
+    }
+
+    @Test
+    fun aFullToMixedCornerKeepsItsCurveAtTheTileBoundary() {
+        val mixed = LaneLoad.mixed(ironPlate, copperPlate)
+        val paths =
+            flowDrawPaths(
+                materialFlow(
+                    listOf(
+                        BeltEntity(areaTile(0, 1), "transport-belt", ironPlate, EAST),
+                        BeltEntity(areaTile(1, 1), "transport-belt", NORTH, mixed),
+                        BeltEntity(areaTile(1, 0), "transport-belt", EAST, mixed),
+                    ),
+                ),
+            )
+        val full = assertNotNull(paths.singleOrNull { it.material == ironPlate && it.bold })
+        val thin = assertNotNull(paths.singleOrNull { it.material == ironPlate && !it.bold })
+
+        assertAll(
+            { assertEquals(1.0, full.points.last().x, TOLERANCE) },
+            { assertEquals(1.5, full.points.last().y, TOLERANCE) },
+            { assertEquals(full.points.last(), thin.points.first()) },
+            { assertEquals(1.32, thin.points[1].x, TOLERANCE) },
+            { assertEquals(1.32, thin.points[1].y, TOLERANCE) },
+        )
     }
 
     @Test

@@ -85,6 +85,7 @@ private fun targetLanes(
 
 /**
  * Straight and turning connections keep their frame; a fed target's side feed takes its near lane.
+ * A single-material perpendicular feed also emits that near lane when the target is a turn head.
  */
 private fun conveyorTargetLanes(
     graph: FlowGraph,
@@ -93,13 +94,21 @@ private fun conveyorTargetLanes(
     sourceLane: FlowLane,
     targetNode: FlowNode,
 ): List<FlowLane> {
+    val source = sourceNode.entity as? ConveyorEntity
     val target = targetNode.entity as? ConveyorEntity ?: return emptyList()
     return when {
         target.direction == sourceDirection -> preservedTargetLanes(sourceLane)
         target.direction == sourceDirection.opposite() -> listOf(CENTER)
         hasStraightFeed(graph, targetNode, target) ->
             listOf(sideLane(sourceNode, targetNode, target.direction))
-        else -> preservedTargetLanes(sourceLane)
+        else ->
+            preservedTargetLanes(sourceLane).let { preserved ->
+                if (source != null && !source.load.isMixed) {
+                    (preserved + sideLane(sourceNode, targetNode, target.direction)).distinct()
+                } else {
+                    preserved
+                }
+            }
     }
 }
 
