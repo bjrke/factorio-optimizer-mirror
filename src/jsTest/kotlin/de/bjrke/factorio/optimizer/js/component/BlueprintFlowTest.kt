@@ -207,7 +207,8 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
         assertAll(
             { assertEquals(0.5, underground.points.first().x, TOLERANCE) },
             { assertEquals(2.5, underground.points.last().x, TOLERANCE) },
-            { assertEquals(listOf("6 16", "6 16", null, null, null, null), dashPattern) },
+            { assertEquals(listOf("6 16", "6 16"), dashPattern.take(2)) },
+            { assertEquals(emptyList(), dashPattern.drop(2).filterNotNull()) },
         )
     }
 

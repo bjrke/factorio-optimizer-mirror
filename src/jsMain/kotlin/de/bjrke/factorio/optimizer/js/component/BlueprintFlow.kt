@@ -10,7 +10,6 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
 import emotion.react.css
 import js.promise.Promise
 import js.promise.await
-import kotlin.math.hypot
 import kotlinx.coroutines.ensureActive
 import react.ChildrenBuilder
 import react.FC
@@ -43,6 +42,7 @@ internal external interface BlueprintFlowOverlayProps : Props {
 
 private const val CASING_WIDTH = 4.0
 private const val FLOW_WIDTH = 3.0
+private const val ARROW_CASING_WIDTH = 0.75
 /** Dash and gap in screen pixels; the wide gap keeps buried routes visually separate. */
 private const val UNDERGROUND_DASH_PATTERN = "6 16"
 
@@ -120,14 +120,13 @@ private fun ChildrenBuilder.drawFlowPath(
     flowSvgPath(flowPath, data, color.casing, CASING_WIDTH * widthScale, "casing")
     flowSvgPath(flowPath, data, core, FLOW_WIDTH * widthScale, "core")
     if (flowPath.arrow) {
-        val arrow = flowArrowData(points, control)
-        if (arrow != null) {
+        flowArrowData(points, control, widthScale).forEachIndexed { index, arrow ->
             path {
-                key = Key("${flowPath.id}-arrow")
+                key = Key("${flowPath.id}-arrow-$index")
                 d = arrow
                 fill = core
                 stroke = color.casing
-                strokeWidth = 1.5
+                strokeWidth = ARROW_CASING_WIDTH
                 strokeLinejoin = StrokeLinejoin.round
             }
         }
@@ -158,56 +157,6 @@ private fun FlowPoint.screen(props: BlueprintFlowOverlayProps) =
         (x - props.minX) * props.tileSize,
         (y - props.minY) * props.tileSize,
     )
-
-/** The rounded-polyline SVG data shared by the casing and the colored core. */
-internal fun flowPathData(points: List<FlowPoint>, control: FlowPoint? = null): String {
-    if (points.size < 2) return ""
-    if (control != null) {
-        return "M ${points[0].x} ${points[0].y} Q ${control.x} ${control.y} " +
-            "${points[1].x} ${points[1].y}"
-    }
-    if (points.size == 2) {
-        return "M ${points[0].x} ${points[0].y} L ${points[1].x} ${points[1].y}"
-    }
-    return buildString {
-        append("M ${points[0].x} ${points[0].y}")
-        for (index in 1 until points.lastIndex) {
-            if (index == 1) {
-                val start = points[index].midpoint(points[index - 1])
-                append(" L ${start.x} ${start.y}")
-            }
-            val end = points[index + 1].midpoint(points[index])
-            append(" Q ${points[index].x} ${points[index].y} ${end.x} ${end.y}")
-        }
-        append(" L ${points.last().x} ${points.last().y}")
-    }
-}
-
-private fun FlowPoint.midpoint(other: FlowPoint) =
-    FlowPoint((x + other.x) / 2.0, (y + other.y) / 2.0)
-
-/** A filled triangle with the same contrasting outline as the curve it terminates. */
-private fun flowArrowData(points: List<FlowPoint>, control: FlowPoint?): String? {
-    val end = points.lastOrNull() ?: return null
-    val previous =
-        control
-            ?: points.getOrElse(points.lastIndex - 1) {
-                return null
-            }
-    val dx = end.x - previous.x
-    val dy = end.y - previous.y
-    val length = hypot(dx, dy)
-    if (length == 0.0) return null
-    val ux = dx / length
-    val uy = dy / length
-    val baseX = end.x - ux * 6.0
-    val baseY = end.y - uy * 6.0
-    val leftX = baseX - uy * 3.0
-    val leftY = baseY + ux * 3.0
-    val rightX = baseX + uy * 3.0
-    val rightY = baseY - ux * 3.0
-    return "M ${end.x} ${end.y} L $leftX $leftY L $rightX $rightY Z"
-}
 
 /** A deterministic fallback for a standalone renderer with an incomplete palette. */
 private fun flowColor(material: Material, colors: Map<String, FlowColor>): FlowColor =
