@@ -200,42 +200,9 @@ target-specific `loadRecipe.kt`/`index.kt` files (the `loadRecipe.kt` ones are
 `expect`/`actual` pairs with the common declaration, both in
 `common.production`).
 
-Package sizes (files, verified 2026-12-23). The budget rule lives in
-`conventions.md`; recheck a count with
-`find src/commonMain/…/<package> -maxdepth 1 -name '*.kt' | wc -l`.
-
-| package | files |
-| --- | --- |
-| core.model | 4 |
-| util | 4 |
-| game.context | 2 |
-| game.prototype | 10 |
-| game.production | 10 |
-| game.selection | 4 |
-| model | 4 |
-| optimize | 4 |
-| blueprint | 3 |
-| blueprint.layout | 11 |
-| blueprint.layout.entity | 5 |
-| blueprint.layout.validation | 9 |
-| blueprint.flow | 6 |
-| blueprint.planning | 3 |
-| blueprint.planning.plan | 5 |
-| blueprint.planning.row | 13 |
-| blueprint.planning.band | 7 |
-| blueprint.placing.route | 4 |
-| blueprint.placing.routing | 8 |
-| blueprint.placing.plumbing | 4 |
-| blueprint.placing.special | 5 |
-| blueprint.placing.compaction | 6 |
-| blueprint.printing.model | 1 |
-| blueprint.printing.json | 3 |
-| blueprint.printing.inspection | 3 |
-| blueprint.printing.output | 3 |
-| blueprint.preview | 6 |
-
-`game.prototype` and `game.production` are at 10 files — the warn line itself, so split one
-before adding a file; `blueprint.layout` (11) and `blueprint.planning.row` (13) are next.
+Package size budgets are enforced by review — see `conventions.md`. Count the top-level `.kt`
+files in each package directory. Package names use dots here, but directories use slashes:
+`game.production` is `game/production`.
 
 ## Package dependencies
 
@@ -318,73 +285,34 @@ edges).
 ## Traps
 
 - **detekt's `ForbiddenImport` is a flat, global list — it cannot express
-  per-package edges.** On 2.0.0-alpha.6 `allowedImports` is one global list, and
-  `forbiddenImports` is merged from every entry, so `pkg.**` forbids `pkg` for
-  *every* file, not only for the section it was written under. A package can
-  therefore be listed only when no other package imports it. `pkg.**` matches the
-  members of `pkg` and of every nested package (so `blueprint.**` covers
-  `blueprint.printing.inspection.**`); a bare `pkg` matches nothing; `pkg.*` is a regex
-  whose dots are wildcards. `DependencyRules` no longer ships in any 2.0.0-alpha.6
-  rules jar; a custom rule needing real resolution must implement
-  `dev.detekt.api.RequiresAnalysisApi`. `ForbiddenImport` stays empty on purpose;
+  per-package edges.** `allowedImports` is one global list; `forbiddenImports` is
+  merged from every entry. `pkg.**` matches members of `pkg` and all nested
+  packages; a bare `pkg` matches nothing. `ForbiddenImport` stays empty on purpose;
   the edges are the table above.
-- **Package edges cannot be derived from Kotlin imports or a text scan.** Before
-  `4f6c3df` most files imported `common.model.*`, so an import-based checker saw
-  almost no real edges; even with explicit imports, an import proves a type
-  reference, not which package is allowed to reach which. Text scanning is also
-  fragile: the tree has multi-line constructor headers, one-line and multi-line
-  KDoc, KDoc references (`[Factory]`), and the same name declared in several
-  packages (`material`, `recipe`, `name`). A hand-written scanner hit all of these.
-  If an edge checker is ever automated, read the compiled constant pool rather than
-  the sources, or resolve from the compiler's unresolved-reference list.
-- **An architecture guard must read the build output, not the source tree.** The
-  removed `PackageEdgesTest` first walked the source dirs and parsed `*.class` names
-  inside the `.kt` files, so it found zero class files and passed vacuously; the
-  injected probe edge from a lower package to `blueprint` only failed after pointing it at
-  `build/classes/kotlin/jvm/main/...`. If a Gradle-level check is added, prove it by
-  injecting the violation it should reject.
-- **Classycle, Konture and a bespoke scanner were all evaluated and rejected.**
-  Classycle analyzes Java class files, its Gradle plugins are unmaintained
-  (2015–2018), and it expects Java naming, so Kotlin edges get silently dropped.
-  Konture 1.0.2 (`io.github.baole.konture`) reads the KMP sources exactly but
-  mislabels local, private and library types (a reference to `private class
-  CorridorShift` and even `Collection<FactoryProduction>` was labeled
-  `common.model.CorridorShift` / `common.model.Collection`) and cannot express
-  allowed symbols or standard-library packages; applying it in
-  `settings.gradle.kts` also breaks the root script (`Unresolved reference 'de'`),
-  while the root `build.gradle.kts` `plugins {}` block works. Recognize a wrong
-  report by a violation naming a symbol under a package that does not declare it.
+- **Package edges cannot be derived from Kotlin imports or a text scan.** An import
+  proves a type reference, not which package may reach which. Text scanning is
+  fragile (multi-line headers, KDoc references, same names in several packages).
+  If an edge checker is ever automated, read the compiled constant pool or resolve
+  from the compiler's unresolved-reference list.
+- **An architecture guard must read the build output, not the source tree.** A
+  source-tree scan can pass vacuously. If a Gradle-level check is added, prove it
+  by injecting the violation it should reject.
+- **Classycle, Konture and bespoke scanners were evaluated and rejected.**
+  Classycle expects Java naming; Konture mislabels local/private/library types.
+  Recognize a wrong report by a violation naming a symbol under a package that
+  does not declare it.
 - **A `sed`/`python` import rewrite is only a hint; the compiler is the arbiter.**
-  Moving a file and rewriting imports textually re-pointed `adjacent` (a `model`
-  extension) at a same-named private helper in `band`, and mapped
-  `ChestLikeEntity`/`Plumbing` to the wrong package. Run
-  `./gradlew compileKotlinJvm compileTestKotlinJvm` after every move and fix only
-  what it names; a bulk `git checkout -- src` also reverts the *staged* moves'
-  content, so the package line of every moved file must be checked again
-  afterwards.
-- **Do not rebuild an import block from a name-based usage scan.** A helper that
-  inserted `import <newPackage>.<Symbol>` for every symbol found in the body
-  silently corrupted ~80 files: it truncated `…common.game.prototype.Recipe` to
-  `…common.game.prototype` (a package, so `Packages cannot be imported`), inserted into
-  a block it then re-sorted without `import `, and added imports of *members* and
-  *parameter names* (`production`, `testRecipe`) that are only importable as
-  declarations. Recover with `git show HEAD:<path>` plus matching each file's
-  original import symbols against its body — never a name-to-package guess. The
-  reliable recipe is: `git mv`, `sed` the `package` line, then add the import the
-  *compiler* asks for, one symbol at a time.
+  Run `./gradlew compileKotlinJvm compileTestKotlinJvm` after every move and fix
+  only what it names. The reliable recipe: `git mv`, `sed` the `package` line,
+  then add the import the compiler asks for, one symbol at a time.
+- **Do not rebuild an import block from a name-based usage scan.** It corrupts
+  files by truncating qualified names and importing members/parameter names.
+  Never guess a name-to-package mapping.
 - **A moved symbol needs an explicit import at every use site.** Kotlin resolves
-  names from the file's own package only: after a file moves, each file that used
-  one of its symbols must `import` it by name, even though it compiled before.
-  `expect`/`actual` pairs must move together (same package, all source sets).
+  names from the file's own package only. `expect`/`actual` pairs must move
+  together (same package, all source sets).
 - **A moved `expect`/`actual` pair needs its source-set directories created too.**
-  Moving `common/game/production/loadRecipe.kt` also means
-  `jsMain`/`jvmMain` `common/game/production/loadRecipe.kt`; the JS one is also the
-  `@JsModule` target the webpack config resolves, so renaming the file without
-  updating the `@JsModule` path breaks only the browser bundle, not
-  `compileKotlinJvm`.
+  The JS `loadRecipe.kt` is also the `@JsModule` target the webpack config
+  resolves.
 - **A package that is both a directory and a symbol prefix needs care in
-  scanners.** `common.blueprint.layout` and `common.blueprint.layout.entity` are
-  separate packages, so a resolver that stops at the longest known *prefix*
-  attributes `…layout.entity.X` to `layout`. Resolve from the full dotted path (or
-  the declared package), never from a prefix match — the package dependency table
-  above treats the nested package as its own unit.
+  scanners.** Resolve from the full dotted path, never from a prefix match.

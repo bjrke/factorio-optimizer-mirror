@@ -9,65 +9,19 @@ file lists open work only.
 from the flow graph
 - more arrows
 
-## Feature findings — prompt-ready
-
-Each block below is self-contained: copy one as the task prompt.
-
 ## Performance findings — prompt-ready
 
-Each block below is self-contained: copy one as the task prompt. Each is one
-branch with its own re-profile.
-
-Baseline: the 2026-11-29 `./gradlew jvmTest -Pbenchmark -Pprofile` run. The
-`jvmTest` task took 153 s with JFR attached and 122 s without; the recording
-spans 151 s and holds 11,580 main-thread CPU samples. It allocates ~237 GB
-(4,910 young GCs, 8,444 pauses, 8.71 s total pause, P99 3.95 ms): hashing and
-allocation still dominate, while every pause stays under 10 ms.
-By the first stage frame: delivered-feed routing 6,833 samples (59%),
-compaction 1,568 (14%), band search 1,512 (13%), validation 991 (9%),
-everything else 676 (6%). **4,168 samples (36%) sit in the same
-`HashMap`/`equals`/comparator frames** — `getNode` 2,627 (23%), `MinHeap`'s
-comparator 662 (6%), `Intrinsics.areEqual` 596 (5%), `Coordinate.equals` 106
-(1%), `resize` 95, `putVal` 82 — and 64% in the search logic, up from 38%; the
-count fell from 11,286 samples (62%). The hash share is 3,478 of 6,833 routing
-samples (51%, was 68%)
-and 285 of 1,568 compaction samples (18%, was 75%), while band search is 110 of
-1,512 (7%): the dense route and seam grids plus the band keying did their job.
-The largest allocation sites are now `RouteGrid.<init>` (46,004 MB) and the
-band `FeedWindow` (30,280 MB), then `LayoutBoard.isReserved` (17,950 MB). The
-two runs exit 1 on the `quantum-processor` cases at the top; the sweep still runs
-every case, so the timings and the profile are comparable.
-
-Re-measure every block the same way:
-
-```sh
-./gradlew jvmTest -Pbenchmark                          # wall clock, compare against 122 s
-./gradlew jvmTest -Pbenchmark -Pprofile                # fresh recording, 1 fork, deletes the dir; 153 s with JFR
-F=$(ls -t build/profiles/jvmTest/*.jfr | head -1)
-env -u JAVA_TOOL_OPTIONS jfr view --width 160 hot-methods "$F"
-env -u JAVA_TOOL_OPTIONS jfr print --events jdk.ExecutionSample --stack-depth 40 --json "$F" > /tmp/opencode/samples.json
-S=.opencode/skills/jfr-profiles/scripts/jfr-top.sh ; $S self -n 25 ; $S alloc -n 20
-```
-
-`jfr print` defaults to five stack frames; at that depth every sample looks like
-it sits in the test method and the stage split is invisible. Track the
-hash/equals sample count (4,168) next to the stage totals.
+Each block below is self-contained: copy one as the task prompt. Re-profile
+with `./gradlew jvmTest -Pbenchmark -Pprofile` before and after; see
+`knowledge/build.md` §Profiling for the commands.
 
 ### Reuse the band-search feed windows
 
-Band search is 1,512 samples (13% of the run) with only 110 hash samples
-because the recipe-index keying and interned materials landed, but its
-allocation is now the second-largest project site: `FeedWindow.<init>`
-(`blueprint/planning/band/BandSearch.kt:307`) is 30,280 MB (13% of the sweep)
-for `demand`, `supply`,
-`remaining`, `used` and `feeds` (`:309-328`), `InnerBandSearch.window` adds
-3,986 MB and `FeedWindow.consume` 1,706 MB. `RecipeIndex.box-impl` adds 4,379 MB
-from the generic `Map<RecipeIndex, _>` reads (`:123`, `:181-183`, `:320`).
-
-Reuse one scratch `FeedWindow` per `BandCycleSearch`, resetting the arrays and
-allocating only the `BandFeed` list a plan keeps, or memoize windows by the
-cycle pattern; keep the recipe-index pairing, the rate model and the plan it
-settles on byte-identical.
+`FeedWindow` in `blueprint/planning/band/BandSearch.kt` allocates several
+arrays per arrangement attempt. Reuse one scratch `FeedWindow` per
+`BandCycleSearch`, resetting the arrays and allocating only the `BandFeed`
+list a plan keeps, or memoize windows by the cycle pattern; keep the
+recipe-index pairing, the rate model and the plan it settles on byte-identical.
 Index `needs` and the machine counts by `RecipeIndex.value` in a `DoubleArray`
 and `IntArray` where the boxing remains. Keep the documented `GROUP_MAX_MACHINES`,
 `MAX_ROW_BELTS` and `MAX_COPIES` bounds.
@@ -78,29 +32,13 @@ equal-but-distinct `FactoryProduction` values appear in `group.needs`/`links`
 and must still pair by recipe slot; the existing band, plan and golden layout
 suites unchanged.
 
-## Audit findings — prompt-ready
-
-Each block below is self-contained: copy one as the task prompt. From the
-2026-12-06 repository audit; the first three are correctness fixes and should go
-first. The performance blocks reuse the baseline and re-measure commands above.
-
 ### Reuse the route and seam grid buffers
 
-`RouteGrid` (`.../blueprint/placing/route/RouteGrid.kt:19-21`) allocates two
-full-box `IntArray`s per route; `RouteSearch` (`RouteSearch.kt:89-96`) builds
-the box from the whole live layout. `SeamGrid`
-(`.../blueprint/placing/compaction/SeamGrid.kt:113-115`) and `SeamSearch`
-(`:172-174`) allocate six full-board arrays per seam attempt, up to 8 attempts
-per orientation per compaction pass (`LayoutCompaction.kt:73-82`).
-
-The 2026-11-29 benchmark attributes 46,004 MB to `RouteGrid.<init>`, 30,280 MB
-to the band `FeedWindow`, and 14% of samples to compaction; every short delivery
-pays for the whole board.
-
-Allocate the grids once per `LayoutRouter`/`nextCompaction` and reset only the
-touched slots, or clip the route box to the from/to bounding box plus margin.
-Re-measure with `./gradlew jvmTest -Pbenchmark -Pprofile` and compare against the
-122 s/153 s baseline.
+`RouteGrid` (`blueprint/placing/route/RouteGrid.kt`) allocates two full-box
+`IntArray`s per route; `SeamGrid` (`blueprint/placing/compaction/SeamGrid.kt`)
+allocates six full-board arrays per seam attempt. Allocate the grids once per
+`LayoutRouter`/`nextCompaction` and reset only the touched slots, or clip the
+route box to the from/to bounding box plus margin.
 
 Add tests: a short route in a large layout produces the same route as today; a
 compaction seam in a large layout produces the same layout; the existing

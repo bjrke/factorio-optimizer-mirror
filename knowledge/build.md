@@ -105,9 +105,8 @@ workflow (filtering to `de.bjrke`, allocation/exception views), see
 
 `./gradlew jvmTest -Pbenchmark -Pprofile` profiles the opt-in
 `BlueprintBenchmarkTest` sweep. It costs minutes and is a stress run, not a
-verification step. The current baseline, stage split and allocation sites live in
-`todo.md` §Performance findings; re-profile before comparing them, because the
-code moves and the numbers are only a snapshot. Classify each sample by the first
+verification step. Re-profile before and after a change; old numbers are only a
+snapshot because the code moves. Classify each sample by the first
 frame in a stage package (`blueprint/planning/band`, `blueprint/placing/route`
 plus `blueprint/placing/routing`, `blueprint/placing/compaction`,
 `blueprint/layout/validation`) to get the split; `jfr print` defaults to five
@@ -200,11 +199,10 @@ opt-out; the traps below record the failures that layout causes when it drifts.
   archive`, which GitLab shows on the pipeline page before any job starts. The
   only cache keywords are `key`, `paths`, `untracked`, `when`, `policy`,
   `unprotect` and `fallback_keys`; the archive is a zip and already keeps
-  symlinks. Verified on 2026-11-13 against the GitLab CI reference (`ci/yaml`).
+  symlinks. Verified against the GitLab CI reference (`ci/yaml`).
 - **`cache:key:files` takes at most two files.** A third entry fails the pipeline
   before any job starts with `jobs:test:cache:key:files config has too many items
-  (maximum is 2)` - seen on 2026-11-14 with the version catalog, `ci/Dockerfile`
-  and `.gitlab-ci.yml`. Key on the two files that must invalidate the archive and
+  (maximum is 2)`. Key on the two files that must invalidate the archive and
   let the rest ride along: the Gradle version in the image is already named by the
   `.gradle/caches/<version>/…` cache path. A hand-typed `cache:key:prefix` would
   reintroduce the duplication the key files exist to avoid.
@@ -216,19 +214,16 @@ opt-out; the traps below record the failures that layout causes when it drifts.
   restored can be perfectly fine. Causes, in the order seen:
   1. `.gradle/caches/<version>/cc-keystore` is not in `cache.paths` (or was
      deleted), so the job encrypts with a fresh key and hashes that new key into
-     the configuration cache key. That was the reason the configuration cache
-     never worked in CI between 2026-11-13 (when it was first persisted) and
-     2026-11-15, although the entry was archived every time.
+     the configuration cache key.
   2. The restored archive came from a pipeline whose `cache.paths` did not include
-     `.gradle/configuration-cache` at all — seen on 2026-11-13 at `ece7aa74` after
-     the entry had been written an hour earlier. Keeping `.gitlab-ci.yml` in
+     `.gradle/configuration-cache` at all. Keeping `.gitlab-ci.yml` in
      `key.files` separates those layouts.
   A genuine fingerprint change says `configuration cache cannot be reused because
   …` and names the file, environment variable or user home; read that reason
   instead of guessing. Never "fix" this by deleting the entry locally.
 - **`an input to unknown location has changed` is a file collection resolved while
   configuring, and a Spotless `target("src/**/*.kt")` glob is the one in this
-  build.** Measured 2026-11-16 on 9.8.1 with
+  build.** Measured with
   `check jsBrowserDistribution --configuration-cache --dry-run`: with
   `target("src/**/*.kt", "buildSrc/**/*.kt")` an edit of a `.kt` file, a new `.kt`
   file under `src/` — even `src/commonMain/resources/Foo.kt`, outside every source
@@ -249,8 +244,8 @@ opt-out; the traps below record the failures that layout causes when it drifts.
   source sets, and `spotlessCheck` still failed for unformatted Kotlin in `src/`
   and `buildSrc/src/` while skipping `buildSrc/build/`.
 - **`cannot be reused because file '.git/HEAD' has changed` is Spotless's
-  line-ending policy, not the git providers in `build.gradle.kts`.** Measured
-  2026-11-17 on 9.8.1. `SpotlessExtension.lineEndings` defaults to
+  line-ending policy, not the git providers in `build.gradle.kts`.**
+  `SpotlessExtension.lineEndings` defaults to
   `GIT_ATTRIBUTES_FAST_ALLSAME`, and `FormatExtension` hands each `SpotlessTask`
   a `project.provider { … }` that builds the policy; the configuration cache has
   to evaluate that provider at *store* time, so JGit opens the repository during
@@ -276,11 +271,10 @@ opt-out; the traps below record the failures that layout causes when it drifts.
   entry fingerprints the instrumented Kotlin DSL script classes and the version
   catalog accessors, and one pipeline each reported
   `file '…/kotlin-dsl/scripts/…/instrumented/classes' has been removed` and `file
-  '…/dependencies-accessors/<hash>/classes' has been removed` — seen on
-  2026-11-15 at `51374e37` once `08210b61` had cached the keystore. Add the named
+  '…/dependencies-accessors/<hash>/classes' has been removed`. Add the named
   directory to `cache.paths` instead of deleting the entry.
 - **`detektMainJvm`/`detektTestJvm` report "compiler errors found during analysis"
-  although the code compiles.** Verified on 2026-10-24 at `395323f`, both with and
+  although the code compiles.** Both with and
   without working-tree changes: both tasks print `There were 3 compiler errors
   found during analysis. This affects accuracy of reporting.` while `check` (and
   `compileKotlinJvm`) succeed, and no error names a file. Each `expect`/`actual`
@@ -305,7 +299,7 @@ opt-out; the traps below record the failures that layout causes when it drifts.
   filters with a named `ReplaceValues` transformer that reads a `MapProperty`
   (`inputs.property("values", buildInfo)`), which is Configuration Cache-safe and
   keeps the substitution at execution time. Any task action has the same constraint,
-  so `devServer` captures the paths it needs as locals. Verified on Gradle 9.8.1.
+  so `devServer` captures the paths it needs as locals.
 - **A cold or stale Gradle daemon can fail build-script compilation with
   `Unresolved reference 'de'`.** After the daemon was stopped, `./gradlew` reported
   the `de.bjrke.factorio.optimizer.buildlogic.*` imports in `build.gradle.kts` as
@@ -342,5 +336,5 @@ opt-out; the traps below record the failures that layout causes when it drifts.
   therefore clears its exclude patterns in a `doFirst` once the task knows its `--tests`
   patterns; reading them needs
   `org.gradle.api.internal.tasks.testing.filter.DefaultTestFilter`, because the public
-  `TestFilter` exposes only the configured patterns. Verified on Gradle 9.8.1: the filter
+  `TestFilter` exposes only the configured patterns. The filter
   is read in `DefaultTestExecuter.execute`, after the `doFirst` actions.

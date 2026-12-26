@@ -20,8 +20,8 @@ an entry rewrites or deletes it — never add a "supersedes" note.
 `updateSprites` into `sprites/<entity>/<variant>.png` plus `catalog.json` and composed as
 positioned images in the DOM. It vendors no third-party renderer and shows no animation or
 zoom: the preview answers whether the layout looks right, not what it looks like running.
-The bake reads this repo's own 2.1.25 dumps and the same Steam install, so the frame
-metadata always matches the art.
+The bake reads this repo's own prototype dumps and the same Steam install, so the
+frame metadata always matches the art.
 
 **Guardrail.** The variant keys in `blueprint/preview` are the only contract between the bake
 and the view: a new entity kind or art shape gets a bake entry, otherwise it falls back to its
@@ -118,9 +118,9 @@ decides availability.
 **Decision.** A row's product belt fills one lane (`productLoad` in `RowPlanner.kt`), so `blueprintPlan`
 compares each solid delivery (`DirectFeed.beltRates`: the target's requested rate plus its
 non-linked consumers' demand) against the producer's one-lane capacity (`oneLaneCapacity()` for an
-inserter-loaded belt, the requested stack for a direct-output machine). A material with one
-consumer is forced into a direct-feed band first; the target and shared products shrink the whole
-plan (`BlueprintPlan.scale`), and `planLabel` reports the covered share.
+inserter-loaded belt, the requested stack only for a direct-output machine with `stacksOnBelt`). A
+material with one consumer is forced into a direct-feed band first; the target and shared products
+shrink the whole plan (`BlueprintPlan.scale`), and `planLabel` reports the covered share.
 
 **Guardrail.** Check the rate the plan must deliver, not `rowOutputs`: whole-machine overproduction
 is throttled by the belt, and a row that cannot make the demand is underbuilt, not over capacity.
@@ -156,8 +156,9 @@ materials from `ParsedRecipe.usage`; the rest become imports before the LP is so
 index is computed once per surface-filtered recipe set and cached on `ParsedRecipe`, and the limit
 is part of the optimizer's configuration, so its result cache is per limit.
 
-**Guardrail.** The target is always built and never counts toward the limit; when a recipe produces
-it, it must not be importable even if it sits in a cycle, or the LP imports the whole plan. A
+**Guardrail.** The target never counts toward the limit; when an allowed recipe produces it, it
+must be built rather than imported, even if it sits in a cycle, or the LP imports the whole plan.
+Recipes removed by `unplannedRecipes` stay removed, including when they produce the target. A
 material a map-extraction recipe supplies does not count either, and its extraction recipe is never
 dropped: extraction enters the blueprint from outside, so the limit must not turn an ore into an
 import. The limit is a size heuristic, not a hard guarantee: a multi-output recipe can still

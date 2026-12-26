@@ -143,51 +143,26 @@ whenever they apply.
   iterate with `./gradlew jvmTest` and finish with `./gradlew spotlessApply check`
   — one invocation, one Gradle process.
 - **The whole-material sweep is a benchmark, not a verification step.**
-  `BlueprintBenchmarkTest` (`jvmTest`) runs a
-  curated material list per surface and game mode (`baseGameBlueprints`, `nauvisBlueprints`,
-  `vulcanusBlueprints`, `glebaBlueprints`, `fulgoraBlueprints`, `aquiloBlueprints`,
-  `spaceBlueprints`) at three normalize targets. The lists are a subset, not every producible
-  material: a material the surface cannot produce (an import) is curated out instead of
-  skipped, and working chains are left out to keep the run short. It costs minutes, so
-  plain `jvmTest` excludes it; `-Pbenchmark` re-adds it (`check -Pbenchmark` therefore runs
-  it too), and `--tests "*BlueprintBenchmarkTest.vulcanusBlueprints"` narrows it
-  (`--tests` drops the exclude). It measures the whole pipeline across the curated
-  layouts; it is **not** the gate for a change and must never be run to verify one — the
-  ordinary `jvmTest`/`check` suites are. Run it only when a benchmark or a curated sweep
-  is the task. A listed case must plan more than one recipe and fails with the planner's
-  `Unavailable` reason (the assertion prints it) when it stops building. `SweepCase.toString()`
-  is the web-UI URL that rebuilds the case at the sweep's fixed settings — default factories,
-  both belt lanes (`L`), the fast belt and inserter, the constant-combinator marker, intermediate
-  limit 50 and no exclusions — so every `assertTable` failure opens with
-  `case: http://localhost:8080/#/…` and can be checked in the browser. That surface's
-  `knownFailures` subtracts the combinations that do not pass today — a layout that still
-  reports failures, or a single-recipe plan whose chain the planner does not build yet
-  (Fulgora's recycler rows) — so the same material stays covered in every other
-  combination.
+  `BlueprintBenchmarkTest` (`jvmTest`) runs a curated material list per surface
+  and game mode at three normalize targets. The lists are a subset, not every
+  producible material. It costs minutes, so plain `jvmTest` excludes it;
+  `-Pbenchmark` re-adds it. It measures the whole pipeline across the curated
+  layouts; it is **not** the gate for a change and must never be run to verify
+  one — the ordinary `jvmTest`/`check` suites are. Run it only when a benchmark
+  or a curated sweep is the task. `SweepCase.toString()` is the web-UI URL that
+  rebuilds the case, so every `assertTable` failure opens with
+  `case: http://localhost:8080/#/…` and can be checked in the browser.
 - **A suite that is too heavy for the JS browser belongs in `jvmTest`.** `commonTest`
   runs on both JVM and JS, so a suite there costs a Chrome execution in
-  `jsBrowserTest` on every pipeline. The heavy layout and blueprint suites
-  (`BlueprintLayout*`, `BlueprintFluid*`, `BlueprintImportTest`,
-  `BlueprintBeltEndTest`, `BlueprintLayoutSnapshotTest`, `blueprint/planning/band/`,
-  the ascii and blueprint-string/output suites, and the `planning` row/lane suites
-  `FluidLaneTest`, `RowGeometryTest`, `RowPlannerTest` and
-  `blueprint/placing/routing/DeliveryPreparationTest`) therefore
-  live in `src/jvmTest`; the light `BlueprintJsonTest` beside its `json` encoder
-  stays in `commonTest`. Check a suite's source set before moving it rather than
-  trusting this list. The light kernel and unit suites still run in `commonTest`
-  (`MachineInserterPlacerTest`, `LayoutCompactionTest`, `LayoutPipesTest`,
-  `LayoutEntityTest`, `MaterialSearchTest`, plus the model, prototype, production and
-  optimizer suites) and appear in `jsBrowserTest` too. Move a suite to `jvmTest` rather than
-  filtering it out in CI — the Kotlin/JS runner cannot express a multi-suite exclude,
-  and a filter hides the same cost from local runs too.
-  `common/fixtures` stays in `commonTest` because the `jsTest`
-  `OptimizationResult*` suites read it. `blueprint/printing/fixtures` moved to `jvmTest` with
-  the layout suites that are its only readers; a helper needed by both source sets
-  belongs in `common/fixtures`. Moved `jvmTest` suites may still import
-  `common/fixtures` (`testLogistics`, `production`, the `MaterialFixtures`
-  materials): the JVM test compilation sees the `commonTest` source set as a friend
-  module, so both `internal` and public declarations keep compiling — verified by
-  moving the suites and rerunning `compileTestKotlinJvm`.
+  `jsBrowserTest` on every pipeline. Heavy layout and blueprint suites live in
+  `src/jvmTest`; light kernel and unit suites stay in `commonTest`. Check a suite's
+  source set before moving it rather than trusting any list — run
+  `find src/jvmTest src/commonTest -name '*Test.kt'` for the current state. Move a
+  suite to `jvmTest` rather than filtering it out in CI — the Kotlin/JS runner
+  cannot express a multi-suite exclude. `common/fixtures` stays in `commonTest`
+  because `jsTest` suites read it; a helper needed by both source sets belongs in
+  `common/fixtures`. Moved `jvmTest` suites may still import `common/fixtures`:
+  the JVM test compilation sees the `commonTest` source set as a friend module.
 - Build logic (`buildSrc/**`) has its own `kotlin.test` suites (`SpriteResolverTest`,
   `SpriteRendererTest`). The root `check` drives buildSrc only through `:classes`/`:jar`,
   so it runs them through `buildSrcTest`, a nested `-p buildSrc test` invocation of the

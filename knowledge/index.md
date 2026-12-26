@@ -47,8 +47,11 @@ OpenCode compacts the session automatically when the context fills
 (`opencode.json`: `compaction.auto`). `.opencode/plugins/compaction.js` only steers
 the summarizer to keep verified state, decisions and the next action, and to drop
 transcripts. Run `/handoff` deliberately before a pause to promote reusable
-findings into `knowledge/` and state the same points. There is no agent-initiated
-compaction, no handoff file, no `knowledge/tasks/`, no task IDs and no checkpoints:
+findings into `knowledge/` and state the same points. A manual handoff must use
+the exact heading `## Handoff state` in the newest assistant reply; run `/compact`
+immediately after it, or the plugin falls back to the normal summarizer. There is
+no agent-initiated compaction, no handoff file, no `knowledge/tasks/`, no task IDs
+and no checkpoints:
 `knowledge/` holds the durable record and the commit message holds the change
 history.
 

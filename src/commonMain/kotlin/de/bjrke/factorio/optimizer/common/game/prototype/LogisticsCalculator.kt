@@ -169,8 +169,8 @@ data class TransportCounts(
 
 /**
  * The items per belt slot a belt carries when its source [stacks]: the requested
- * [LogisticsCalculator.beltStack] for a stack inserter or a direct-output machine, otherwise a
- * single item per slot. A fast or bulk inserter places single items, so a belt it loads cannot
- * carry the requested stack even when the belt capacity research allows it.
+ * [LogisticsCalculator.beltStack] for a stack inserter or a direct-output machine with
+ * `stacksOnBelt`, otherwise a single item per slot. A fast or bulk inserter places single items, so
+ * a belt it loads cannot carry the requested stack even when the belt capacity research allows it.
  */
 internal fun LogisticsCalculator.beltStackFor(stacks: Boolean) = if (stacks) beltStack else 1

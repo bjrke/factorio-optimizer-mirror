@@ -47,8 +47,7 @@ area-specific facts are in the other knowledge files.
   one to silence a failure. A guard that has to prove itself by injecting the
   violation it rejects belongs at the Gradle/build level, not in an app suite.
   A package that outgrows 10 files is cut along its responsibilities (15 is the
-  ceiling); review keeps that budget, no task does (current counts are in
-  `code.md`). There is no line budget; class
+  ceiling); review keeps that budget, no task does. There is no line budget; class
   length is capped by `LargeClass` (500).
 - Model a compass side as `Direction`; add a dedicated enum only when it narrows
   the domain (`LineSide` keeps a lane to two sides and makes its `when`
@@ -59,6 +58,12 @@ area-specific facts are in the other knowledge files.
   `LayoutRouter` the A*, `UndergroundStretcher` the run growth, and `rowLayout`
   the ordered pipeline. Components take the placer (or plain data) instead of
   sharing a second copy of the state.
+- Prefer read-only collection construction: `map`/`flatMap` plus
+  `toList`/`toSet`/`toMap` for transformations, and
+  `buildMap`/`buildSet`/`buildList` for incremental construction. Avoid
+  `mutableMapOf`/`mutableSetOf`/`mutableListOf`/`HashMap` unless the collection
+  is mutated after construction. Start with `asSequence()` when the intermediate
+  collection would be expensive.
 - **An `internal` top-level declaration collides with a `private` one of the same
   name in the package.** Graduating a file-private constant to `internal` to share
   it broke `:compileKotlinJvm` with `REDECLARATION … EPSILON` against
@@ -85,7 +90,7 @@ area-specific facts are in the other knowledge files.
 - **A Detekt PSI crash was fixed by extracting a qualified receiver.** In
   `JsonFieldsTest`, an expression-body `JsonObject(...).energyValue(...)` made detekt
   2.0.0-alpha.6 fail with `No receiver found in qualified expression`; a block body
-  with a local `json` passed `./gradlew detekt` (verified 2026-12-23).
+  with a local `json` passed `./gradlew detekt`.
 - **A file with one top-level declaration must be named after it.**
   `MatchingDeclarationName` flagged `LayoutTunnels.kt` once `Tunnels` was its only
   type; renaming the file (not suppressing the rule) is the fix. Files with several
@@ -103,21 +108,10 @@ area-specific facts are in the other knowledge files.
   writer are American (`PoleEntity.neighbors`, `neighborsJson()`) without renaming
   the JSON field. British spellings in untouched code (`labelled` in
   `Optimizer`/`Surface`) are not churned just to conform; new identifiers and new
-  prose are American (user instruction, 2026-10-24).
+  prose are American.
 - A `GameContext` parameter is always named `gameCtx`, never `context`; the type
   still reads `GameContext`. That keeps the parser, loader and test fixtures
-  signatures consistent (user instruction, 2026-11-24).
-
-## Reporting an issue
-
-- Before rejecting, postponing or calling a layout/behavior problem out of scope,
-  give the reproducing URL and the observed failure (failing coordinates or
-  message). Say whether it needs a local branch because the public site reflects
-  `main`; the user checks the URL before accepting the conclusion. A claim
-  without that URL is not reviewable and must be retracted.
-- Print every URL **complete**: protocol, host and port, then the hash route
-  (`http://localhost:8080/#/4.5/processing-unit/S/1/1/10`). A bare `#/...` route
-  is not clickable and makes the user retype the host.
+  signatures consistent.
 
 ## Behavior-preserving refactors
 
@@ -140,24 +134,14 @@ area-specific facts are in the other knowledge files.
 
 ## Git
 
-- Commit rules (headline length, body wrapping, no `!<MR>` suffix, no
-  novel-length recap, no repetition of `knowledge/` or documentation) are in
-  `AGENTS.md` §Git workflow.
-- `/squash` is a plugin command, not a prompt: it resets to `origin/main`, stages
-  the branch's net changes with a squash merge (restoring the former HEAD on
-  failure), writes the commit message from the staged diff with a transient
-  `session.generate` call in a child session (no history, so the parent
-  conversation is not part of its context), and posts the Former HEAD and the
-  new commit's `git show --stat` as a user message that carries `resume: false`.
-  `session.prompt` wakes the session unless told otherwise, so without that flag
-  the squash would trigger an agent turn. The message is visible because the TUI
-  renders user text, unlike a synthetic message, which it shows as a one-line
-  notice. The scripts resolve against the plugin's location, but every git call
-  runs in the session's directory, so a session moved to a worktree squashes its
-  own checkout. The result is one commit containing only the branch's changes.
-- **`spotlessApply` after staging leaves the reformat unstaged.** It reorders the
-  project imports, so run it before `git add`; if the reformat was staged
-  already, report it and let the user amend.
+- Commit message rules are in `AGENTS.md` §Git workflow.
+- `/squash` is a plugin command (`.opencode/plugins/squash.js`), not a prompt.
+  It resets to `origin/main`, stages the branch's net changes, writes the commit
+  message from the staged diff via a child session, and posts the result. Every
+  git call runs in the session's directory. The result is one commit containing
+  only the branch's changes. If asked to squash, tell the user to run `/squash`.
+- **`spotlessApply` after staging leaves the reformat unstaged.** Run it before
+  `git add`; if the reformat was staged already, report it and let the user amend.
 
 ## Knowledge promotion
 

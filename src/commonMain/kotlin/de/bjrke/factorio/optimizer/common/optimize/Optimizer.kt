@@ -42,9 +42,9 @@ private const val DISPLAY_EPSILON = 1e-4
  * intermediates.
  *
  * [maxIntermediates] bounds how many produced materials besides the target the plan may build. The
- * least-used materials are kept, so a hub such as a plate becomes an import first; the target is
- * always built and never counts, and neither does a material a map-extraction recipe supplies or
- * one an unbarrel recipe turns an imported barrel into.
+ * least-used materials are kept, so a hub such as a plate becomes an import first. The target never
+ * counts; an allowed recipe that produces it is kept. Map-extraction supplies and fluids from
+ * unbarrel recipes do not count either.
  *
  * [excludedMaterials] are imported instead of built: every recipe that produces one is dropped
  * before the LP, so the plan neither calculates nor lays out its production. The target is never
@@ -70,8 +70,8 @@ class Optimizer(
 
     /**
      * How many produced materials besides the target the plan may build. The least-used materials
-     * are kept, so a hub such as a plate becomes an import first; the target is always built and
-     * never counts, and neither does a material a map-extraction recipe supplies.
+     * are kept, so a hub such as a plate becomes an import first. The target never counts; an
+     * allowed recipe that produces it is kept. Map-extraction supplies do not count either.
      */
     private val maxIntermediates =
         maxIntermediates.coerceIn(MIN_INTERMEDIATE_LIMIT, MAX_INTERMEDIATE_LIMIT)

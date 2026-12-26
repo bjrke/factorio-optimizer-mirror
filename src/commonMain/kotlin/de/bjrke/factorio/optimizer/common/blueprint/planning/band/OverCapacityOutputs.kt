@@ -8,9 +8,9 @@ import de.bjrke.factorio.optimizer.common.game.prototype.beltStackFor
 
 /**
  * The solid outputs whose delivered rate exceeds their producer's one-lane capacity at the drawn
- * scale, mapped to the share of a lane they need. A direct-output machine stacks its own product,
- * so its lane capacity follows the requested belt stack even when the selected inserter cannot
- * stack; any other product is stacked only by a stacking inserter.
+ * scale, mapped to the share of a lane they need. A direct-output machine with `stacksOnBelt` uses
+ * the requested belt stack for its own product; other direct-output machines place single items. An
+ * inserter-loaded product uses the requested stack only with a stacking inserter.
  */
 internal fun DirectFeedContext.overCapacityOutputs(
     rows: List<PlannedRow>,

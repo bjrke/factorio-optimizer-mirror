@@ -51,8 +51,6 @@ internal data class FeedLink(
         val producerAmount = producer.production.amount * ctx.scale
         val consumerAmount = consumer.production.amount * ctx.scale
 
-        // a direct-output producer stacks its own belt; any other producer is loaded by the
-        // selected inserter
         val producerFactory = producer.production.factory
         val producerStacks =
             if (producerFactory.outputsDirectly) producerFactory.stacksOnBelt
