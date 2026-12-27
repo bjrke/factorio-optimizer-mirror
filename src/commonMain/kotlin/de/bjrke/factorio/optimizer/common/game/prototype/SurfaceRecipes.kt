@@ -3,6 +3,11 @@ package de.bjrke.factorio.optimizer.common.game.prototype
 /**
  * Drops every recipe the [surface] cannot run and every spoiling recipe whose input it lacks.
  *
+ * Among spoiling recipes that produce the same result, only the [SPOILING_RECIPE_CHOICES] fastest
+ * survive. This lets the optimizer choose between the fast, productive organic sources without
+ * rotating a 60-minute fruit, and keeps the slower sources and the nutrients-to-spoilage cycle out
+ * of the reachable graph so the intermediate limit does not turn spoilage into an import.
+ *
  * A fluid a surface cannot make itself has to arrive in barrels, so the dump's unbarrel recipes are
  * only candidates where no kept recipe supplies the fluid natively. This keeps the plan from
  * barrelling a fluid the surface can make (and whose native recipe is cheaper) while still letting
@@ -37,15 +42,31 @@ fun ParsedRecipe.forSurface(surface: Surface): ParsedRecipe {
         }
     }
 
+    val spoilingCandidates = applicable.filter { recipe ->
+        Category.SPOILING in recipe.categories && produced.containsAll(recipe.ingredients.keys)
+    }
+    val keptSpoiling =
+        spoilingCandidates
+            .groupBy { it.result.keys }
+            .values
+            .flatMap { candidates ->
+                candidates
+                    .sortedWith(compareBy({ it.time }, { it.name }))
+                    .take(SPOILING_RECIPE_CHOICES)
+            }
+            .mapTo(mutableSetOf()) { it.name }
+
     return copy(
         recipes =
             applicable.filter { recipe ->
-                Category.SPOILING !in recipe.categories ||
-                    produced.containsAll(recipe.ingredients.keys)
+                Category.SPOILING !in recipe.categories || recipe.name in keptSpoiling
             },
         surface = surface,
     )
 }
+
+/** How many spoiling recipes per result the optimizer may choose between. */
+private const val SPOILING_RECIPE_CHOICES = 2
 
 /** Whether this recipe can run on [surface], whose physical properties are [properties]. */
 private fun Recipe.runsOn(

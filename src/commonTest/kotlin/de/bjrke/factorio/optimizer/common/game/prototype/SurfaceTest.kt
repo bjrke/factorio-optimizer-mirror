@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.common.game.prototype
 
+import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.ammoniacalSolutionPumpingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.coalMiningRecipe
@@ -15,16 +16,22 @@ import de.bjrke.factorio.optimizer.common.fixtures.ironOre
 import de.bjrke.factorio.optimizer.common.fixtures.ironOreMiningRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlateSmeltingRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.jelly
+import de.bjrke.factorio.optimizer.common.fixtures.jellynut
 import de.bjrke.factorio.optimizer.common.fixtures.jellynutHarvestingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.lavaPumpingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.moltenIronFromLavaRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.nutrients
 import de.bjrke.factorio.optimizer.common.fixtures.nutrientsFromBiterEggRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.quantumProcessorRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.spoilage
 import de.bjrke.factorio.optimizer.common.fixtures.stoneMiningRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.tungstenOreMiningRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.waterPumpingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.woodHarvestingRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.yumako
 import de.bjrke.factorio.optimizer.common.fixtures.yumakoHarvestingRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.yumakoMash
 import de.bjrke.factorio.optimizer.common.game.selection.surfaceFromPlanet
 import de.bjrke.factorio.optimizer.common.game.selection.surfaceFromUrl
 import de.bjrke.test.assertAll
@@ -357,6 +364,52 @@ class SurfaceTest : BaseGameCtxTest() {
         ) { (surface, expected) ->
             assertEquals(expected, parsed.forSurface(surface).recipes.map(Recipe::name).toSet())
         }
+    }
+
+    @Test
+    fun onlyTheTwoFastestSpoilingRecipesPerResultSurvive() {
+        fun spoiling(source: Material, time: Double) =
+            Recipe(
+                name = "${source.name}-spoiling",
+                ingredients = mapOf(source to 1.0),
+                result = mapOf(spoilage to 1.0),
+                time = time,
+                categories = setOf(Category.SPOILING),
+            )
+        fun processing(name: String, source: Material, result: Material) =
+            Recipe(
+                name = name,
+                ingredients = mapOf(source to 1.0),
+                result = mapOf(result to 1.0),
+                time = 1.0,
+                categories = setOf(Category.CRAFTING),
+            )
+
+        val parsed =
+            ParsedRecipe(
+                materials = emptyList(),
+                recipes =
+                    listOf(
+                        yumakoHarvestingRecipe,
+                        jellynutHarvestingRecipe,
+                        processing("yumako-mash", yumako, yumakoMash),
+                        processing("jelly", jellynut, jelly),
+                        spoiling(yumako, 3600.0),
+                        spoiling(yumakoMash, 180.0),
+                        spoiling(jelly, 240.0),
+                        // fast, but its source is not produced on Gleba
+                        spoiling(nutrients, 300.0),
+                    ),
+                gameCtx = gameCtx,
+            )
+        val names = parsed.forSurface(Surface.GLEBA).recipes.map(Recipe::name).toSet()
+
+        assertAll(
+            { assertContains(names, "yumako-mash-spoiling") },
+            { assertContains(names, "jelly-spoiling") },
+            { assertContainsNot(names, "yumako-spoiling") },
+            { assertContainsNot(names, "nutrients-spoiling") },
+        )
     }
 
     @Test

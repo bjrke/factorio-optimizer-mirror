@@ -201,6 +201,15 @@ Spoiling productions stay out of the main and belted direct-feed searches (`Feed
 selects wooden only for `WOODEN_CHEST` and steel for every other end; the web UI, CLI and layout
 fixture pass that choice into `blueprintPlan`, and `BlueprintPlan` carries it to placement.
 
+`SurfaceRecipes.forSurface` keeps only the two fastest spoiling recipes per result, so the
+optimizer chooses between yumako mash and jelly instead of rotting a 60-minute fruit; this also
+removes the nutrients↔spoilage cycle from the surface's graph. The intermediate limit never drops a
+spoiling recipe or the source it rots, and neither the result nor the source counts toward the
+limit, because dropping the source would turn spoilage into an imported mash or jelly. The LP's
+biochamber-fuel import objective then picks `jelly-spoiling`: one `jellynut-processing` biochamber
+makes twice the spoilable rate of `yumako-processing`, so jelly needs half the biochambers
+(and keeps the +50 % biochamber productivity).
+
 ## Machine fuel
 
 `MachineCatalog.fuelled` adds the fuel in `FactorySpec.fuel` to a recipe: the surface's

@@ -187,15 +187,15 @@ class OptimizerSurfaceTest : BaseGameCtxTest() {
     }
 
     @Test
-    fun glebaSpoilageAvoidsTheSciencePacks() {
-        // once the biochamber's nutrient fuel is counted, rotting jellynut is the import-cheapest
-        // spoilage source; spoiling expensive Gleba science packs stays out either way.
+    fun glebaSpoilageUsesTheFastestProductiveSource() {
+        // the LP picks jelly over yumako mash because one jellynut-processing biochamber makes
+        // twice the spoilable rate, so it needs half the biochamber fuel; slower sources are gone.
         val optimizer = Optimizer(forSurface(Surface.GLEBA))
 
         val result = optimizer[spoilage]
         val production = result.production(spoilage)
         assertAll(
-            { assertEquals("jellynut-spoiling", production.recipe.name) },
+            { assertEquals("jelly-spoiling", production.recipe.name) },
             { assertEquals(Factory.SPOILING, production.factory) },
             {
                 assertEquals(
@@ -205,6 +205,34 @@ class OptimizerSurfaceTest : BaseGameCtxTest() {
                     },
                 )
             },
+        )
+    }
+
+    @Test
+    fun glebaCarbonSpoilsItsOwnSpoilageWithinTheIntermediateLimit() {
+        val optimizer = Optimizer(forSurface(Surface.GLEBA))
+
+        val result = optimizer[carbon]
+        val recipes = result.factories.values.map { it.recipe.name }.toSet()
+        assertAll(
+            { assertEquals(Factory.SPOILING, result.production(spoilage).factory) },
+            { assertEquals("jelly-spoiling", result.production(spoilage).recipe.name) },
+            { assertContains(recipes, "burnt-spoilage") },
+            { assertContains(recipes, "jellynut-processing") },
+            { assertContains(recipes, "jellynut") },
+        )
+    }
+
+    @Test
+    fun glebaSpoilingChainDoesNotUseIntermediateSlots() {
+        val optimizer = Optimizer(forSurface(Surface.GLEBA), maxIntermediates = 1)
+
+        val result = optimizer[carbon]
+        val recipes = result.factories.values.map { it.recipe.name }.toSet()
+        assertAll(
+            { assertEquals(Factory.SPOILING, result.production(spoilage).factory) },
+            { assertEquals("jelly-spoiling", result.production(spoilage).recipe.name) },
+            { assertContains(recipes, "jellynut-processing") },
         )
     }
 

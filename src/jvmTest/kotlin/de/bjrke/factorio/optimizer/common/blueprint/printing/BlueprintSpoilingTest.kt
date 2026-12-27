@@ -29,7 +29,7 @@ class BlueprintSpoilingTest : BaseGameCtxTest() {
         val inserters = entities.filter { it["name"] == JsonPrimitive("fast-inserter") }
         val inputFilter =
             Json.parseToJsonElement(
-                """[{"index":1,"name":"jellynut","quality":"normal","comparator":"=","count":1},""" +
+                """[{"index":1,"name":"jelly","quality":"normal","comparator":"=","count":1},""" +
                     """{"index":2,"name":"spoilage","quality":"normal","comparator":"=","count":1}]""",
             )
         val outputFilter =
@@ -40,8 +40,8 @@ class BlueprintSpoilingTest : BaseGameCtxTest() {
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
-            { assertEquals(2, spoilingRow(layout).machines.size) },
-            { assertEquals(2, chests.size) },
+            { assertEquals(1, spoilingRow(layout).machines.size) },
+            { assertEquals(1, chests.size) },
             { assertEquals(emptyList(), chests.filter { "recipe" in it }) },
             {
                 assertEquals(
@@ -49,8 +49,8 @@ class BlueprintSpoilingTest : BaseGameCtxTest() {
                     entities.filter { it["name"] == JsonPrimitive("spoilage") },
                 )
             },
-            { assertEquals(2, inserters.count { it["filters"] == inputFilter }) },
-            { assertEquals(2, inserters.count { it["filters"] == outputFilter }) },
+            { assertEquals(1, inserters.count { it["filters"] == inputFilter }) },
+            { assertEquals(1, inserters.count { it["filters"] == outputFilter }) },
             {
                 assertEquals(
                     emptyList(),
@@ -62,7 +62,9 @@ class BlueprintSpoilingTest : BaseGameCtxTest() {
     }
 
     @Test
-    fun woodenSelectionUsesFiveSmallerChests() {
+    fun woodenSelectionUsesWoodenChests() {
+        // jelly is inserter-limited in both chests at this rate, so the smaller chest sizes the
+        // same single machine; the capacity difference is covered by SpoilingPlanTest.
         val layout =
             Layout(
                 "spoilage",
@@ -77,8 +79,8 @@ class BlueprintSpoilingTest : BaseGameCtxTest() {
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
-            { assertEquals(5, spoilingRow(layout).machines.size) },
-            { assertEquals(5, chests.size) },
+            { assertEquals(1, spoilingRow(layout).machines.size) },
+            { assertEquals(1, chests.size) },
             { assertEquals("wooden-chest", layout.blueprint.icons[1].name) },
         )
     }

@@ -119,6 +119,10 @@ class Optimizer(
      * An unbarrel recipe is kept for the same reason: its fluid cannot be shipped, so dropping it
      * would turn the fluid into an import the player cannot deliver. Its fluid therefore does not
      * count toward the limit either.
+     *
+     * A spoiling recipe and the source it rots are kept and do not count either: spoiling is a
+     * natural process, and dropping its source would turn spoilage into an imported mash or jelly
+     * even though the spoiling row can build it locally.
      */
     private fun limitProducedMaterials(
         target: Material,
@@ -129,7 +133,14 @@ class Optimizer(
         val supplied = buildSet {
             for (recipe in recipes) {
                 producedByRecipe += recipe.result.keys
-                if (recipe.extractsFromMap || recipe.isUnbarrel) addAll(recipe.result.keys)
+                if (
+                    recipe.extractsFromMap ||
+                        recipe.isUnbarrel ||
+                        Category.SPOILING in recipe.categories
+                ) {
+                    addAll(recipe.result.keys)
+                }
+                if (Category.SPOILING in recipe.categories) addAll(recipe.ingredients.keys)
             }
         }
         val produced =
@@ -146,7 +157,7 @@ class Optimizer(
         return recipes.filter { recipe ->
             recipe.extractsFromMap ||
                 recipe.isUnbarrel ||
-                recipe.result.keys.any { it == target || it in kept }
+                recipe.result.keys.any { it == target || it in kept || it in supplied }
         }
     }
 

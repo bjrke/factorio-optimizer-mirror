@@ -14,6 +14,23 @@ points at the owning symbol instead of restating it. No constant values, no layo
 test-function names. Keep an entry under ~10 lines and prepend a new one. A change that supersedes
 an entry rewrites or deletes it — never add a "supersedes" note.
 
+## 2026-12-27 — Spoiling offers the two fastest sources per result
+
+**Decision.** The surface recipe filter keeps only the two fastest spoiling recipes for each
+spoiling result, and the intermediate limit neither drops a spoiling recipe nor its source nor
+counts either. The LP then chooses between the remaining sources; on Gleba its biochamber-fuel
+import objective picks jelly over yumako mash because one biochamber produces twice the spoilable
+rate.
+
+**Guardrail.** Keep the source chain out of the intermediate limit, or spoilage turns into an
+imported mash or jelly while the spoiling row could build it locally. Keep the biochamber fuel
+pseudo import; without it the LP's machine-count stage prefers the faster 180 s mash over jelly's
+higher yield. Slower spoiling recipes include the nutrients→spoilage recipe whose cycle made
+spoilage importable.
+
+**See.** `game/prototype/SurfaceRecipes.kt`, `optimize/Optimizer.kt`,
+`game/production/spoilageRecipes.kt`.
+
 ## 2026-12-27 — Spoiling is a filtered chest row
 
 **Decision.** A synthetic spoiling recipe is built as one-tile chests, not as its pseudo factory or
