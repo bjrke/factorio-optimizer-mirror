@@ -10,6 +10,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.MAX_ROW_BELTS
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.fits
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.machineBody
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.oneLaneCapacity
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowBeltPacking
 import de.bjrke.factorio.optimizer.common.core.model.Area
@@ -184,7 +185,7 @@ internal class RowPlanner(
             var left = FIRST_MACHINE_X
             for ((index, production) in plannedRow.machines.withIndex()) {
                 add(left)
-                left += production.factory.size.width
+                left += production.machineBody().size.width
                 if (index in linkedGaps) left += 1
             }
         }
@@ -220,7 +221,7 @@ internal class RowPlanner(
         failures: MutableList<LayoutIssue>,
     ): RowShapeFit {
         val plannedRow = unit.row
-        val bandHeight = plannedRow.machines.maxOf { it.factory.size.height }
+        val bandHeight = plannedRow.machines.maxOf { it.machineBody().size.height }
         val producerOrders = producerOrder(units, plan)
         val (inputs, outputs, groups) =
             rowBeltPacking(
@@ -241,7 +242,8 @@ internal class RowPlanner(
                 plannedRow,
                 assigned.map { SolverBelt(it.group, it.location.side) },
                 logistics,
-                requireLinkRoom = plannedRow.machines.any { it.factory.size.height != bandHeight },
+                requireLinkRoom =
+                    plannedRow.machines.any { it.machineBody().size.height != bandHeight },
                 nearOnly = groups.size <= 2,
             )
         // an unfittable row keeps the planned lanes and the band top so the caller still gets the
@@ -258,7 +260,7 @@ internal class RowPlanner(
 
         val factoryTop = bandTop + northRows + 1
         val factoryBottom = factoryTop + bandHeight - 1
-        val rowRight = lastLeft + plannedRow.machines.last().factory.size.width - 1
+        val rowRight = lastLeft + plannedRow.machines.last().machineBody().size.width - 1
 
         // the box covers the machines and the belt rows above them, which is where the row runs out
         // of room

@@ -6,7 +6,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.plannedMachines
 import de.bjrke.factorio.optimizer.common.core.model.Material
-import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
@@ -129,14 +128,13 @@ private fun DirectFeedContext.beltedBands(rows: List<PlannedRow>): List<PlannedR
 /** Every solid producer link between the [productions], for the belted band search. */
 private fun DirectFeedContext.linksBetween(productions: Collection<FactoryProduction>) =
     productions
-        .filter { it.factory != Factory.SPOILING }
         .flatMap { consumer ->
             consumer.recipe.ingredients.keys
                 .filterNot { it.isFluid }
                 .flatMap { material ->
                     producers[material]
                         .orEmpty()
-                        .filter { it != consumer && it.factory != Factory.SPOILING }
+                        .filter { it != consumer }
                         .map { feedLink(it, consumer, material) }
                 }
         }

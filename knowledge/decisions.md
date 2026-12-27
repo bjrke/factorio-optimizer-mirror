@@ -31,19 +31,23 @@ spoilage importable.
 **See.** `game/prototype/SurfaceRecipes.kt`, `optimize/Optimizer.kt`,
 `game/production/spoilageRecipes.kt`.
 
-## 2026-12-27 — Spoiling is a filtered chest row
+## 2026-12-27 — Spoiling is a filtered chest body
 
-**Decision.** A synthetic spoiling recipe is built as one-tile chests, not as its pseudo factory or
-as a direct-feed band member. Planning re-sizes its production to the selected chest's inventory
-and one-inserter throughput; placement uses steel unless wooden was explicitly selected.
+**Decision.** A synthetic spoiling recipe is built as a one-tile chest and participates in
+direct-feed bands like any other production. `MachineBody` in `planning/plan` owns the physical
+body facts (footprint, blueprint name, fluid ports and inserter filters) for both factory machines
+and `SpoilingChestMachine`; planning and placement never branch on the pseudo factory.
+`SpoilingPlan` sizes a chest from its inventory and its input/output interface capacities, using
+direct inserter throughput for directly linked sides and belt-placing throughput otherwise.
 
-**Guardrail.** Keep spoiling out of every band-search path so its belts retain explicit filters.
-The input accepts both source and already-spoiled result, while the output accepts only the result;
-the input's steady-state flow material remains the source, with the result modeled separately for
-validation. Never emit the pseudo `spoilage` entity or a chest `recipe` field.
+**Guardrail.** Keep the spoiling chest's input and output inserters explicitly filtered: the input
+accepts the source and an already-spoiled result, the output only the result. Re-read
+`SpoilingLinks` after the band search so a direct side uses direct throughput without letting a
+belt side exceed its placing rate. Never emit the pseudo `spoilage` entity or a chest `recipe`
+field.
 
-**See.** `blueprint/planning/SpoilingPlan.kt`,
-`blueprint/planning/row/{RowPlacement,MachineInserterPlacer}.kt`,
+**See.** `blueprint/planning/plan/MachineBody.kt`, `blueprint/planning/SpoilingPlan.kt`,
+`blueprint/planning/SpoilingLinks.kt`, `blueprint/planning/row/{RowPlacement,BandInterfacePlacer,MachineInserterPlacer}.kt`,
 `blueprint/layout/entity/LayoutTransportEntities.kt`, `game/prototype/SpoilingChest.kt`.
 
 ## 2026-12-12 — The preview bakes static game art

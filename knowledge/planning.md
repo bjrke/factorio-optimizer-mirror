@@ -188,18 +188,30 @@ assignment and its guardrail are in `decisions.md`.
 
 ## Spoiling chests
 
-`spoilageRecipes.kt` still creates the synthetic one-source/one-result recipes, but `RecipeFilter`
-now admits them and `SpoilingPlan.kt` re-sizes every `Factory.SPOILING` production before row
-planning. The selected `SpoilingChest` supplies its inventory slots; the smaller of the source and
-result prototype stack sizes comes from `Logistics.itemStackSizes`. Chest capacity and one output
-inserter's placing throughput, multiplied by the spoil time, bound the equivalent crafting speed.
-Scaling the optimizer's amount by the old/new speed ratio makes the ordinary whole-machine rounding
-produce the required chest count, with the existing cap and underbuild label still applying.
+`spoilageRecipes.kt` creates the synthetic one-source/one-result recipes, `RecipeFilter` admits
+them, and `SpoilingPlan.kt` re-sizes every spoiling production before row planning. A production's
+physical body comes from `MachineBody` in `planning/plan`: an ordinary recipe is a `FactoryMachine`
+and a spoiling recipe is a one-tile `SpoilingChestMachine`. `MachineBody` owns the footprint, the
+blueprint entity name, the fluid ports (none for a chest) and every inserter filter, so neither
+the band graph nor the row planner special-cases `Factory.SPOILING`. In particular, a spoiling
+chest is an ordinary direct-feed node: the jellynut-processing → spoiling chest → burnt-spoilage
+chain bands like any other solid chain, with the chest's input and output inserters filtered by its
+body (input accepts source plus already-spoiled result, output only the result).
 
-Spoiling productions stay out of the main and belted direct-feed searches (`FeedNode` and
-`DirectFeed.linksBetween`), so their source and result always use belts. `BeltEnd.spoilingChest`
-selects wooden only for `WOODEN_CHEST` and steel for every other end; the web UI, CLI and layout
-fixture pass that choice into `blueprintPlan`, and `BlueprintPlan` carries it to placement.
+The selected `SpoilingChest` supplies its inventory slots; the smaller of the source and result
+prototype stack sizes comes from `Logistics.itemStackSizes`. Chest capacity and the slower of its
+input and output inserter capacities, multiplied by the spoil time, bound the equivalent crafting
+speed. A side inserted directly into a neighbor uses `inserterThroughput`; a belt side uses
+`placingThroughput`. Because a band decides which sides are direct, `BlueprintPlan` settles the
+feed, reads `SpoilingLinks` from the placed rows, and re-sizes the chests and settles again (bounded
+by `MAX_SPOILING_MODE_STEPS`) whenever a side's mode changed. Scaling the optimizer's amount by the
+old/new speed ratio makes the ordinary whole-machine rounding produce the required chest count,
+with the existing cap and underbuild label still applying.
+
+`BeltEnd.spoilingChest` selects wooden only for `WOODEN_CHEST` and steel for every other end; the
+web UI, CLI and layout fixture pass that choice into `blueprintPlan`, and `BlueprintPlan` carries
+it to placement. The chest entity has no recipe field and the pseudo `spoilage` entity is never
+emitted.
 
 `SurfaceRecipes.forSurface` keeps only the two fastest spoiling recipes per result, so the
 optimizer chooses between yumako mash and jelly instead of rotting a 60-minute fruit; this also

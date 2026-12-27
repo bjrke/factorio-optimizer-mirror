@@ -8,9 +8,11 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MachineEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.FactoryMachine
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.SpoilingChestMachine
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.machineBody
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
-import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.SpoilingChest
 
 /**
@@ -29,18 +31,22 @@ internal fun placeRows(
     val bandInterfaces = BandInterfacePlacer(placer)
     for (row in rows) {
         for (machine in row.machines) {
-            if (machine.production.factory == Factory.SPOILING) {
-                placer.place(ChestEntity(machine.area, spoilingChest.identifier))
-            } else {
-                placer.place(
-                    MachineEntity(
-                        machine.production.factory,
-                        machine.area,
-                        machine.production.recipe.name,
-                        machine.direction,
-                        machine.mirror,
-                    ),
-                )
+            val production = machine.production
+            when (val body = production.machineBody()) {
+                is FactoryMachine ->
+                    placer.place(
+                        MachineEntity(
+                            body.factory,
+                            machine.area,
+                            production.recipe.name,
+                            machine.direction,
+                            machine.mirror,
+                        ),
+                    )
+                SpoilingChestMachine ->
+                    placer.place(
+                        ChestEntity(machine.area, body.blueprintName(spoilingChest)),
+                    )
             }
         }
         machineInserters.place(row)

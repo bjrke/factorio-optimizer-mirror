@@ -1,7 +1,13 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning
 
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
+import de.bjrke.factorio.optimizer.common.fixtures.ironBacteria
+import de.bjrke.factorio.optimizer.common.fixtures.ironBacteriaRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironBacteriaSpoilingRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.ironOre
+import de.bjrke.factorio.optimizer.common.fixtures.ironPlateRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.jellynut
 import de.bjrke.factorio.optimizer.common.fixtures.optimizationResult
 import de.bjrke.factorio.optimizer.common.fixtures.production
@@ -15,7 +21,9 @@ import de.bjrke.factorio.optimizer.common.game.prototype.SpoilingChest
 import de.bjrke.test.TOLERANCE
 import de.bjrke.test.assertAll
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class SpoilingPlanTest : BaseGameCtxTest() {
 
@@ -72,6 +80,38 @@ class SpoilingPlanTest : BaseGameCtxTest() {
         )
 
     @Test
+    fun directLinksUseTheDirectInserterThroughput() =
+        assertAll(
+            {
+                assertEquals(
+                    logistics.inserterThroughput() * 60.0,
+                    spoilingChestSpeed(
+                        ironBacteriaSpoilingRecipe,
+                        logistics,
+                        SpoilingChest.STEEL,
+                        inputDirect = true,
+                        outputDirect = true,
+                    ),
+                    TOLERANCE,
+                )
+            },
+            {
+                // a direct side is still limited by the belt side of the other interface
+                assertEquals(
+                    logistics.placingThroughput() * 60.0,
+                    spoilingChestSpeed(
+                        ironBacteriaSpoilingRecipe,
+                        logistics,
+                        SpoilingChest.STEEL,
+                        inputDirect = true,
+                        outputDirect = false,
+                    ),
+                    TOLERANCE,
+                )
+            },
+        )
+
+    @Test
     fun spoilingProductionIsResizedToTheChestRate() {
         val result = optimizationResult(production(longSpoiling, Factory.SPOILING, amount = 3600.0))
 
@@ -84,5 +124,23 @@ class SpoilingPlanTest : BaseGameCtxTest() {
             { assertEquals(800.0, wooden.speed, TOLERANCE) },
             { assertEquals(4.5, wooden.amount, TOLERANCE) },
         )
+    }
+
+    @Test
+    fun spoilingLinksOnlyMarkSidesWhoseEveryChestIsDirectlyInserted() {
+        val spoiling = production(ironBacteriaSpoilingRecipe, Factory.SPOILING)
+        val source = production(ironBacteriaRecipe, Factory.BIOCHAMBER, material = ironBacteria)
+        val consumer = production(ironPlateRecipe, Factory.ASSEMBLING_MACHINE_3)
+        val inputLink = PlannedLink(0, ironBacteria, 1.0, producerIsLeft = true)
+        val outputLink = PlannedLink(1, ironOre, 1.0, producerIsLeft = true)
+        val bandRow = PlannedRow(listOf(source, spoiling, consumer), listOf(inputLink, outputLink))
+        val inputRow = PlannedRow(listOf(source, spoiling), listOf(inputLink))
+        val outputRow = PlannedRow(listOf(spoiling, consumer), listOf(outputLink))
+        val both = spoilingLinks(listOf(bandRow))
+
+        assertContains(both.inputs, spoiling.index)
+        assertContains(both.outputs, spoiling.index)
+        assertFalse(spoiling.index in spoilingLinks(listOf(inputRow)).outputs)
+        assertFalse(spoiling.index in spoilingLinks(listOf(outputRow)).inputs)
     }
 }

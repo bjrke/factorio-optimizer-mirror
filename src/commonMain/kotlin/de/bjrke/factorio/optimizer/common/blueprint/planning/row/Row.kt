@@ -6,6 +6,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineDirection
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineMirror
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.machineBody
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Dimension
@@ -59,7 +60,7 @@ internal class PlacedMachine(
          * differently sized machines still gives each one its own box instead of the row's
          * reference footprint.
          */
-        size: Dimension = production.factory.size,
+        size: Dimension = production.machineBody().size,
         /** The blueprint direction; every second electromagnetic plant is turned 180°. */
         direction: Direction = blueprintMachineDirection(production.factory),
         /** Whether the blueprint mirrors the machine before applying [direction]. */
@@ -77,7 +78,7 @@ internal class PlacedMachine(
         alternate: Boolean,
     ) : this(
         production,
-        Area(Coordinate(left, top), production.factory.size),
+        Area(Coordinate(left, top), production.machineBody().size),
         direction = blueprintMachineDirection(production.factory, alternate),
         mirror = blueprintMachineMirror(production.factory, alternate),
     )

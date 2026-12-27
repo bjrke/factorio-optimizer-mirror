@@ -2,6 +2,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.machineBody
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowInputs
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowOutputs
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
@@ -53,7 +54,7 @@ internal class RowTopology(plan: BlueprintPlan) {
                 beltMaterials = row.beltMaterials,
                 right =
                     FIRST_MACHINE_X +
-                        row.machines.sumOf { it.factory.size.width } +
+                        row.machines.sumOf { it.machineBody().size.width } +
                         row.links.map { it.gap }.toSet().size - 1,
             )
         }

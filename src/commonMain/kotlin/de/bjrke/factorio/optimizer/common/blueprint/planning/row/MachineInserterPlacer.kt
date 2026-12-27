@@ -5,6 +5,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeInserter
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.blueprintMachineEdge
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.machineBody
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.usesFluid
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
@@ -195,23 +196,8 @@ internal class MachineInserterPlacer(
         belt: RowBelt,
         materials: Set<Material>,
     ): Pair<Set<Material>, Material?> {
-        if (production.factory == Factory.SPOILING) {
-            val result = production.recipe.result.keys.single()
-            val filters =
-                if (belt.io == Io.INPUT) {
-                    setOf(production.recipe.ingredients.keys.single(), result)
-                } else {
-                    setOf(result)
-                }
-            return filters to result.takeIf { belt.io == Io.INPUT }
-        }
-        val filters =
-            if (belt.io == Io.OUTPUT && production.recipe.result.keys.count { !it.isFluid } > 1) {
-                materials
-            } else {
-                emptySet()
-            }
-        return filters to null
+        val settings = production.machineBody().beltInserterFilter(production, belt.io, materials)
+        return settings.filters to settings.spoilResult
     }
 
     /** How many inserters one machine needs for the [used] materials on its lane. */

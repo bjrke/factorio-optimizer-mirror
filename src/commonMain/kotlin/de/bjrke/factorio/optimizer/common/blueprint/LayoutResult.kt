@@ -3,6 +3,9 @@ package de.bjrke.factorio.optimizer.common.blueprint
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.FactoryMachine
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.SpoilingChestMachine
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.machineBody
 import de.bjrke.factorio.optimizer.common.blueprint.printing.inspection.LayoutDump
 import de.bjrke.factorio.optimizer.common.blueprint.printing.model.Blueprint
 import de.bjrke.factorio.optimizer.common.blueprint.printing.model.BlueprintIcon
@@ -61,15 +64,13 @@ internal class LayoutResult(
     }
 
     /** The prototype that makes the target, or null when the plan imports it. */
-    private fun targetFactory(): String? =
-        plan
-            .producerOf(plan.target)
-            ?.producerOf(plan.target)
-            ?.factory
-            ?.takeIf {
-                it != Factory.NO_FACTORY
-            }
-            ?.let {
-                if (it == Factory.SPOILING) plan.spoilingChest.identifier else it.identifier
-            }
+    private fun targetFactory(): String? {
+        val production = plan.producerOf(plan.target)?.producerOf(plan.target) ?: return null
+        val body = production.machineBody()
+        return when (body) {
+            is FactoryMachine ->
+                if (body.factory == Factory.NO_FACTORY) null else body.factory.identifier
+            SpoilingChestMachine -> body.blueprintName(plan.spoilingChest)
+        }
+    }
 }

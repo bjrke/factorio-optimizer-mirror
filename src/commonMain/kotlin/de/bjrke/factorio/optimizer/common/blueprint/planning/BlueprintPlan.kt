@@ -28,6 +28,9 @@ internal const val CAPACITY_EPSILON = EPSILON
  */
 private const val MAX_CAPACITY_STEPS = 6
 
+/** How often spoiling chests may be re-sized after the band search moves them onto direct links. */
+private const val MAX_SPOILING_MODE_STEPS = 4
+
 /**
  * Reduces an [OptimizationResult] to a plan a single blueprint can build.
  *
@@ -70,17 +73,15 @@ fun blueprintPlan(
     scale: Double = 1.0,
     spoilingChest: SpoilingChest = SpoilingChest.STEEL,
 ): BlueprintPlanResult {
-    val adjustedResult = result.withSpoilingChests(logistics, spoilingChest)
-    val targetName = adjustedResult.target.name
-    val targetSolidResults =
-        adjustedResult.targetProduction.recipe.result.keys.count { !it.isFluid }
+    val targetName = result.target.name
+    val targetSolidResults = result.targetProduction.recipe.result.keys.count { !it.isFluid }
     return when {
         targetName == ALL_SCIENCE_PACKS ->
             BlueprintPlanResult.Unavailable(
                 "all-science-packs needs every science pack and is too large for one " +
                     "blueprint; choose a specific material",
             )
-        Category.IMPORT in adjustedResult.targetProduction.recipe.categories ->
+        Category.IMPORT in result.targetProduction.recipe.categories ->
             BlueprintPlanResult.Unavailable(
                 "no recipe produces $targetName on this surface; choose a material a recipe makes there",
             )
@@ -91,12 +92,12 @@ fun blueprintPlan(
             )
         // an externally processed recipe stays an import unless it is the target, and a
         // multi-solid one cannot become a normal filtered row (e.g. Fulgora's recycler targets)
-        targetSolidResults > 1 && !buildable(adjustedResult.targetProduction.recipe) ->
+        targetSolidResults > 1 && !buildable(result.targetProduction.recipe) ->
             BlueprintPlanResult.Unavailable(
-                "$targetName comes from ${adjustedResult.targetProduction.recipe.name}, a recipe " +
+                "$targetName comes from ${result.targetProduction.recipe.name}, a recipe " +
                     "outside the planned blueprint with $targetSolidResults solid results",
             )
-        else -> plannedPlan(adjustedResult, logistics, scale, spoilingChest)
+        else -> plannedPlan(result, logistics, scale, spoilingChest)
     }
 }
 
@@ -107,11 +108,61 @@ fun blueprintPlan(
  * own rows.
  */
 private fun plannedPlan(
-    result: OptimizationResult,
+    baseResult: OptimizationResult,
     logistics: LogisticsCalculator,
     scale: Double,
     spoilingChest: SpoilingChest,
 ): BlueprintPlanResult.Planned {
+    var directLinks = SpoilingLinks()
+    var result = baseResult.withSpoilingChests(logistics, spoilingChest)
+    var modeSteps = 0
+    while (true) {
+        val (feed, effective) = settleFeed(result, logistics, scale)
+        val links = spoilingLinks(feed.rows)
+        if (links == directLinks || modeSteps++ >= MAX_SPOILING_MODE_STEPS) {
+            val capacityShare = (effective / scale).coerceAtMost(1.0)
+            val requestedTargetMachines = result.targetProduction.amount * scale
+            val placedTargetMachines =
+                feed.rows.sumOf { row -> row.machines.count { it == result.targetProduction } }
+            val machineShare =
+                if (placedTargetMachines < requestedTargetMachines - MACHINE_COUNT_EPSILON) {
+                    placedTargetMachines / requestedTargetMachines
+                } else {
+                    1.0
+                }
+            // The smaller share preserves capacity labels and adds target-row underbuild from the
+            // cap.
+            return BlueprintPlanResult.Planned(
+                BlueprintPlan(
+                    target = result.target,
+                    rows = feed.rows,
+                    sources = plannedSources(feed.rows),
+                    scale = effective,
+                    label = planLabel(result.target, minOf(capacityShare, machineShare)),
+                    spoilingChest = spoilingChest,
+                ),
+            )
+        }
+        directLinks = links
+        result =
+            baseResult.withSpoilingChests(
+                logistics,
+                spoilingChest,
+                links.inputs,
+                links.outputs,
+            )
+    }
+}
+
+/**
+ * Splits, packs and shrinks one [result] until it fits its product belts and every band fits its
+ * four solid belt rows. Returns the settled feed and its effective scale.
+ */
+private fun settleFeed(
+    result: OptimizationResult,
+    logistics: LogisticsCalculator,
+    scale: Double,
+): Pair<DirectFeed, Double> {
     var effective = scale
     var forced = emptySet<Material>()
     val rejected = mutableSetOf<Set<RecipeIndex>>()
@@ -159,27 +210,7 @@ private fun plannedPlan(
             else -> break
         }
     }
-    val capacityShare = (effective / scale).coerceAtMost(1.0)
-    val requestedTargetMachines = result.targetProduction.amount * scale
-    val placedTargetMachines =
-        feed.rows.sumOf { row -> row.machines.count { it == result.targetProduction } }
-    val machineShare =
-        if (placedTargetMachines < requestedTargetMachines - MACHINE_COUNT_EPSILON) {
-            placedTargetMachines / requestedTargetMachines
-        } else {
-            1.0
-        }
-    // The smaller share preserves capacity labels and adds target-row underbuild from the cap.
-    return BlueprintPlanResult.Planned(
-        BlueprintPlan(
-            target = result.target,
-            rows = feed.rows,
-            sources = plannedSources(feed.rows),
-            scale = effective,
-            label = planLabel(result.target, minOf(capacityShare, machineShare)),
-            spoilingChest = spoilingChest,
-        ),
-    )
+    return feed to effective
 }
 
 /** The not-yet-forced over-capacity materials that only one consumer takes. */

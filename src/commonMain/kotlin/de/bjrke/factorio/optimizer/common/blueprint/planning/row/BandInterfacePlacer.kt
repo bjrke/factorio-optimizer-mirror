@@ -3,6 +3,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeInserter
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.machineBody
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.Direction.WEST
@@ -50,11 +51,25 @@ internal class BandInterfacePlacer(private val placer: LayoutPlacer) {
         val x = left.left + left.size.width
         var cursor = 0
         for ((link, count) in links.zip(needed)) {
+            val producer = if (link.producerIsLeft) left else right
+            val consumer = if (link.producerIsLeft) right else left
+            val outFilter =
+                producer.production
+                    .machineBody()
+                    .linkInserterFilter(producer.production, producer = true, link.material)
+            val inFilter =
+                consumer.production
+                    .machineBody()
+                    .linkInserterFilter(consumer.production, producer = false, link.material)
+            val filters = outFilter.filters + inFilter.filters
+            val spoilResult = inFilter.spoilResult ?: outFilter.spoilResult
             for (y in free.drop(cursor).take(count)) {
                 placer.placeInserter(
                     Coordinate(x, y),
                     if (link.producerIsLeft) WEST else EAST,
                     setOf(link.material),
+                    filters = filters,
+                    spoilResult = spoilResult,
                 )
             }
             cursor += count

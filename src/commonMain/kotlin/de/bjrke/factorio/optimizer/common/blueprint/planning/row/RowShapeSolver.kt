@@ -4,13 +4,13 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BeltGroup
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.MAX_ROW_BELTS
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.machineBody
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.usesFluid
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.LineSide.NORTH
 import de.bjrke.factorio.optimizer.common.core.model.LineSide.SOUTH
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
-import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.util.epsilonCeil
 
 /** The belt rows one side of a row can hold, as `assignRowBelts` reads them. */
@@ -64,7 +64,7 @@ internal fun solveRowShape(
     requireLinkRoom: Boolean = true,
     nearOnly: Boolean = false,
 ): RowShape? {
-    val bandHeight = row.machines.maxOf { it.factory.size.height }
+    val bandHeight = row.machines.maxOf { it.machineBody().size.height }
     val bySide = belts.groupBy { it.side }
     val north = bySide[NORTH].orEmpty()
     val south = bySide[SOUTH].orEmpty()
@@ -167,7 +167,7 @@ private fun offsetDomains(
 ): List<List<Int>> {
     val band = RowBand(0, bandHeight - 1)
     return row.machines.mapIndexed { index, production ->
-        val height = production.factory.size.height
+        val height = production.machineBody().size.height
         (0..bandHeight - height).filter { offset ->
             neededBelts[index].all { belt ->
                 reachSlot(offset, height, band, belts[belt].side, slots[belt]) != null
@@ -269,7 +269,9 @@ internal fun facingPortRows(machine: PlacedMachine, top: Int, east: Boolean): Se
     val production = machine.production
     if (!production.usesFluid()) return emptySet()
     val edge = if (east) machine.size.width else -1
-    return prototypeFluidPorts(production.factory, machine.direction, machine.mirror)
+    return production
+        .machineBody()
+        .fluidPorts(machine.direction, machine.mirror)
         .filter { it.tile.x == edge }
         .mapTo(mutableSetOf()) { top + it.tile.y }
 }

@@ -120,7 +120,8 @@ CLI (JVM) from one shared core.
       (`blueprintPlan`, `plannedSources`, `BlueprintSelection`, `BandFitValidation`,
       `SpoilingPlan`) at the stage root and clusters the planner by
       concern: `plan` — the shared vocabulary (`BlueprintPlan` and its result,
-      the `Planned*` types, the machine facing and port edges, the budget
+      the `Planned*` types, `MachineBody` (the physical machine/chest body and its
+      inserter filters), the machine facing and port edges, the budget
       (`MAX_COPIES`), `ImportExtension` (the import
       state the marker, trim, compaction and power stages share)); `row` — the row
       planner (`RowPlanner`, `RowTopology`, `RowPlacement`, `RowBeltPlacement`,
