@@ -13,12 +13,15 @@ http://localhost:8080 with the JDK's own `jwebserver` (part of the JDK 25
 prerequisite, no extra tooling). The server process is started detached, so the
 build ends immediately and holds no lock while it serves; `-Pport=` moves it off
 8080, `./gradlew stopDevServer` stops every instance it started. Pid and request
-log per port live in `.gradle/dev-server/`, outside `build/`. Every run opens the
-site in the browser, also when the server is already up, and waits for the port to
-answer first so the first load is not a connection error; without `xdg-open` the
-task only logs the URL. A port that already answers is only reported and opened —
-the task does not start a second server and does not fail. There is no live reload:
-rerun `devServer` (or just the distribution task) and refresh.
+log per port live in `.gradle/dev-server/`, outside `build/`; the pid file also
+records the process start time and command, and `stopDevServer` signals a process
+only when both match, so a stale pid reused after a reboot is never killed. Every
+run opens the site in the browser, also when the server is already up, and waits
+for the port to answer first so the first load is not a connection error; without
+`xdg-open` the task only logs the URL. A port that already answers is only
+reported and opened — the task does not start a second server and does not fail.
+There is no live reload: rerun `devServer` (or just the distribution task) and
+refresh.
 
 Do not start `jsBrowserDevelopmentRun` or any other `--continuous` build
 (`AGENTS.md`): it is a Gradle build that stays alive and holds the project lock

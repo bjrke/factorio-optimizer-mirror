@@ -34,7 +34,14 @@ fun devServer(siteDir: File, stateDir: File, port: String) {
             .redirectErrorStream(true)
             .redirectOutput(ProcessBuilder.Redirect.appendTo(logFile(stateDir, port)))
             .start()
-    pidFile(stateDir, port).writeText(server.pid().toString())
+    val info = server.info()
+    val record =
+        listOf(
+            server.pid().toString(),
+            info.startInstant().map { it.toEpochMilli().toString() }.orElse(""),
+            info.command().orElse(""),
+        )
+    pidFile(stateDir, port).writeText(record.joinToString("\n"))
     LOGGER.lifecycle("serving ${siteDir.path} on $url (pid ${server.pid()})")
     LOGGER.lifecycle("log: ${logFile(stateDir, port).path}; stop with ./gradlew stopDevServer")
 
@@ -49,13 +56,17 @@ fun devServer(siteDir: File, stateDir: File, port: String) {
     LOGGER.lifecycle("$url is not answering yet, see ${logFile(stateDir, port).path}")
 }
 
-/** Stops every server [devServer] recorded in [stateDir] and forgets its pid file. */
+/**
+ * Stops every server [devServer] recorded in [stateDir] and forgets its pid file. A process is
+ * signaled only when its start time and command still match the recorded ones, so a pid reused
+ * after a reboot or crash is never mistaken for the dev server.
+ */
 fun stopDevServer(stateDir: File) {
     var stoppedAny = false
     recordedServers(stateDir).forEach { pidFile ->
-        val pid = pidFile.readText().trim().toLongOrNull()
-        val server = pid?.let { ProcessHandle.of(it).orElse(null) }?.takeIf { it.isAlive }
-        if (server != null) {
+        val record = readServerRecord(pidFile)
+        val server = record?.let { ProcessHandle.of(it.pid).orElse(null) }
+        if (record != null && server != null && matchesRecord(server, record)) {
             server.destroy()
             try {
                 server.onExit().get(5, TimeUnit.SECONDS)
@@ -64,10 +75,41 @@ fun stopDevServer(stateDir: File) {
             }
             LOGGER.lifecycle("stopped dev server (pid ${server.pid()})")
             stoppedAny = true
+        } else if (record == null) {
+            LOGGER.lifecycle("ignoring unreadable dev server pid file ${pidFile.name}")
+        } else if (server != null && server.isAlive) {
+            LOGGER.lifecycle("not stopping pid ${record.pid}: it is not the recorded dev server")
         }
         pidFile.delete()
     }
     if (!stoppedAny) LOGGER.lifecycle("dev server is not running")
+}
+
+private data class ServerRecord(val pid: Long, val startMillis: Long?, val command: String?)
+
+/**
+ * Pid files hold pid, start time and command on three lines. A legacy or truncated file is
+ * unreadable and therefore never signals anything.
+ */
+private fun readServerRecord(pidFile: File): ServerRecord? {
+    val lines = pidFile.readLines()
+    if (lines.size != 3) return null
+    val pid = lines[0].trim().toLongOrNull() ?: return null
+    return ServerRecord(
+        pid = pid,
+        startMillis = lines[1].trim().toLongOrNull(),
+        command = lines[2].trim().ifEmpty { null },
+    )
+}
+
+private fun matchesRecord(server: ProcessHandle, record: ServerRecord): Boolean {
+    if (!server.isAlive) return false
+    val info = server.info()
+    val startMillis = info.startInstant().map { it.toEpochMilli() }.orElse(null)
+    return record.startMillis != null &&
+        startMillis == record.startMillis &&
+        record.command != null &&
+        info.command().orElse(null) == record.command
 }
 
 private fun pidFile(stateDir: File, port: String) = stateDir.resolve("jwebserver-$port.pid")
