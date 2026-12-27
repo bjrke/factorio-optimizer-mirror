@@ -181,7 +181,7 @@ async function squash(ctx, sessionID) {
 
   const start = await run("bash", [scriptPath(ctx, "squash-start.sh")], { cwd: directory });
   const startOutput = outputOf(start);
-  if (!startOutput.startsWith("SQUASH: OK")) return failure(start);
+  if (!startOutput.includes("SQUASH: OK")) return failure(start);
 
   const former = /^Former HEAD: ([0-9a-f]+)$/m.exec(startOutput)?.[1];
   if (!former) {

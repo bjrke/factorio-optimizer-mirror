@@ -5,7 +5,9 @@
 #
 # The caller runs squash-start.sh first, which resets to origin/main and stages
 # the branch's net changes. A missing message or a failed commit restores the
-# former HEAD. The only output is the failure or the final Former/New HEAD pair.
+# former HEAD and prints its hash; a failed restore exits nonzero and keeps the
+# recovery command on screen. The only output is the failure or the final
+# Former/New HEAD pair.
 set -u
 
 former=${1:-}
@@ -18,6 +20,7 @@ fail() {
       printf 'Former HEAD: %s (restored)\n' "$former"
     else
       printf 'Former HEAD: %s (restore failed)\n' "$former"
+      printf 'Recover with: git reset --hard %s\n' "$former"
     fi
   fi
   exit 1

@@ -139,7 +139,9 @@ area-specific facts are in the other knowledge files.
   It resets to `origin/main`, stages the branch's net changes, writes the commit
   message from the staged diff via a child session, and posts the result. Every
   git call runs in the session's directory. The result is one commit containing
-  only the branch's changes. If asked to squash, tell the user to run `/squash`.
+  only the branch's changes. It prints the former HEAD and base before the
+  reset, and a failed restore exits nonzero with the `git reset --hard` recovery
+  hash on screen. If asked to squash, tell the user to run `/squash`.
 - **`spotlessApply` after staging leaves the reformat unstaged.** Run it before
   `git add`; if the reformat was staged already, report it and let the user amend.
 

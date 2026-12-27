@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Starts the /squash operation: validates the worktree, records the former
-# HEAD, resets to origin/main, and stages the branch's net changes with a
-# squash merge. Any failure after the first mutation restores the former HEAD.
+# Starts the /squash operation: validates the worktree, prints the former HEAD
+# and base before mutating, resets to origin/main, and stages the branch's net
+# changes with a squash merge. Any failure after the first mutation restores
+# the former HEAD; a failed restore exits nonzero and prints the recovery hash.
 set -u
 
 mutated=0
@@ -13,14 +14,21 @@ fail() {
   for line in "$@"; do
     printf '%s\n' "$line"
   done
+  restore_failed=0
   if [ -n "$former" ]; then
-    if [ "$mutated" = 1 ] && git reset --hard "$former" >/dev/null 2>&1; then
-      printf 'Former HEAD: %s (restored)\n' "$former"
+    if [ "$mutated" = 1 ]; then
+      if git reset --hard "$former" >/dev/null 2>&1; then
+        printf 'Former HEAD: %s (restored)\n' "$former"
+      else
+        printf 'Former HEAD: %s (restore failed)\n' "$former"
+        printf 'Recover with: git reset --hard %s\n' "$former"
+        restore_failed=1
+      fi
     else
       printf 'Former HEAD: %s\n' "$former"
     fi
   fi
-  exit 0
+  exit "$restore_failed"
 }
 
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || fail "not inside a Git worktree"
@@ -37,6 +45,10 @@ staged=$(git diff --cached --name-only 2>/dev/null || true)
 [ -n "$former" ] || fail "HEAD has no commits"
 [ -z "$unstaged" ] || fail "unstaged changes" "Unstaged:" "$unstaged"
 [ -z "$staged" ] || fail "staged changes" "Staged:" "$staged"
+
+printf 'Squashing %s onto origin/main\n' "$branch"
+printf 'Former HEAD: %s\n' "$former"
+printf 'Base: %s\n' "$base"
 
 mutated=1
 if ! git reset --hard "$base" >/dev/null; then
