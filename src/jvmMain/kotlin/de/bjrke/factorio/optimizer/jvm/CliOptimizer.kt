@@ -148,10 +148,16 @@ internal fun runCli(
     if (Output.LISTING in outputs) {
         sections += { printListing(run.result, run.logistics, parsedRecipes, cli, out) }
     }
-    sections.addBlueprintSections(outcome, blueprintOutputs, run, cli, out)
+    val blueprintSucceeded =
+        sections.addBlueprintSections(outcome, blueprintOutputs, run, cli, OutputSinks(out, err))
     sections.forEach { it() }
-    return 0
+    return if (blueprintSucceeded) 0 else 1
 }
+
+/**
+ * The CLI's output sinks, kept together so the blueprint section builder stays within its budget.
+ */
+private class OutputSinks(val out: (String) -> Unit, val err: (String) -> Unit)
 
 /** Everything the blueprint outputs need besides the plan itself. */
 private data class BlueprintContext(
@@ -209,18 +215,25 @@ private fun resolve(
     return Run(factories, logistics, result)
 }
 
-/** Appends the requested blueprint outputs, or the reason the plan cannot be built. */
+/**
+ * Appends the requested blueprint outputs. Returns false when the plan cannot be built or the
+ * layout has failures; the reasons go to [sinks]' error stream, and JSON/blueprint artifacts are
+ * suppressed so a failed generation cannot pass as usable output. The text layout stays available
+ * for diagnosis.
+ */
 private fun MutableList<() -> Unit>.addBlueprintSections(
     outcome: BlueprintPlanResult?,
     outputs: List<Output>,
     run: Run,
     cli: CliArgs,
-    out: (String) -> Unit,
-) {
+    sinks: OutputSinks,
+): Boolean =
     when (outcome) {
-        null -> {}
-        is BlueprintPlanResult.Unavailable ->
-            add { out("No blueprint available: ${outcome.reason}") }
+        null -> true
+        is BlueprintPlanResult.Unavailable -> {
+            sinks.err("No blueprint available: ${outcome.reason}")
+            false
+        }
         is BlueprintPlanResult.Planned -> {
             // one context, so several outputs print the same layout instead of laying it out again
             val context =
@@ -229,12 +242,19 @@ private fun MutableList<() -> Unit>.addBlueprintSections(
                     run.logistics,
                     cli.beltEnd,
                     PowerPole.forSelection(cli.surface, run.factories),
-                    out,
+                    sinks.out,
                 )
-            for (output in outputs) add { emitBlueprint(output, context) }
+            val failures = context.layout.issues
+            if (failures.isNotEmpty()) {
+                failures.forEach { sinks.err("Layout issue: ${it.message}") }
+                if (Output.LAYOUT in outputs) add { emitBlueprint(Output.LAYOUT, context) }
+                false
+            } else {
+                for (output in outputs) add { emitBlueprint(output, context) }
+                true
+            }
         }
     }
-}
 
 /** The resolved configuration, so a pasted URL (or the defaults) can be read back at a glance. */
 internal fun settingsText(
