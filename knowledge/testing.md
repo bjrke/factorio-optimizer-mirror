@@ -65,6 +65,24 @@ whenever they apply.
   the `LayoutResult`); a new layout fact is a property
   on the `Layout` fixture, not a second dump function.
 
+## Test-first workflow
+
+- Work test-first (TDD) for every behavior change: pick the test's source set
+  first (`commonTest`/`jvmTest`/`jsTest`/`buildSrc`), using the shared fixtures
+  and assertion helpers below.
+- Run the new test alone (`./gradlew jvmTest --tests "*XTest*"`, or
+  `./gradlew jsBrowserTest --tests "*XTest*"` for React) and confirm it fails
+  because the behavior is missing. A compile error, missing fixture or
+  already-passing test is not a red state; fix the test before touching
+  production code.
+- Implement the smallest production change that turns it green. No production
+  code is written before its test exists.
+- Refactor under green, then finish with `./gradlew spotlessApply check`.
+- Bug fixes start with a test that reproduces the bug; a refactor with no
+  behavior change keeps the existing suite green instead.
+- Exceptions: docs/knowledge/agent-tooling changes and generated data
+  (`prototypes/*.json`, icons) are never hand-edited and skip the test loop.
+
 ## Testing
 
 - A behavior change needs tests in the matching source set

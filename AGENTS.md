@@ -46,8 +46,12 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
     with `node --check`.
 - **The benchmark sweep is never a verification step.** Verify with plain
   `./gradlew jvmTest` and `./gradlew spotlessApply check`.
-- Every behavior change gets tests **without being asked**. Full rules:
-  `knowledge/testing.md`.
+- Every behavior change gets tests **without being asked**. Work test-first
+  (TDD): write the failing test before the production code, watch it fail for
+  the expected reason, implement the smallest fix, then refactor under green.
+  Full workflow: `knowledge/testing.md` §Test-first workflow. A change with no
+  behavior difference (docs, knowledge, agent tooling) skips the test loop; the
+  Gradle-run rule below still applies.
 
 ## Sandbox environment (`sbx run opencode`)
 
