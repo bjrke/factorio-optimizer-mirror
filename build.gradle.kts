@@ -3,6 +3,7 @@ import de.bjrke.factorio.optimizer.buildlogic.devServer
 import de.bjrke.factorio.optimizer.buildlogic.dumpPrototypes
 import de.bjrke.factorio.optimizer.buildlogic.sanitizePrototypes
 import de.bjrke.factorio.optimizer.buildlogic.stopDevServer
+import de.bjrke.factorio.optimizer.buildlogic.substituteKotlinStringValues
 import de.bjrke.factorio.optimizer.buildlogic.updateImages
 import de.bjrke.factorio.optimizer.buildlogic.updateSprites
 import org.gradle.api.internal.tasks.testing.filter.DefaultTestFilter
@@ -20,18 +21,15 @@ version = "1.0"
 repositories { mavenCentral() }
 
 /**
- * Substitutes `${key}` placeholders while the copy runs.
+ * Substitutes `${key}` placeholders while the copy runs, escaping values for Kotlin string
+ * literals.
  *
  * It reads a [MapProperty] instead of closing over the providers, because a `filter {}` lambda
  * captures the build script and the configuration cache rejects script object references.
  */
 class ReplaceValues(private val values: MapProperty<String, String>) :
     Transformer<String?, String> {
-    override fun transform(line: String): String {
-        var result = line
-        values.get().forEach { (key, value) -> result = result.replace("\${$key}", value) }
-        return result
-    }
+    override fun transform(line: String) = substituteKotlinStringValues(line, values.get())
 }
 
 // CI starts from a fresh checkout on every pipeline and must not restore task

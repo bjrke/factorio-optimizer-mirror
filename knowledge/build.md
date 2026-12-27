@@ -147,6 +147,9 @@ opt-out; the traps below record the failures that layout causes when it drifts.
   only when the copy runs; a configuration-time `System.getenv`, `Instant.now()`
   or `expand`, or any file collection *resolved* while configuring, discards the
   entry every commit or freezes a stale value (see Traps for the Spotless cases).
+  Substituted values are escaped as Kotlin string literals
+  (`substituteKotlinStringValues` in `buildSrc`), so a Git ref containing `"`,
+  `\` or `$` cannot break the generated `BuildInfo.kt`.
 - **The production bundle is minified by esbuild** (`esbuild-loader` via
   `webpack.config.d/02-esbuild-minify.js`), not webpack's Terser default; the
   dev bundle stays unminified either way. Development builds and `jsBrowserTest`
