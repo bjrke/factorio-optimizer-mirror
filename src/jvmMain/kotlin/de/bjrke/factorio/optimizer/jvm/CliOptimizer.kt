@@ -146,7 +146,7 @@ internal fun runCli(
         }
     }
     if (Output.LISTING in outputs) {
-        sections += { printListing(run.result, run.logistics, parsedRecipes, cli.spaceAge, out) }
+        sections += { printListing(run.result, run.logistics, parsedRecipes, cli, out) }
     }
     sections.addBlueprintSections(outcome, blueprintOutputs, run, cli, out)
     sections.forEach { it() }
@@ -288,9 +288,10 @@ private fun printListing(
     result: OptimizationResult,
     logistics: LogisticsCalculator,
     parsedRecipes: ParsedRecipe,
-    spaceAge: Boolean,
+    cli: CliArgs,
     out: (String) -> Unit,
 ) {
+    val normalizeTarget = cli.normalizeTarget
     fun transport(
         factory: Factory,
         material: Material,
@@ -310,20 +311,20 @@ private fun printListing(
             if (Category.IMPORT in production.recipe.categories) production.material.prototypeName
             else production.recipe.name
         out(
-            "${superRound(production.amount)} x $name in " +
+            "${superRound(production.amount * normalizeTarget)} x $name in " +
                 production.sourceIdentifier(
                     parsedRecipes.surface,
                     parsedRecipes.produces(production.material),
-                    spaceAge,
+                    cli.spaceAge,
                 ),
         )
         production.recipe.ingredients.keys.forEach { material ->
-            val rate = production.consumption(material)
+            val rate = production.consumption(material) * normalizeTarget
             val transport = transport(production.factory, material, rate, isOutput = false)
             out("  in  ${material.prototypeName}: ${superRound(rate)} -> $transport")
         }
         production.recipe.result.keys.forEach { material ->
-            val rate = production.production(material)
+            val rate = production.production(material) * normalizeTarget
             val transport = transport(production.factory, material, rate, isOutput = true)
             out("  out ${material.prototypeName}: ${superRound(rate)} -> $transport")
         }
