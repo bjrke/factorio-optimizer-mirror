@@ -103,6 +103,16 @@ class BlueprintByproductTest : BaseGameCtxTest() {
         }
 
     @Test
+    fun glebaExplosiveRocketRoutesItsSulfurPastTheSpoilingBand() {
+        val layout = layoutFromUrl("http://localhost:8080/#/1.0/explosive-rocket/CFLSbgmr/1/1/50/-")
+
+        assertAll(
+            { assertEquals(emptyList(), layout.failures) },
+            { assertEquals(emptyList(), validateLayout(layout.entities)) },
+        )
+    }
+
+    @Test
     fun glebaCarbonFiberPlansItsYumakoProcessingRow() {
         val layout = layoutFromUrl("http://localhost:8080/#/1.0/carbon-fiber/CFLSbgmr/1/1/50/-")
         val recipeNames = layout.plan.recipes.map { it.recipe.name }

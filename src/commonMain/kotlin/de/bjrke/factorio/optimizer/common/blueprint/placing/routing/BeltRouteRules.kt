@@ -93,7 +93,9 @@ internal class BeltRouteRules(private val placer: LayoutPlacer) {
     ): Boolean {
         val ahead = coordinate + direction.step
         if (ahead == ownFeed) return false
-        val reserved = placer.reservedMaterialAt(ahead) ?: return false
+        // a row reservation is a wall a route may tunnel under, not a feed; only tile
+        // reservations (a feed or its approach) forbid facing them from a foreign material
+        val reserved = placer.reservedMaterialAt(ahead.x, ahead.y, rowWalls = false) ?: return false
         // the same material may join its own feed; a foreign one would merge or block it
         return reserved != material
     }

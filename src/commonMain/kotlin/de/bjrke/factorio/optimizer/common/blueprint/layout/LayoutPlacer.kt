@@ -98,8 +98,13 @@ internal class LayoutPlacer(
     /** The tile query without building a [Coordinate], for hot route neighbors. */
     fun isReserved(x: Int, y: Int) = board.isReserved(x, y)
 
-    /** The tile query without building a [Coordinate], for hot route neighbors. */
-    fun reservedMaterialAt(x: Int, y: Int) = board.reservedMaterialAt(x, y)
+    /**
+     * The tile query without building a [Coordinate], for hot route neighbors. [rowWalls] adds
+     * row-wide product reservations, which only surface routes must avoid; a feed check reads the
+     * tile reservation alone.
+     */
+    fun reservedMaterialAt(x: Int, y: Int, rowWalls: Boolean = true) =
+        board.reservedMaterialAt(x, y, rowWalls)
 
     /** Marks [coordinate] as needed by a feed or source of [material]. */
     fun reserve(coordinate: Coordinate, material: Material, approach: Boolean = false) =
@@ -214,8 +219,8 @@ private class LayoutBoard(
         tiles.reserve(coordinate.x, coordinate.y, material, approach)
     }
 
-    fun reservedMaterialAt(x: Int, y: Int) =
-        tiles.reservedMaterialAt(x, y) ?: rowReservations.materialAt(x, y)
+    fun reservedMaterialAt(x: Int, y: Int, rowWalls: Boolean = true) =
+        tiles.reservedMaterialAt(x, y) ?: if (rowWalls) rowReservations.materialAt(x, y) else null
 
     /** Records [entity] and marks every tile it covers as occupied. */
     fun place(entity: LayoutEntity) {

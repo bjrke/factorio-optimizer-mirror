@@ -4,6 +4,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.ConveyorEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InserterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
@@ -176,21 +177,47 @@ internal class DeliveryRouter(
     fun placeTargetOutput(rows: List<Row>) {
         val sinkBelts = SinkCollector(placer, plan, failures, rows).collect()
         if (sinkBelts.isEmpty()) return
-        val east =
+        val drainEast =
             placer.drainColumnWest(imports.drainOutlets.mapTo(mutableSetOf()) { it.material })
-                ?: run {
-                    // no drain marker sets the column: the connectors are the eastmost entities. A
-                    // multi-sink plan leaves one clear landing tile after the layout so a sink's
-                    // belt route can tunnel under a crossing column and still surface before its
-                    // connector.
-                    var column = if (sinkBelts.size > 1) placer.endX + 2 else placer.endX
-                    while (
-                        sinkBelts.any { !placer.isFree(Coordinate(column - 1, it.rowY)) }
-                    ) column++
-                    column
-                }
+        val east =
+            maxOf(
+                drainEast
+                    ?: run {
+                        // no drain marker sets the column: the connectors are the eastmost
+                        // entities. A multi-sink plan leaves one clear landing tile after the
+                        // layout so a sink's belt route can tunnel under a crossing column and
+                        // still surface before its connector.
+                        var column = if (sinkBelts.size > 1) placer.endX + 2 else placer.endX
+                        while (
+                            sinkBelts.any { !placer.isFree(Coordinate(column - 1, it.rowY)) }
+                        ) column++
+                        column
+                    },
+                sinkInserterEast(sinkBelts),
+            )
         val connectorEnd = east + connector.width
         for (sink in sinkBelts) connectSink(sink, east, connectorEnd)
+    }
+
+    /**
+     * The first column east of every inserter end on a sink's row. Compaction can pull the shared
+     * drain column back into the factory's last column, and the connector strip must not replace
+     * the belt tile an output inserter drops onto.
+     */
+    private fun sinkInserterEast(sinkBelts: List<SinkBelt>): Int {
+        val rows = sinkBelts.mapTo(mutableSetOf()) { it.rowY }
+        return placer.placed
+            .filterIsInstance<InserterEntity>()
+            .flatMap { inserter ->
+                val tile = inserter.area.topLeft
+                val reach = if (inserter.long) 2 else 1
+                listOf(
+                    tile + inserter.direction.step * reach,
+                    tile - inserter.direction.step * reach,
+                )
+            }
+            .filter { it.y in rows }
+            .maxOfOrNull { it.x + 1 } ?: Int.MIN_VALUE
     }
 
     private fun connectSink(sink: SinkBelt, east: Int, connectorEnd: Int) {

@@ -18,9 +18,11 @@ import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.copperPlate
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.testPlacer
+import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -109,6 +111,33 @@ class LayoutRouterTest : BaseGameCtxTest() {
                 )
 
         assertEquals(listOf(tile(2, 2), tile(3, 2)), route)
+    }
+
+    /**
+     * A reserved product row is a wall for surface routes, but a foreign route may still face it to
+     * tunnel underneath; only the surface tile itself stays unavailable.
+     */
+    @Test
+    fun aForeignRouteMayFaceAReservedProductRowToTunnelUnderIt() {
+        val placer = testPlacer()
+        placer.reserveRow(y = 3, fromX = tile(4, 3).x, material = copperPlate)
+        val sink = Sink(target = tile(5, 1), feed = tile(5, 2), heading = NORTH)
+        val rules = BeltRouteRules(placer)
+
+        assertAll(
+            {
+                assertTrue(
+                    rules.allowed(ironPlate, sink)(tile(5, 4), NORTH),
+                    "the tile before the row may face it to tunnel under",
+                )
+            },
+            {
+                assertFalse(
+                    rules.allowed(ironPlate, sink)(tile(5, 3), NORTH),
+                    "the reserved row tile itself stays unavailable",
+                )
+            },
+        )
     }
 
     /**

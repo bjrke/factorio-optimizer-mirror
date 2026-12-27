@@ -191,9 +191,17 @@ internal class RouteSearch(
     private fun canTunnel(current: RouteNode, direction: Direction) =
         current.straight == 0 && current.heading == direction
 
-    /** A tunnel may surface on a free, allowed tile that is not the goal. */
+    /**
+     * A tunnel may surface on a free, allowed tile that is not the goal. A landing beside the goal
+     * must point into it: its straight run would otherwise carry the route away and force it to
+     * come back over the landing tile, which a belt route cannot do.
+     */
     private fun tunnelTargetAllowed(target: Coordinate, direction: Direction) =
-        target != to && inRegion(target) && allowed(target, direction)
+        target != to &&
+            inRegion(target) &&
+            allowed(target, direction) &&
+            (profile.tunnels.landingStraight == 0 ||
+                (towardGoal(target)?.let { it == direction } ?: true))
 
     /** Records [next] when it improves the best known cost to it. */
     private fun relax(current: RouteNode, next: RouteNode, cost: Int, g: Int) {

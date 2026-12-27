@@ -199,6 +199,35 @@ class BlueprintFluidDrainLayoutTest : BaseGameCtxTest() {
     }
 
     /**
+     * Compaction can pull the shared drain column west of the factory's last column. A solid
+     * by-product connector on that column must still stand east of every output inserter, or its
+     * strip replaces the belt tile the inserter drops onto with a marker.
+     */
+    @Test
+    fun aByproductConnectorStaysEastOfItsOutputInserter() {
+        val layout = layoutFromUrl("http://localhost:8080/#/1.0/sulfuric-acid/CFLSbgmr/1/1/50/-")
+        val seedConnector =
+            assertNotNull(
+                layout.entities.filterIsInstance<MarkerEntity>().firstOrNull {
+                    it.signal.material == Material("jellynut-seed")
+                },
+                "no jellynut-seed connector",
+            )
+        val machines = layout.entities.filterIsInstance<MachineEntity>()
+
+        assertAll(
+            { assertEquals(emptyList(), layout.failures) },
+            { assertEquals(emptyList(), validateLayout(layout.entities)) },
+            {
+                assertTrue(
+                    seedConnector.area.x >= machines.maxOf { it.area.endX },
+                    "the by-product connector sits inside the factory columns",
+                )
+            },
+        )
+    }
+
+    /**
      * The promethium plant's drain port stands beside a vertical belt trunk. The run starts on the
      * port itself and buries under the belt; starting on the tile east of a port pipe would put a
      * pipe-to-ground end on the belt and report an overlap at (37, 47).

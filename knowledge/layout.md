@@ -303,6 +303,18 @@ trusting this paragraph. The `./gradlew check` gate is described in
 - **A feed's approach tile is part of the feed.** `DeliveryPreparation` reserves the
   approach tile for the feed's material; `BeltRouteRules` admits it for that material
   only.
+- **A row reservation is a wall for surface routes, not a feed approach.**
+  `facesReservedFeed` reads tile feed reservations only (`rowWalls = false`), so a
+  foreign route may face a reserved product row to tunnel under it; `routable` still
+  rejects the row's tiles for surface steps.
+- **A tunnel landing beside the goal must head into it.** With `landingStraight > 0`,
+  any other heading carries the route away and forces it to loop back over the landing
+  tile, which `PathPlacer.pathConflicts` rejects; retrying then blocks the only approach
+  tile beside the goal. `RouteSearch.tunnelTargetAllowed` enforces the heading.
+- **A solid sink connector must clear every inserter end on its row.** Compaction can
+  pull the shared drain column back into the factory's last column; `placeTargetOutput`
+  pushes the connector strip east of the sink rows' inserter endpoints so their drop
+  belts are not replaced by the marker.
 - **An underground run's far end must be matched by material, not by position.** Two
   runs can tunnel in the same column. Match material whenever you search along a run.
 - **Power need is a factory fact (`needsPower`), not the negation of `burner`.**
