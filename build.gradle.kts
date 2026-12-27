@@ -117,28 +117,7 @@ kotlin {
         browser { commonWebpackConfig { cssSupport { enabled.set(true) } } }
     }
 
-    jvm {
-        compilations {
-            val main = getByName("main")
-            tasks.register<Jar>("buildFatJar") {
-                group = "build"
-                description = "builds the fat jar containing the CLI version of the optimizer"
-                duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-                dependsOn(main.compileAllTaskName)
-                manifest {
-                    attributes["Main-Class"] = "de.bjrke.factorio.optimizer.jvm.CliOptimizerKt"
-                }
-                from(
-                    main.runtimeDependencyFiles.map {
-                        if (it.isDirectory) it else zipTree(it)
-                    },
-                    main.output.classesDirs,
-                    main.output.resourcesDir,
-                )
-                archiveBaseName.set(project.name)
-            }
-        }
-    }
+    jvm()
 
     sourceSets {
         commonMain {
