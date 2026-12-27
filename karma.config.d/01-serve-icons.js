@@ -18,7 +18,10 @@
           if (!url.startsWith('/icons/')) {
             return next();
           }
-          const file = path.join(iconsDir, url.slice('/icons/'.length));
+          const file = path.resolve(iconsDir, url.slice('/icons/'.length));
+          if (!file.startsWith(iconsDir + path.sep)) {
+            return next();
+          }
           fs.readFile(file, function (error, data) {
             if (error) {
               return next();
