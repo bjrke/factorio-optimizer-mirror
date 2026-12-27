@@ -120,6 +120,23 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
 
 - Always branch off from `main` before making changes, and use a feature-branch name containing the
   author, e.g. `<author>/<topic>`.
+- **MR budget.** One branch is one concern and one MR. Count net additions +
+  deletions against the merge-base of `main`
+  (`git diff --numstat $(git merge-base main HEAD) HEAD`), excluding generated
+  prototypes/icons, lockfiles and Markdown. Target ≤300 changed lines and ≤10
+  files; hard cap 600 lines or 20 files. Past the target, finish only the
+  current concern and leave drive-by findings in `todo.md`. At the hard cap,
+  commit, report what remains, and stop.
+- **MR overflow.** If a task cannot fit the hard cap as one concern, split it
+  into ordered slices and implement only the first. Prerequisite refactors with
+  no behavior change come before behavior slices; each slice compiles, passes
+  `./gradlew spotlessApply check`, and carries its own tests and knowledge
+  update. If overflow appears mid-way, finish the current unit green within the
+  cap or revert it to the last green commit. Record the remaining slices as
+  self-contained entries in `todo.md` and report them in the handoff. One slice
+  per branch off `main`; wait for the first MR to merge before starting the
+  next slice — never stack branches. Ask before starting if a genuinely atomic
+  change must exceed the cap.
 - **Never push, and never set or change a branch's upstream.**
 - **Never remove or overwrite the user's changes.** Preserve working-tree, staged,
   committed and documentation changes. If a needed change would edit or remove
