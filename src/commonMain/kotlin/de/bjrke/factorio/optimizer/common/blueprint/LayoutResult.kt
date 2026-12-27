@@ -54,15 +54,22 @@ internal class LayoutResult(
             }
         return buildList {
             add(BlueprintIcon(plan.target.name, fluid = plan.target.isFluid))
-            targetFactory()?.let { add(BlueprintIcon(it.identifier)) }
+            targetFactory()?.let { add(BlueprintIcon(it)) }
             if (beltNames.any { it in placedNames }) add(BlueprintIcon(belt.identifier))
             usedInserter?.let { add(BlueprintIcon(it)) }
         }
     }
 
-    /** The factory that makes the target, or null when the plan imports it. */
-    private fun targetFactory() =
-        plan.producerOf(plan.target)?.producerOf(plan.target)?.factory?.takeIf {
-            it != Factory.NO_FACTORY
-        }
+    /** The prototype that makes the target, or null when the plan imports it. */
+    private fun targetFactory(): String? =
+        plan
+            .producerOf(plan.target)
+            ?.producerOf(plan.target)
+            ?.factory
+            ?.takeIf {
+                it != Factory.NO_FACTORY
+            }
+            ?.let {
+                if (it == Factory.SPOILING) plan.spoilingChest.identifier else it.identifier
+            }
 }

@@ -1,6 +1,7 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.plan
 
 import de.bjrke.factorio.optimizer.common.core.model.Material
+import de.bjrke.factorio.optimizer.common.game.prototype.SpoilingChest
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -76,6 +77,8 @@ data class BlueprintPlan(
     val sources: List<PlannedSource>,
     val scale: Double = 1.0,
     val label: String,
+    /** The chest used by every spoiling row in this plan. */
+    val spoilingChest: SpoilingChest = SpoilingChest.STEEL,
 ) {
 
     /**

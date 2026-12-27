@@ -176,9 +176,7 @@ internal class MachineInserterPlacer(
                 }
 
             val materials = usedBy(belt).map { it.first }.ifEmpty { listOf(belt.material) }.toSet()
-            val filters =
-                if (belt.io == Io.OUTPUT && results.keys.count { !it.isFluid } > 1) materials
-                else emptySet()
+            val (filters, spoilResult) = filterSettings(production, belt, materials)
             val coordinate = Coordinate(machine.left + column, reach.y)
             placer.placeInserter(
                 coordinate,
@@ -186,8 +184,34 @@ internal class MachineInserterPlacer(
                 materials,
                 reach.long,
                 filters = filters,
+                spoilResult = spoilResult,
             )
         }
+    }
+
+    /** The wire filters and the extra already-spoiled input material for one inserter. */
+    private fun filterSettings(
+        production: FactoryProduction,
+        belt: RowBelt,
+        materials: Set<Material>,
+    ): Pair<Set<Material>, Material?> {
+        if (production.factory == Factory.SPOILING) {
+            val result = production.recipe.result.keys.single()
+            val filters =
+                if (belt.io == Io.INPUT) {
+                    setOf(production.recipe.ingredients.keys.single(), result)
+                } else {
+                    setOf(result)
+                }
+            return filters to result.takeIf { belt.io == Io.INPUT }
+        }
+        val filters =
+            if (belt.io == Io.OUTPUT && production.recipe.result.keys.count { !it.isFluid } > 1) {
+                materials
+            } else {
+                emptySet()
+            }
+        return filters to null
     }
 
     /** How many inserters one machine needs for the [used] materials on its lane. */

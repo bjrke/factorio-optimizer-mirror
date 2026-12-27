@@ -9,6 +9,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.pairsNeeded
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowInputs
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.rowOutputs
 import de.bjrke.factorio.optimizer.common.core.model.Material
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.factorio.optimizer.common.model.IndexSet
@@ -165,31 +166,34 @@ internal class FeedNode(
 
     /**
      * The links that feed this production: one per in-plan producer of a solid ingredient. Fluids
-     * are never links. Multi-producer materials are not filtered here; the explicit stone and
-     * solid-fuel policies keep them out of the direct-feed graph.
+     * and spoiling chests are never links: a chest needs its filtered belt input and output.
+     * Multi-producer materials are not filtered here; the explicit stone and solid-fuel policies
+     * keep them out of the direct-feed graph.
      */
     val ingredients by lazy {
-        if (production.factory.chainedFluid) emptyList()
+        if (production.factory.chainedFluid || production.factory == Factory.SPOILING) emptyList()
         else
             recipe.ingredients.keys
                 .filterNot { it.isFluid }
                 .flatMap { material ->
-                    ctx.producers[material].orEmpty().map {
-                        ctx.feedLink(it, production, material)
-                    }
+                    ctx.producers[material]
+                        .orEmpty()
+                        .filter { it.factory != Factory.SPOILING }
+                        .map { ctx.feedLink(it, production, material) }
                 }
     }
 
-    /** Every plan consumer that takes any solid result of this production. */
+    /** Every plan consumer that takes any solid result, excluding spoiling chests. */
     val consumers: List<FeedLink> by lazy {
-        if (production.factory.chainedFluid) emptyList()
+        if (production.factory.chainedFluid || production.factory == Factory.SPOILING) emptyList()
         else
             recipe.result.keys
                 .filterNot { it.isFluid }
                 .flatMap { material ->
-                    ctx.consumers[material].orEmpty().map {
-                        ctx.feedLink(production, it, material)
-                    }
+                    ctx.consumers[material]
+                        .orEmpty()
+                        .filter { it.factory != Factory.SPOILING }
+                        .map { ctx.feedLink(production, it, material) }
                 }
     }
 

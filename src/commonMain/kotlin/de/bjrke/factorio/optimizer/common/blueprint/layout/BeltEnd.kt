@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.layout
 
+import de.bjrke.factorio.optimizer.common.game.prototype.SpoilingChest
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 
 /**
@@ -25,6 +26,10 @@ enum class BeltEnd(val code: Char?, val identifier: String) {
     /** Whether this is a chest marker (rather than the plain constant-combinator label). */
     val isChest: Boolean
         get() = this != CONSTANT_COMBINATOR
+
+    /** The chest a spoiling row uses; steel is the default unless wooden was selected. */
+    val spoilingChest: SpoilingChest
+        get() = if (this == WOODEN_CHEST) SpoilingChest.WOODEN else SpoilingChest.STEEL
 
     /**
      * The columns the fluid marker for this end occupies: one tile for the cheat infinity pipe, and

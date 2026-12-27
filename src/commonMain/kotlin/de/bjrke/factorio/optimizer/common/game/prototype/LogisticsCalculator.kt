@@ -98,6 +98,10 @@ class LogisticsCalculator(
     val poles
         get() = logistics.poles
 
+    /** The item stack sizes by prototype name, used to size spoiling chests. */
+    internal val itemStackSizes
+        get() = logistics.itemStackSizes
+
     /** The default temperature of a fluid, for an infinity pipe source; 0 when unknown. */
     fun fluidTemperature(material: Material) = logistics.fluidTemperatures[material] ?: 0
 
@@ -155,6 +159,10 @@ class LogisticsCalculator(
         )
     }
 }
+
+/** The prototype stack size of [material], or one when the dump did not provide it. */
+internal fun LogisticsCalculator.itemStackSize(material: Material) =
+    itemStackSizes[material.prototypeName] ?: 1
 
 /**
  * How [LogisticsCalculator.transport] moves one material: a fluid needs [pumps] and a pipe, a solid

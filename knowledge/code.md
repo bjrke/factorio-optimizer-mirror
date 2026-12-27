@@ -31,9 +31,10 @@ CLI (JVM) from one shared core.
     `Factory.kt` (`Factory`, `FactorySpec`, and the surface-aware `FactoryConfig` with
     the boiler/heat exchanger group), `Category.kt`,
     `Logistics.kt` (`BeltStats`/`InserterStats`/`PoleStats`, `Logistics` and
-    `LogisticsConfig`), `LogisticsCalculator.kt` (the layout's belt/inserter rates
-    from a selected tier, `LogisticsCalculatorSelection`, `InserterRate`,
-    `TransportCounts`, `beltStackFor`), `MachineFluidPorts.kt` (the one fluid-port assignment,
+    `LogisticsConfig`, including item stack sizes), `LogisticsCalculator.kt` (the layout's
+    belt/inserter rates from a selected tier, `LogisticsCalculatorSelection`, `InserterRate`,
+    `TransportCounts`, `beltStackFor`), `SpoilingChest.kt` (the real chest prototypes and inventory
+    slots used for spoiling), `MachineFluidPorts.kt` (the one fluid-port assignment,
     `prototypeFluidPorts` and `fluidPortsFit`), `Surface.kt` (`Surface`,
     `SurfaceProperty/Condition`, the surface rules as `Surface.accepts*`
     extensions; the enum values are the curated fallbacks the dump overrides),
@@ -116,9 +117,8 @@ CLI (JVM) from one shared core.
       `validation` holds the invariant checks (`LayoutValidation*.kt`). This tree
       must never mention the optimizer.
     - `blueprint/planning` — planning the blueprint. It holds the plan reduction
-      (`blueprintPlan`, `plannedSources`, `BlueprintSelection`, `BandFitValidation`)
-      at the stage root
-      and clusters the planner by
+      (`blueprintPlan`, `plannedSources`, `BlueprintSelection`, `BandFitValidation`,
+      `SpoilingPlan`) at the stage root and clusters the planner by
       concern: `plan` — the shared vocabulary (`BlueprintPlan` and its result,
       the `Planned*` types, the machine facing and port edges, the budget
       (`MAX_COPIES`), `ImportExtension` (the import

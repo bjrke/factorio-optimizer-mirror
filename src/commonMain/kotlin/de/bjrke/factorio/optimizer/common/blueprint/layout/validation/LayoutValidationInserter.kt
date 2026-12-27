@@ -38,12 +38,14 @@ private fun checkInserter(
 }
 
 /**
- * An inserter filter must be one of the materials the inserter moves. The transport checks above
- * then prove that the source and drop support those materials, so a filter cannot name a product
- * the machine does not make or a belt does not carry.
+ * An inserter filter must be one of the materials the inserter moves. A spoiling input additionally
+ * accepts its [InserterEntity.spoilResult], which may already have spoiled on the source belt; the
+ * steady-state transport checks still use only the source material. Every other filter must name a
+ * product the machine makes or a material the belt carries.
  */
 private fun checkFilters(inserter: InserterEntity, errors: MutableList<LayoutIssue>) {
-    val unsupported = inserter.filters.filterNot { it in inserter.materials }
+    val unsupported =
+        inserter.filters.filterNot { it in inserter.materials || it == inserter.spoilResult }
     if (unsupported.isNotEmpty())
         errors +=
             inserter.area.issue(

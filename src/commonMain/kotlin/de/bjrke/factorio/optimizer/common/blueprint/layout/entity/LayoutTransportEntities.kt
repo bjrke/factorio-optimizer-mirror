@@ -78,12 +78,14 @@ data class InserterEntity(
     /** The circuit condition that enables this inserter, if any. */
     val circuitCondition: CircuitCondition? = null,
     /**
-     * The materials the game is told to filter for, if any. Only output-belt inserters of a
-     * multi-solid recipe carry one, so the inserter takes one product and leaves the belt for
-     * another; direct machine-to-machine inserters need none because their destination machine
-     * accepts only its recipe's ingredients.
+     * The materials the game is told to filter for, if any. Output-belt inserters of a multi-solid
+     * recipe take one product, and spoiling inserters keep unspoiled items out of the output;
+     * direct machine-to-machine inserters need none because their destination accepts only its
+     * recipe's ingredients.
      */
     val filters: Set<Material> = emptySet(),
+    /** The already-spoiled result a spoiling input inserter also accepts from its source belt. */
+    val spoilResult: Material? = null,
 ) : TransportEntity {
 
     init {

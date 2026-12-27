@@ -175,6 +175,26 @@ class LayoutValidationInserterTest : BaseGameCtxTest() {
     }
 
     @Test
+    fun aSpoilingInputAcceptsTheResultThatAlreadySpoiledOnItsBelt() {
+        val inserter =
+            inserter(
+                    0,
+                    0,
+                    materials = setOf(ironPlate),
+                    filters = setOf(ironPlate, copperPlate),
+                )
+                .copy(spoilResult = copperPlate)
+        val entities =
+            listOf(
+                belt(1, 0, ironPlate),
+                inserter,
+                belt(-1, 0, ironPlate),
+            )
+
+        assertEquals(emptyList(), validateLayout(entities))
+    }
+
+    @Test
     fun singleMaterialMessagesKeepTheirWording() {
         assertTableOf(
             SingleMaterialCase(

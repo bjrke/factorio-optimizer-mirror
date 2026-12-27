@@ -24,6 +24,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculatorSele
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsConfig
 import de.bjrke.factorio.optimizer.common.game.prototype.MAX_INTERMEDIATE_LIMIT
 import de.bjrke.factorio.optimizer.common.game.prototype.ParsedRecipe
+import de.bjrke.factorio.optimizer.common.game.prototype.SpoilingChest
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.game.selection.excludedMaterialsFromUrl
@@ -114,7 +115,12 @@ fun testBlueprintPlan(
     result: OptimizationResult,
     logistics: LogisticsCalculator,
     scale: Double = 1.0,
-) = assertIs<BlueprintPlanResult.Planned>(blueprintPlan(result, logistics, scale)).plan
+    spoilingChest: SpoilingChest = SpoilingChest.STEEL,
+) =
+    assertIs<BlueprintPlanResult.Planned>(
+            blueprintPlan(result, logistics, scale, spoilingChest),
+        )
+        .plan
 
 fun decode(blueprint: String): String {
     val compressed = Base64.getDecoder().decode(blueprint.substring(1))
@@ -141,7 +147,7 @@ data class Layout(
         beltEnd: BeltEnd,
         powerPole: PowerPole = PowerPole.MEDIUM_ELECTRIC_POLE,
     ) : this(
-        testBlueprintPlan(result, logistics, scale),
+        testBlueprintPlan(result, logistics, scale, beltEnd.spoilingChest),
         logistics,
         beltEnd,
         powerPole,

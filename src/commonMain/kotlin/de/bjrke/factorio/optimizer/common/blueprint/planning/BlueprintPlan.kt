@@ -13,6 +13,7 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.production.ALL_SCIENCE_PACKS
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
+import de.bjrke.factorio.optimizer.common.game.prototype.SpoilingChest
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
 import de.bjrke.factorio.optimizer.common.model.RecipeIndex
 import de.bjrke.factorio.optimizer.common.util.EPSILON
@@ -33,10 +34,11 @@ private const val MAX_CAPACITY_STEPS = 6
  * Only the production the target needs is built: the target recipe and every other recipe that
  * alone supplies one of the plan's materials, even when several recipes take that material. Every
  * other input — place-dependent recipes (mining/pumping/harvesting), oil processing, recycling,
- * crushing, spoiling, recipes that would need a mixed output belt, and the cycles the optimizer
- * discards — becomes an import; the remaining simple chemistry, organic, cryogenic, centrifuging
- * and smelting recipes are built. Each recipe is built with exactly the machine count the optimizer
- * sized for the requested rate.
+ * crushing, recipes that would need a mixed output belt, and the cycles the optimizer discards —
+ * becomes an import; the remaining simple chemistry, organic, cryogenic, centrifuging, smelting and
+ * spoiling recipes are built. Each recipe is built with exactly the machine count the optimizer
+ * sized for the requested rate. Spoiling productions are first re-sized to the selected chest's
+ * capacity and one-inserter throughput, so their machine count is the required chest count.
  *
  * A solid row's product belt fills one lane only, so no belt can deliver more than one lane's
  * capacity. A belt is stacked only when its producer stacks it (a stack inserter, or a
@@ -66,16 +68,19 @@ fun blueprintPlan(
     result: OptimizationResult,
     logistics: LogisticsCalculator,
     scale: Double = 1.0,
+    spoilingChest: SpoilingChest = SpoilingChest.STEEL,
 ): BlueprintPlanResult {
-    val targetName = result.target.name
-    val targetSolidResults = result.targetProduction.recipe.result.keys.count { !it.isFluid }
+    val adjustedResult = result.withSpoilingChests(logistics, spoilingChest)
+    val targetName = adjustedResult.target.name
+    val targetSolidResults =
+        adjustedResult.targetProduction.recipe.result.keys.count { !it.isFluid }
     return when {
         targetName == ALL_SCIENCE_PACKS ->
             BlueprintPlanResult.Unavailable(
                 "all-science-packs needs every science pack and is too large for one " +
                     "blueprint; choose a specific material",
             )
-        Category.IMPORT in result.targetProduction.recipe.categories ->
+        Category.IMPORT in adjustedResult.targetProduction.recipe.categories ->
             BlueprintPlanResult.Unavailable(
                 "no recipe produces $targetName on this surface; choose a material a recipe makes there",
             )
@@ -86,12 +91,12 @@ fun blueprintPlan(
             )
         // an externally processed recipe stays an import unless it is the target, and a
         // multi-solid one cannot become a normal filtered row (e.g. Fulgora's recycler targets)
-        targetSolidResults > 1 && !buildable(result.targetProduction.recipe) ->
+        targetSolidResults > 1 && !buildable(adjustedResult.targetProduction.recipe) ->
             BlueprintPlanResult.Unavailable(
-                "$targetName comes from ${result.targetProduction.recipe.name}, a recipe " +
+                "$targetName comes from ${adjustedResult.targetProduction.recipe.name}, a recipe " +
                     "outside the planned blueprint with $targetSolidResults solid results",
             )
-        else -> plannedPlan(result, logistics, scale)
+        else -> plannedPlan(adjustedResult, logistics, scale, spoilingChest)
     }
 }
 
@@ -105,6 +110,7 @@ private fun plannedPlan(
     result: OptimizationResult,
     logistics: LogisticsCalculator,
     scale: Double,
+    spoilingChest: SpoilingChest,
 ): BlueprintPlanResult.Planned {
     var effective = scale
     var forced = emptySet<Material>()
@@ -171,6 +177,7 @@ private fun plannedPlan(
             sources = plannedSources(feed.rows),
             scale = effective,
             label = planLabel(result.target, minOf(capacityShare, machineShare)),
+            spoilingChest = spoilingChest,
         ),
     )
 }

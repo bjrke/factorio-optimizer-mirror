@@ -131,7 +131,13 @@ internal fun runCli(
     val blueprintOutputs = Output.order.filter { it.blueprint && it in outputs }
     val outcome =
         if (blueprintOutputs.isEmpty()) null
-        else blueprintPlan(run.result, run.logistics, cli.normalizeTarget)
+        else
+            blueprintPlan(
+                run.result,
+                run.logistics,
+                cli.normalizeTarget,
+                cli.beltEnd.spoilingChest,
+            )
 
     val sections = mutableListOf<() -> Unit>()
     if (Output.SETTINGS in outputs) {

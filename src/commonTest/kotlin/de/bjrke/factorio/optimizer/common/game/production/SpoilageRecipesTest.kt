@@ -3,9 +3,12 @@ package de.bjrke.factorio.optimizer.common.game.production
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.copperBacteriaSpoilingRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironBacteriaSpoilingRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.jellynut
 import de.bjrke.factorio.optimizer.common.fixtures.spoilage
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
+import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
+import de.bjrke.factorio.optimizer.common.game.prototype.itemStackSize
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTable
 import de.bjrke.test.assertTableOf
@@ -96,4 +99,14 @@ class SpoilageRecipesTest : BaseGameCtxTest() {
                 assertEquals(10, recipes.values.count { it.categories.contains(Category.SPOILING) })
             },
         )
+
+    @Test
+    fun itemStackSizesAreParsedForSpoilingChests() {
+        val logistics = LogisticsCalculator(forActiveMods().logistics)
+
+        assertAll(
+            { assertEquals(50, logistics.itemStackSize(jellynut)) },
+            { assertEquals(200, logistics.itemStackSize(spoilage)) },
+        )
+    }
 }

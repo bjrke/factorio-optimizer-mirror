@@ -164,8 +164,11 @@ and fluid-lane stages are in `lanes-fluids.md`.
   unchanged. Each solid result is its own output belt group and its belt-end connector label names
   the material. `BandInterfacePlacer` puts a link's inserters on the free rows between the two bodies
   (one material each, as do the belt-end connector's) and adds no filter: the receiving machine
-  accepts only its recipe's ingredients. `LayoutValidationInserter` checks every material in an
-  inserter's set against its source and drop, and every filter against the inserter's materials.
+  accepts only its recipe's ingredients. A spoiling production instead places the plan's selected
+  one-tile `SpoilingChest`; its input filter contains source and result, its output filter only the
+  result, and `InserterEntity.spoilResult` records the already-spoiled input exception for
+  validation. `LayoutValidationInserter` checks every material in an inserter's set against its
+  source and drop, and every filter against the inserter's materials plus that explicit exception.
 - `blueprint/placing/compaction/CompactionPass.kt` — the seam-compaction loop; it re-stretches the
   underground runs after each corridor and shifts the import pins and bounds. A
   candidate that fails only after the stretch is ruled out by its seam path and the
@@ -266,7 +269,7 @@ for (the biochamber's pseudo nutrient fuel writes `nutrients`). See
 ## Tests
 
 The layout suites under `src/jvmTest/…/blueprint/printing` are grouped by
-scenario (layout, import, fluid, band, belt end, power, serialization).
+scenario (layout, import, fluid, band, belt end, spoiling, power, serialization).
 `BlueprintLayoutSnapshotTest` hashes the serialized JSON of representative plans,
 so any geometry, entity-order or wire-format change is deliberate.
 Run `find src/jvmTest -name '*Blueprint*Test.kt'` for the current list instead of

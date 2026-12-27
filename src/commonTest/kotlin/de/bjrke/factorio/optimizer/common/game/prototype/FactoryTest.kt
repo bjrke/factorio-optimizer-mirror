@@ -394,6 +394,7 @@ class FactoryTest {
             Factory.BIOCHAMBER,
             Factory.CAPTIVE_BITER_SPAWNER,
             Factory.BURNER_MINING_DRILL,
+            Factory.SPOILING,
         )
 
     @Test

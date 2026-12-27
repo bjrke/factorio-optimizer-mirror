@@ -434,7 +434,7 @@ internal fun blueprintPreview(
     beltEnd: BeltEnd,
     powerPole: PowerPole = PowerPole.MEDIUM_ELECTRIC_POLE,
 ): BlueprintPreview {
-    val outcome = blueprintPlan(result, logistics, normalizeTarget)
+    val outcome = blueprintPlan(result, logistics, normalizeTarget, beltEnd.spoilingChest)
     val layout =
         (outcome as? BlueprintPlanResult.Planned)?.let {
             rowLayout(it.plan, logistics, beltEnd, powerPole)

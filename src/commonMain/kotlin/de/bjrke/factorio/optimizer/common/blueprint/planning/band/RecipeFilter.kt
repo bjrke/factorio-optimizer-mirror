@@ -22,7 +22,8 @@ internal fun buildable(recipe: IndexedRecipe) =
  * pulls in a long fluid chain, so its products not produced by a simple recipe stay imports. Simple
  * chemical-plant recipes (plastic, sulfur, ...) are not excluded; only their fluid inputs are.
  * Centrifuging is planned too; the optimizer discards its cyclic recipes separately. Smelting is
- * planned as well, so a furnace row is built when the optimizer keeps its product.
+ * planned as well, so a furnace row is built when the optimizer keeps its product. Spoiling is
+ * planned as a chest row, with its rate adjusted by `SpoilingPlan` before this filter is applied.
  */
 private val externallyProcessedCategories =
     extractionCategories +
@@ -30,5 +31,4 @@ private val externallyProcessedCategories =
             Category.OIL_PROCESSING,
             Category.RECYCLING,
             Category.CRUSHING,
-            Category.SPOILING,
         )

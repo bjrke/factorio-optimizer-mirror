@@ -52,7 +52,7 @@ internal fun rowLayout(
     // fixed rectangle is their machine boxes plus the routing margin
     val rows = RowPlanner(plan, logistics).planRows(failures)
     val placer = LayoutPlacer(placerArea(rows), logistics)
-    placeRows(placer, rows, failures)
+    placeRows(placer, rows, failures, plan.spoilingChest)
 
     val router = LayoutRouter(placer, failures)
     val connector = BeltEndConnector(placer, beltEnd)

@@ -186,6 +186,21 @@ fluid feed, so a machine with too few ports would ship an unfed port; its produc
 instead, the same way a recipe no selected machine has the category for is imported. The port tile
 assignment and its guardrail are in `decisions.md`.
 
+## Spoiling chests
+
+`spoilageRecipes.kt` still creates the synthetic one-source/one-result recipes, but `RecipeFilter`
+now admits them and `SpoilingPlan.kt` re-sizes every `Factory.SPOILING` production before row
+planning. The selected `SpoilingChest` supplies its inventory slots; the smaller of the source and
+result prototype stack sizes comes from `Logistics.itemStackSizes`. Chest capacity and one output
+inserter's placing throughput, multiplied by the spoil time, bound the equivalent crafting speed.
+Scaling the optimizer's amount by the old/new speed ratio makes the ordinary whole-machine rounding
+produce the required chest count, with the existing cap and underbuild label still applying.
+
+Spoiling productions stay out of the main and belted direct-feed searches (`FeedNode` and
+`DirectFeed.linksBetween`), so their source and result always use belts. `BeltEnd.spoilingChest`
+selects wooden only for `WOODEN_CHEST` and steel for every other end; the web UI, CLI and layout
+fixture pass that choice into `blueprintPlan`, and `BlueprintPlan` carries it to placement.
+
 ## Machine fuel
 
 `MachineCatalog.fuelled` adds the fuel in `FactorySpec.fuel` to a recipe: the surface's

@@ -36,7 +36,7 @@ internal class FluidStage(plan: BlueprintPlan, givenRows: List<Row>? = null) {
     val rows = givenRows ?: RowPlanner(plan, logistics).planRows(failures)
     val placer =
         LayoutPlacer(placerArea(rows), logistics).also {
-            placeRows(it, rows, failures)
+            placeRows(it, rows, failures, plan.spoilingChest)
         }
     private val router = LayoutRouter(placer, failures)
     val feeder =

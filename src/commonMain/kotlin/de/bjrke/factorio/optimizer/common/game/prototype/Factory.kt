@@ -79,7 +79,7 @@ data class FactorySpec(
     val chainedFluid: Boolean = false,
     /**
      * Whether the blueprint entity carries a `recipe` setting. A boiler or heat exchanger converts
-     * water by itself and has no recipe prototype, so writing one would be invalid.
+     * water by itself and has no recipe prototype; the spoiling pseudo machine becomes a chest.
      */
     val writesRecipe: Boolean = true,
 )
@@ -289,8 +289,19 @@ enum class Factory(
         FactorySpec(speed = 48.0, spaceAgeOnly = true),
     ),
     SCIENCE_LAB(null, "lab", setOf(Category.SCIENCE_LAB)),
-    // spoilage only exists in Space Age
-    SPOILING(null, "spoilage", setOf(Category.SPOILING), FactorySpec(spaceAgeOnly = true)),
+    // spoilage only exists in Space Age; the blueprint places a one-tile chest, not this pseudo
+    // machine
+    SPOILING(
+        null,
+        "spoilage",
+        setOf(Category.SPOILING),
+        FactorySpec(
+            spaceAgeOnly = true,
+            needsPower = false,
+            size = Dimension(1, 1),
+            writesRecipe = false,
+        ),
+    ),
     NO_FACTORY(null, "infinity-chest", setOf(Category.IMPORT));
 
     val speed: Double

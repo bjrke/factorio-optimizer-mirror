@@ -10,7 +10,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.PoleStats
 import de.bjrke.factorio.optimizer.common.game.prototype.category
 import kotlinx.serialization.json.JsonObject
 
-/** Belt, inserter, pole and pump stats plus each fluid's default temperature, from the dump. */
+/** Belt, inserter, pole, pump, fluid-temperature and item-stack stats from the dump. */
 internal fun MaterialRegistry.logisticsStats(root: JsonObject) =
     Logistics(
         belts = beltStats(root),
@@ -25,7 +25,18 @@ internal fun MaterialRegistry.logisticsStats(root: JsonObject) =
                     element.number("default_temperature")?.toInt()?.let { Material(name) to it }
                 }
                 .toMap(),
+        itemStackSizes = itemStackSizes(root),
     )
+
+/** The stack size of every item and capsule prototype, keyed by its prototype name. */
+private fun itemStackSizes(root: JsonObject) =
+    listOf("item", "capsule")
+        .flatMap { kind ->
+            root.table(kind).filterValueIsInstance<JsonObject>().mapNotNull { (name, element) ->
+                element.number("stack_size")?.toInt()?.let { name to it }
+            }
+        }
+        .toMap()
 
 /**
  * The speed of every transport belt and the reach of its underground counterpart. The reach is not

@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.common.blueprint.layout
 
+import de.bjrke.factorio.optimizer.common.game.prototype.SpoilingChest
 import de.bjrke.test.assertTableOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,5 +18,18 @@ class BeltEndTest {
             BeltEnd.STEEL_CHEST to 3,
         ) { (beltEnd, width) ->
             assertEquals(width, beltEnd.fluidMarkerWidth)
+        }
+
+    @Test
+    fun onlyWoodenSelectionUsesWoodenSpoilingChests() =
+        assertTableOf(
+            BeltEnd.CONSTANT_COMBINATOR to SpoilingChest.STEEL,
+            BeltEnd.INFINITY_CHEST to SpoilingChest.STEEL,
+            BeltEnd.BUFFER_CHEST to SpoilingChest.STEEL,
+            BeltEnd.STORAGE_CHEST to SpoilingChest.STEEL,
+            BeltEnd.WOODEN_CHEST to SpoilingChest.WOODEN,
+            BeltEnd.STEEL_CHEST to SpoilingChest.STEEL,
+        ) { (beltEnd, chest) ->
+            assertEquals(chest, beltEnd.spoilingChest)
         }
 }

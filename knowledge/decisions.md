@@ -14,6 +14,21 @@ points at the owning symbol instead of restating it. No constant values, no layo
 test-function names. Keep an entry under ~10 lines and prepend a new one. A change that supersedes
 an entry rewrites or deletes it — never add a "supersedes" note.
 
+## 2026-12-27 — Spoiling is a filtered chest row
+
+**Decision.** A synthetic spoiling recipe is built as one-tile chests, not as its pseudo factory or
+as a direct-feed band member. Planning re-sizes its production to the selected chest's inventory
+and one-inserter throughput; placement uses steel unless wooden was explicitly selected.
+
+**Guardrail.** Keep spoiling out of every band-search path so its belts retain explicit filters.
+The input accepts both source and already-spoiled result, while the output accepts only the result;
+the input's steady-state flow material remains the source, with the result modeled separately for
+validation. Never emit the pseudo `spoilage` entity or a chest `recipe` field.
+
+**See.** `blueprint/planning/SpoilingPlan.kt`,
+`blueprint/planning/row/{RowPlacement,MachineInserterPlacer}.kt`,
+`blueprint/layout/entity/LayoutTransportEntities.kt`, `game/prototype/SpoilingChest.kt`.
+
 ## 2026-12-12 — The preview bakes static game art
 
 **Decision.** The blueprint preview draws the game's own entity art, baked once by

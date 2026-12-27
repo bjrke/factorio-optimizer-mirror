@@ -2,6 +2,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.ChestEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MachineEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
@@ -9,30 +10,38 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.placeBelt
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
+import de.bjrke.factorio.optimizer.common.game.prototype.SpoilingChest
 
 /**
  * Writes every row planned by `RowPlanner.planRows` into [placer]: the machines first, then the
- * inserters and band interfaces that serve them, then the lane belts and their merges. Only a merge
- * needs a free-tile check, and the placer answers it instead of a set of planned coordinates.
+ * inserters and band interfaces that serve them, then the lane belts and their merges. A spoiling
+ * production places its selected [spoilingChest] instead of a pseudo machine. Only a merge needs a
+ * free-tile check, and the placer answers it instead of a set of planned coordinates.
  */
 internal fun placeRows(
     placer: LayoutPlacer,
     rows: List<Row>,
     failures: MutableList<LayoutIssue>,
+    spoilingChest: SpoilingChest = SpoilingChest.STEEL,
 ) {
     val machineInserters = MachineInserterPlacer(placer, failures)
     val bandInterfaces = BandInterfacePlacer(placer)
     for (row in rows) {
         for (machine in row.machines) {
-            placer.place(
-                MachineEntity(
-                    machine.production.factory,
-                    machine.area,
-                    machine.production.recipe.name,
-                    machine.direction,
-                    machine.mirror,
-                ),
-            )
+            if (machine.production.factory == Factory.SPOILING) {
+                placer.place(ChestEntity(machine.area, spoilingChest.identifier))
+            } else {
+                placer.place(
+                    MachineEntity(
+                        machine.production.factory,
+                        machine.area,
+                        machine.production.recipe.name,
+                        machine.direction,
+                        machine.mirror,
+                    ),
+                )
+            }
         }
         machineInserters.place(row)
         bandInterfaces.place(row)
