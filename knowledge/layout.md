@@ -8,232 +8,163 @@ lanes and fluid lanes are in `lanes-fluids.md`.
 ## Pipeline
 
 `blueprint/planning/blueprintPlan` (`BlueprintPlan.kt`) builds the plan from the
-optimizer's `OptimizationResult`; `blueprint/RowLayout.kt` builds a
-`BlueprintPlan` plus a `LogisticsCalculator` into a `LayoutResult`
-(`blueprint/LayoutResult.kt`), whose `blueprint()` is a
-`Blueprint` (`blueprint/printing/model/Blueprint.kt`). `rowLayout(plan, logistics, beltEnd)`
-runs the ordered passes — recipe rows, the product-row reservation, import preparation,
-fluid lanes and source markers, solid import deliveries, produced solid deliveries,
-the drain/feed lane link, the fluid drain markers, trim import prefixes, stretch underground runs,
-the shared drain output column, compaction, the solid
-target output connector, poles (which place their wires) — and returns a
-`LayoutResult`; its `blueprint()` carries the placed `LayoutEntity`s in insertion order (the list
-position plus one is the `entity_number`) and the chest-connector wires from
-`blueprint/printing/output/ChestWires.kt`. The order is load-bearing: fluid lanes go
-before solid belts, solid imports go before produced deliveries, the lane link
-after the other routes so it can go around them, the import trim before the
-underground stretch, compaction before the poles. `blueprint/layout/validation` also
-requires every routed underground belt end to connect through a same-material
-belt or the previous run (an output end may feed the next input directly), every
-splitter to be fed on its back face, no belt to circle back into itself
-(`LayoutValidationFlow.kt`), every lane claimed at a connection boundary to have
-a feeder (`LayoutValidationLaneCoverage.kt`), no loader standing above a tunnel
-span, and every fluid network to end at a source, a machine output or a drain
-(`LayoutValidationFluid.kt`); compaction rejects a corridor that would leave an
-entrance or exit orphaned (connector ends are recognized by their 2/4-tile partner
-pattern). After power placement `rowLayout` also runs `validatePower` (every
-powered entity in a pole supply area, every pole wired into one network), and
-`LayoutValidationPorts.kt` checks that every fluid port of a plan machine holds a
-pipe. Both append to the same `LayoutIssue` list.
-`LayoutResult.layoutDump()` is the one read-back of a finished layout
-(`LayoutDump`: placed `LayoutEntity`s plus `LayoutIssue`s, each a message with the `Area` it
-blames); row-budget and target-output
-failures, route failures, `validateLayout` errors and the finished layout's port/power errors share
-that list, so a pre-existing error that switches compaction off is reported instead of silently
-shipping an uncompacted layout. `LayoutResult.issues` exposes the same list to the web preview, which draws a red
-box over every issue's area and shows the message on hover. The CLI's `--layout` renders the dump
-and the `jvmTest` suites assert
-on it through the `Layout` fixture in
-`jvmTest/…/common/blueprint/printing/fixtures/BlueprintIntegrationFixtures.kt`, so `rowLayout`
-and `LayoutResult` are `internal` and keep their accessors private.
+optimizer's `OptimizationResult`; `blueprint/RowLayout.kt` builds a `BlueprintPlan` plus a
+`LogisticsCalculator` into a `LayoutResult` (`blueprint/LayoutResult.kt`), whose `blueprint()` is
+a `Blueprint` (`blueprint/printing/model/Blueprint.kt`). `rowLayout(plan, logistics, beltEnd)` runs
+the ordered passes — recipe rows, product-row reservation, import preparation, fluid lanes and
+source markers, solid import deliveries, produced solid deliveries, the drain/feed lane link,
+fluid drain markers, trim import prefixes, stretch underground runs, the shared drain output
+column, compaction, the solid target output connector, poles (which place their wires) — and
+returns a `LayoutResult`; its `blueprint()` carries the placed `LayoutEntity`s in insertion order
+(list position + 1 is the `entity_number`) and the chest-connector wires from
+`blueprint/printing/output/ChestWires.kt`. The order is load-bearing: fluid lanes go before solid
+belts, solid imports before produced deliveries, the lane link after the other routes so it can go
+around them, the import trim before the underground stretch, compaction before the poles.
 
-`blueprint/flow` is the derived read model over the same finished entity list. `materialFlow`
-keeps one node per covered transport tile and directed candidate edges with material, exact lane
-and underground facts; invalid/foreign candidates remain visible to future validations instead of
-being filtered out. The web preview filters and traces this graph for its flow curves. Shared
-list-based underground pairing (`findUndergroundOutput`/`undergroundReach`) lives in
-`blueprint/layout/LayoutUnderground.kt`, below flow and validation, so none of them imports the
-other.
+`blueprint/layout/validation` requires underground belt ends to connect through a same-material
+belt or the previous run, splitter back faces to be fed, no belt circles, every claimed lane to
+have a feeder, no loader above a tunnel span, and every fluid network to end at a source, machine
+output or drain (`LayoutValidation*`); compaction rejects a corridor that would orphan an entrance
+or exit. After power placement `rowLayout` also runs `validatePower` and
+`LayoutValidationPorts` (every plan machine's fluid port holds a pipe). All failures append to one
+`LayoutIssue` list. `LayoutResult.layoutDump()` is the one read-back (`LayoutDump`: placed
+`LayoutEntity`s plus issues with the `Area` each blames); row-budget, target-output, route,
+validation, port and power failures share it, so a pre-existing error that switches compaction off
+is reported instead of silently shipping an uncompacted layout. `LayoutResult.issues` exposes the
+same list to the web preview (red box and hover message); CLI `--layout` renders the dump and
+`jvmTest` asserts on it through the `Layout` fixture in
+`jvmTest/…/common/blueprint/printing/fixtures/BlueprintIntegrationFixtures.kt`. `rowLayout` and
+`LayoutResult` stay `internal` with private accessors.
 
-The layout is split into a small mutable kernel plus stages. The kernel is
-private: `LayoutPlacer(bounds, logistics)` is the one surface a stage holds — the
-tile queries, the write primitives and the entity vocabulary — so no stage can
-reach the grid or keep a second copy of it. The machine rows are plain data
-passed to the method that needs them (`placeImports(rows)`,
-`prepareDeliveries(rows)`, `reserveTargetOutput(rows)`), so no stage holds the
-row plan. The `rowLayout` function only builds and returns a `LayoutResult`. The belt-row
-and fluid-lane stages are in `lanes-fluids.md`.
+`blueprint/flow` is the derived read model over the finished entity list: `materialFlow` keeps
+one node per covered transport tile and directed candidate edges with material, exact lane and
+underground facts; invalid/foreign candidates stay visible to future validations. The web preview
+filters and traces it for flow curves. Shared underground pairing (`findUndergroundOutput`/
+`undergroundReach`) lives in `blueprint/layout/LayoutUnderground.kt`, below flow and validation.
+
+The layout is a private mutable kernel plus stages: `LayoutPlacer(bounds, logistics)` is the one
+surface a stage holds — tile queries, write primitives, entity vocabulary — so no stage reaches
+the grid or keeps a second copy. Machine rows are plain data passed to the method that needs them
+(`placeImports(rows)`, `prepareDeliveries(rows)`, `reserveTargetOutput(rows)`), so no stage holds
+the row plan. `rowLayout` only builds and returns a `LayoutResult`. Belt-row and fluid-lane stages
+are in `lanes-fluids.md`.
 
 - `blueprint/layout/LayoutPlacer.kt` — the one editing surface over a layout and the private
-  kernel behind it. The `LayoutBoard` in the same file (with `TileGrid`, parallel dense arrays over
-  the fixed `Area`, indexed `x + y * width`, and `RowReservations`) holds the placed entities, the
-  live extent, the reserve/place/remove primitives and the tunnel index; it is `private`, so the
-  only way to a tile is the placer. The placer's `reserveRow` makes a product row a wall for
-  surface routes (a crossing tunnels under it). The rectangle is fixed: the row stage plans the
-  machine rows first (`planRows`, machines and their lane rows, no entities),
-  `placerArea(rows)` sizes it from the machine boxes plus `BOARD_MARGIN` (twice
-  `WIDE_ROUTE_MARGIN`), and `placeRows` writes the machines, inserters, band interfaces and
-  lanes into it. A merge asks the placer whether its tile is free instead of keeping a set of
-  planned coordinates. A write outside the rectangle is a bug, so no stage can silently pad the
-  layout or move its origin; the printed layout is the entity extent, never the margin.
-  The placer holds the prototype facts: every entity kind is named from
-  `game.prototype.LogisticsCalculator` (belt/inserter tier, underground range,
-  fluid temperatures). Single-tile entity placement lives in
-  `LayoutPlacement.kt`; `LayoutTunnels.kt` owns the surface tile, the underground
-  end and the tunnel, plus `tunnelPlan(material, from, to)` — the one calculation
-  of a link's tiles (surface tiles and run ends, at the material's reach) — which
-  `placeTunnelPlan` places and callers reuse for their fit checks, so a link is
-  never computed twice.
-  Runs meet end to end: an output end may feed the next run's input directly (pipes
-  and belts alike), and the validator accepts that.
-  The tunnel index is a dense `ByteArray` in `Tunnels.kt` (four axis/kind bits per tile);
-  `hasTunnel`/`markTunnel`/`markTunnels`/`clearTunnels` are placer members, and
-  `LayoutUnderground.kt` holds the run output lookup, the reach and `rebuildTunnels`. Marking and
-  checking take a `pipe` boolean, never a prototype name. `LayoutPipes.kt` holds the
-  one pipe-tile rule, `canPlacePipes` (the tile is free and no placed pipe beside
-  it carries another fluid — touching pipes merge in Factorio), which the lane
-  placer and the routed target-output feed share; `touchesForeign` is its neighbor test and
-  `Plumbing.joinsAt` reads a pipe-to-ground end's single mouth
-  (`PipeToGroundEntity.mouth`), so a pipe beside a foreign end's closed side does
-  not count as a merge. `FluidSourcePlacement.kt` owns the fluid marker block
-  (`fluidSourceTiles`, `placeFluidSource`) and its link; a tile merely
-  *reserved* is not a pipe yet; the routed feed
-  rejects any reserved tile itself (`LayoutPlacer.pipeAllowed` in
-  `blueprint/placing/plumbing/FluidRouting.kt`). `reserve(…, approach =
-  true)` marks the tile a solid feed's belt takes from (`feed - heading.step`) for that
-  feed's material without blocking its own route; `reservedMaterialAt` reads it, and
-  `BeltRouteRules` lets only that material use it.
-- `blueprint/placing/route/LayoutRouter.kt` — the belt/pipe profiles and the routing entry points;
-  `blueprint/placing/route/RouteProfile.kt` groups the costs (`RouteCosts`) and tunnel rules (`TunnelRules`) with
-  the `RouteRequest`, and `blueprint/placing/route/RouteSearch.kt` owns the weighted A* frontier and node
-  expansion; a `RouteNode` keeps the tile as two ints plus the heading and remaining straight run,
-  and `RouteGrid` stores the search's scores and predecessors densely over its fixed box, so a node
-  lookup is index arithmetic rather than a hash. The belt profile prices a bend above a straight tile and a tunnel entry at seven tiles
-  (`RouteCosts.turnCost`/`tunnelEntry`), so a route runs straight and rounds a belt row instead of
-  tunneling under it; a long crossing still tunnels. The search region is everything placed plus
-  `ROUTE_MARGIN` (3) tiles on the north, south and east side and the fixed `ROUTE_WEST_BOUND` on the
-  west — the import feed column (`IMPORT_FEED` in `blueprint/layout/LayoutPlacer.kt`), which bounds
-  belts and pipes alike; the north bound is floored at row 0, so even the wide retry never places a
-  route above the top row. The east and south bounds are clipped at the placer's fixed rectangle, so
-  a route can never leave it even after the live extent has grown. A start outside that region is
-  rejected rather than allowed to widen the box: it means the caller handed over a tile the layout
-  never placed. Every route starts on a
-  free tile it owns — the fluid path at a marker source, a free tile beside a lane tail, the
-  splitter branch at the exit — so it may begin with an underground run; an occupied start is
-  rejected and recorded as a layout issue, not routed. `LayoutRouter` retries
-  with `WIDE_ROUTE_MARGIN` only when that box has no route, and records the retry in the layout's
-  failures.
-- `blueprint/placing/special/PathPlacer.kt` — `placePath` and the tile roles for plain and
-  underground runs; shared by belt and pipe routes. `placePath` rejects a belt path that uses one
-  tile twice (`pathConflicts`, the tiles are returned and nothing is placed) and lets the caller
-  re-route; a pipe may revisit a tile, which is a junction. It is the shared
-  helper `routing` reaches (the `special` edge in the package dependency table).
-  `directionBetween` is the compass helper on the model (`core/model/Tile.kt`).
-- `blueprint/placing/compaction/UndergroundStretcher.kt` — grows underground runs along their own
-  straight surface run; its `RunGrowth` owns one run's budget, swallow rule and
-  end sharing. It first calls `UndergroundMerger` (`UndergroundMerger.kt`) on the whole straight lane,
-  which re-lays the tunneled span of one material/direction as the fewest runs that keep every
-  foreign tile buried and surfaces the rest, across plain belts/pipes between the runs too. The
-  merge is one decision per lane and every merged run is at its reach, so the following stretch
-  cannot undo it; the merge is skipped when compaction is skipped (`rowLayout` passes
-  `merge = canOptimize`). `RunGrowth` never swallows a machine port or a belt tile an inserter takes
-  from or drops onto, so a run cannot strand a row inserter or a pipe off its machine, and an end
-  the inserter or port already takes from stays put instead of moving away from it. The
-  ports are re-derived from the settled board (the plain pipes that touch a machine),
-  not kept as coordinates, so a corridor shift cannot leave a stale tile; it grows only where a
-  same-material full belt (or, at an exit, a splitter) still faces into the run past the swallowed
-  tile, so a moved entrance or exit keeps its feeder or lane.
-- `blueprint/planning/row/RowTopology.kt` — the target-last row topology. It builds the
-  producer graph from each row's external solid inputs (`rowInputs` minus
-  `fullyInternalInputs`) and `BlueprintPlan.producerOf`, roots it at the target, keeps every branch
-  contiguous and puts all of them north of the target, largest branch nearest it. The target is
-  always the southmost row and its product always exits south; rows disconnected from the target go
-  above it too. That shape lets a vertically mirrored copy meet the original product row at the
-  layout's southern edge. It owns the `RowUnit(index, row, side)` order, the preferred input and
-  output sides and the topology-aware test; its `FeedSides` gives every material one feed side and
-  the product side opposite it (`lanes-fluids.md`). Graph nodes are plan-row positions, so
-  structurally equal rows stay distinct occurrences.
+  kernel behind it. `LayoutBoard` (with `TileGrid`, parallel dense arrays over the fixed `Area`
+  indexed `x + y * width`, and `RowReservations`) holds entities, live extent, reserve/place/remove
+  primitives and the tunnel index; it is `private`, so the placer is the only way to a tile.
+  `reserveRow` makes a product row a wall for surface routes (a crossing tunnels under it). The
+  rectangle is fixed: `planRows` plans machine rows without entities, `placerArea(rows)` sizes it
+  from machine boxes plus `BOARD_MARGIN` (twice `WIDE_ROUTE_MARGIN`), and `placeRows` writes rows,
+  inserters, band interfaces and lanes. A write outside the rectangle is a bug; the printed layout
+  is the entity extent, never the margin. Prototype facts come from
+  `game.prototype.LogisticsCalculator`. `LayoutPlacement.kt` places single-tile entities;
+  `LayoutTunnels.kt` owns surface/underground ends and `tunnelPlan(material, from, to)`, the one
+  calculation of a link's tiles, reused for fit checks; runs meet end to end (an output end may
+  feed the next input directly). `Tunnels.kt` holds the dense `ByteArray` tunnel index (four
+  axis/kind bits per tile) with placer `hasTunnel`/`markTunnel`/`markTunnels`/`clearTunnels` and
+  `LayoutUnderground.kt` for lookup, reach and `rebuildTunnels`; marking takes a `pipe` boolean,
+  never a prototype name. `LayoutPipes.kt` holds `canPlacePipes` (free tile, no adjacent pipe
+  carrying another fluid — touching pipes merge) with `touchesForeign` and
+  `Plumbing.joinsAt` (`PipeToGroundEntity.mouth`). `FluidSourcePlacement.kt` owns the marker block
+  (`fluidSourceTiles`, `placeFluidSource`); a reserved tile is not a pipe yet, and
+  `LayoutPlacer.pipeAllowed` (`FluidRouting.kt`) rejects reserved tiles. `reserve(…, approach =
+  true)` marks the tile a solid feed's belt takes from for that feed's material without blocking
+  its route; `reservedMaterialAt` reads it, and `BeltRouteRules` admits only that material.
+- `blueprint/placing/route/LayoutRouter.kt` — belt/pipe profiles and routing entry points;
+  `RouteProfile.kt` groups `RouteCosts`, `TunnelRules` and the `RouteRequest`;
+  `RouteSearch.kt` owns the weighted A* frontier, `RouteNode` (tile as two ints, heading, straight
+  run) and dense `RouteGrid` scores/predecessors. A bend costs more than a straight tile and a
+  tunnel entry seven tiles (`RouteCosts.turnCost`/`tunnelEntry`), so routes run straight and round
+  a belt row instead of tunneling; a long crossing still tunnels. The search region is placed tiles
+  plus `ROUTE_MARGIN` (3) north/south/east and `ROUTE_WEST_BOUND` (the `IMPORT_FEED` column) west,
+  floored at row 0 and clipped to the placer rectangle. A start outside it is rejected rather than
+  widening the box. Every route starts on a free tile it owns (marker source, beside a lane tail,
+  splitter exit) and may begin underground; an occupied start is recorded as a layout issue.
+  `LayoutRouter` retries with `WIDE_ROUTE_MARGIN` only when the box has no route and records the
+  retry in failures.
+- `blueprint/placing/special/PathPlacer.kt` — `placePath` and tile roles for plain and underground
+  runs, shared by belt and pipe routes. `pathConflicts` rejects a belt path that reuses a tile
+  (nothing placed, caller re-routes); a pipe may revisit a tile (a junction). `directionBetween` is
+  the compass helper on the model (`core/model/Tile.kt`).
+- `blueprint/placing/compaction/UndergroundStretcher.kt` — grows underground runs along their
+  straight surface run; `RunGrowth` owns a run's budget, swallow rule and end sharing. It first
+  calls `UndergroundMerger` (`UndergroundMerger.kt`), which re-lays a straight lane's tunneled span
+  as the fewest runs keeping every foreign tile buried (across plain belts/pipes too); one decision
+  per lane, skipped when compaction is skipped (`merge = canOptimize`). `RunGrowth` never swallows a
+  machine port or an inserter's pickup/drop belt tile, keeps an end the inserter or port already
+  takes from, re-derives ports from the settled board (not coordinates), and grows only where a
+  same-material full belt (or an exit splitter) faces into the run past the swallowed tile.
+- `blueprint/planning/row/RowTopology.kt` — the target-last row topology. It builds the producer
+  graph from each row's external solid inputs (`rowInputs` minus `fullyInternalInputs`) and
+  `BlueprintPlan.producerOf`, roots it at the target, keeps every branch contiguous and north of the
+  target, largest branch nearest. The target is always southmost with its product exiting south;
+  disconnected rows go above it too, so a vertically mirrored copy meets the original product row
+  at the southern edge. It owns the `RowUnit(index, row, side)` order, preferred input/output
+  sides and the topology-aware test; `FeedSides` gives every material one feed side and the product
+  side opposite (`lanes-fluids.md`). Graph nodes are plan-row positions, so equal rows stay distinct
+  occurrences.
 - `blueprint/planning/row/RowPlanner.kt` — delegates to `RowTopology`, exposes the `RowUnit` order,
-  the side queries and `feedDirection`/`productDirection`, and owns `planRows` plus the pure row
-  geometry (`FixedBeltLocation`, `placerArea`, the row constants). A row is a band as tall as its
-  tallest machine, with every `PlacedMachine` on its own row inside it; `RowBelt.slot` says which of
-  the two fixed rows beside the band a belt takes, `MachineInserterPlacer` stands a machine's
-  inserters on the row it reaches and gives each the set of belt materials the recipe moves there;
-  an output belt inserter of a recipe with more than one solid result also gets an inserter filter
-  for its belt's material, while single-solid recipes leave the filter empty so blueprints stay
-  unchanged. Each solid result is its own output belt group and its belt-end connector label names
-  the material. `BandInterfacePlacer` puts a link's inserters on the free rows between the two bodies
-  (one material each, as do the belt-end connector's) and adds no filter: the receiving machine
-  accepts only its recipe's ingredients. A spoiling production instead places the plan's selected
-  one-tile `SpoilingChest`; its input filter contains source and result, its output filter only the
-  result, and `InserterEntity.spoilResult` records the already-spoiled input exception for
-  validation. `LayoutValidationInserter` checks every material in an inserter's set against its
-  source and drop, and every filter against the inserter's materials plus that explicit exception.
-- `blueprint/placing/compaction/CompactionPass.kt` — the seam-compaction loop; it re-stretches the
-  underground runs after each corridor and shifts the import pins and bounds. A
-  candidate that fails only after the stretch is ruled out by its seam path and the
-  loop tries the next corridor instead of aborting. The solid and fluid import
-  markers, their links and the lane head are pinned
-  (`ImportExtension.pinnedImportTiles`, passed to `nextCompaction` as `pinned`),
-  so compaction moves them as one column. Only a vertical corridor gets pins, and only
-  it moves the pins and `poleWestBound`: a horizontal corridor shifts rows, so its y
-  shift must never touch the pole's x bound. The pass builds one `LayoutIndex` for both
-  orientations and alternates the axis after every applied corridor, falling back to the
-  other when the preferred one has none.
-- `blueprint/placing/compaction/LayoutCompaction.kt` — seam compaction over a `LayoutIndex`;
-  `SeamGrid.kt` owns the removable-run grid and its `SeamSearch` dynamic program; `SeamSplices.kt`
-  holds the belt splice rule (`beltCuttable`): both sides of the cut continue it, it is a corner, or
-  a same-material tunnel output behind it takes over a feed into a belt, splitter or the next run's
-  input, and the last belt before a splitter or an input is a splice when the belt behind it feeds;
-  `CorridorShift` (in `LayoutCompaction.kt`) cuts one corridor and moves the far side; `shrinks`
-  compares the candidate's `layoutExtent`, never a second tile grid. `UndergroundSpans.kt` walls off
-  a tunnel's span when the seam runs along it, so both ends stay on the same side.
-- `blueprint/placing/special/PowerPlacer.kt` — pole coverage and pole-wire neighbours over the
-  final geometry. The pole comes from `PowerPole.forSelection`: none in space, the small pole for
-  an early-game assembling machine 1 on Nauvis, the medium pole otherwise. A burner machine is
-  unpowered (`MachineEntity.isPowered` follows `Factory.needsPower`), so a furnace or biochamber
-  row gets poles only for its inserters. When no free tile is in reach it buries a belt under the
-  pole (see the trap below); when two pole clusters are farther apart than one wire reach,
-  `blueprint/placing/special/PoleBridge.kt` bridges them over free tiles (see the trap below);
-  `rowLayout` stretches the underground runs once more after this pass.
-- `blueprint/placing/special/BeltEndConnector.kt` — the label, infinity-chest and chest belt ends,
-  their connector width/offset, and the chest circuit wires.
-- `blueprint/placing/routing/DeliveryRouter.kt` — routes the solid imports first and the produced
-  deliveries afterwards, and places an output connector for every solid sink
-  (`BlueprintPlan.solidSinks`: the solid target plus every unconsumed solid belt material, each
-  row's output belt if several rows export the same by-product; reporting a sink without a product
-  belt instead of silently skipping it); `reserveTargetOutput` reserves each sink's product row from the placed
-  belt east before any route, and a drain lane reserves its row east of the tail when its outlet
-  is recorded, so a feed may go around a row's west side but must tunnel to cross it.
+  side queries and `feedDirection`/`productDirection`, and owns `planRows` plus pure row geometry
+  (`FixedBeltLocation`, `placerArea`, row constants). A row is a band as tall as its tallest
+  machine, each `PlacedMachine` on its own row; `RowBelt.slot` picks one of the two fixed belt rows
+  beside the band. `MachineInserterPlacer` places machine-edge inserters with the set of belt
+  materials they move; an output belt inserter of a multi-solid recipe gets a filter for its belt's
+  material, single-solid recipes leave it empty so blueprints stay unchanged. Each solid result is
+  its own output belt group with the material in its connector label. `BandInterfacePlacer` places
+  link inserters on the free rows between bodies (one material each, no filter: the receiving
+  machine accepts only its recipe's ingredients). A spoiling production places the selected
+  one-tile `SpoilingChest`; input filter source + result, output filter result only;
+  `InserterEntity.spoilResult` records the already-spoiled exception for validation.
+  `LayoutValidationInserter` checks materials against source/drop and filters against the inserter's
+  materials plus that exception.
+- `blueprint/placing/compaction/CompactionPass.kt` — the seam-compaction loop: re-stretches
+  underground runs after each corridor and shifts import pins and bounds. A candidate that fails
+  only after the stretch is ruled out by its seam path; the loop tries the next corridor. Import
+  markers, links and lane head are pinned (`ImportExtension.pinnedImportTiles`, passed as `pinned`),
+  so compaction moves them as one column. Only a vertical corridor gets pins and moves them plus
+  `poleWestBound`; a horizontal corridor shifts rows and must never touch the pole's x bound. One
+  `LayoutIndex` serves both orientations; the axis alternates after every applied corridor,
+  falling back when the preferred one has none.
+- `blueprint/placing/compaction/LayoutCompaction.kt` — seam compaction over `LayoutIndex`;
+  `SeamGrid.kt` owns the removable-run grid and `SeamSearch`; `SeamSplices.kt` holds the belt splice
+  rule (`beltCuttable`: both sides continue the cut, it is a corner, a same-material tunnel output
+  takes over a feed, or the last belt before a splitter/input when the belt behind feeds);
+  `CorridorShift` cuts one corridor and moves the far side; `shrinks` compares `layoutExtent`, never
+  a second grid. `UndergroundSpans.kt` walls off a tunnel span when the seam runs along it.
+- `blueprint/placing/special/PowerPlacer.kt` — pole coverage and wire neighbors over final geometry.
+  `PowerPole.forSelection` picks none in space, small pole for an early-game assembling machine 1 on
+  Nauvis, medium otherwise. A burner machine is unpowered (`MachineEntity.isPowered` follows
+  `Factory.needsPower`), so a furnace or biochamber row gets poles only for inserters. With no free
+  tile in reach it buries a belt under the pole; `PoleBridge.kt` bridges clusters farther apart than
+  one wire reach over free tiles. `rowLayout` stretches underground runs once more after this pass.
+- `blueprint/placing/special/BeltEndConnector.kt` — label, infinity-chest and chest belt ends, their
+  connector width/offset, and chest circuit wires.
+- `blueprint/placing/routing/DeliveryRouter.kt` — routes solid imports first, produced deliveries
+  afterwards, and places an output connector for every solid sink (`BlueprintPlan.solidSinks`: the
+  solid target plus every unconsumed solid belt material, each row's output belt if several rows
+  export the same by-product; a sink without a product belt is reported). `reserveTargetOutput`
+  reserves each sink's product row east of its placed belt before any route, and a drain lane
+  reserves its row east of the tail, so feeds go around a row's west side but tunnel to cross.
   `placeTargetOutput` runs after compaction, joins the fluid drain column found from the block's
-  own markers (`drainColumnWest`; the cheat sink's own tile is the product loader's column, and
-  without a drain the connector is the eastmost entity, with multi-sink plans leaving a landing
-  tile east of the layout), and routes each sink belt last with its half lane (a crossing belt is
-  tunneled under), all connectors sharing one output column so they never shift each other east
-  incrementally. It first pulls the sink belt back out of the connector's column, because
-  compaction may splice its last tile there. A belt still east of the finished connector is a
-  failure; `blueprint/placing/plumbing/FluidOutputColumn.kt` runs after
-  the routes and before compaction, putting every fluid drain marker on one shared column that starts at the layout's
-  last tile and is free on every drain row, and routing a drain whose straight run is blocked;
-  `DeliveryPreparation` reserves the sinks and sources (imports first) and each sink's approach
-  tile for its material; a mixed input belt contributes two sinks (its straight feeder and its
-  turn feeder: a produced feeder on an outer lane feeds the merge from its open side, while an
-  import or an inner lane U-turns and enters the turn head-on from beyond it) and pins
-  the U-turn group. Every import marker ends one tile before `IMPORT_FEED` in
-  `blueprint/layout/LayoutPlacer.kt` (10 tiles west of `FIRST_MACHINE_X`, the first machine column)
-  and reaches west by its own size, so the marker design only changes the west extent and the belt
-  always starts on the same feed column. A belt route may not use a tile west of that feed column,
-  so a route never enters a marker. A delivery is re-searched with the tiles blocked when its path uses a
-  belt tile twice. `SplitDeliveryRouter` inserts the branch splitters,
-  `DeliveryNetworks` remembers the produced trunks and `BeltRouteRules` is the
-  belt-tile predicate shared by both routes; it never side-loads a mixed or
-  half-lane belt and keeps foreign belts off another feed's approach tile.
-  `blueprint/placing/routing/FluidFeedLinker.kt` links a trimmed
-  fluid marker to its lane head.
+  own markers (`drainColumnWest`), and routes each sink belt last with its half lane, all connectors
+  sharing one output column; it first pulls the sink belt out of that column because compaction may
+  splice its last tile there. A belt still east of the connector is a failure.
+  `FluidOutputColumn.kt` runs after routes and before compaction, putting every fluid drain marker
+  on one shared column starting at the layout's last tile, free on every drain row, and routing a
+  blocked drain. `DeliveryPreparation` reserves sinks and sources (imports first) and each sink's
+  approach tile; a mixed input belt contributes two sinks (straight feeder and turn feeder; a
+  produced outer-lane feeder feeds the merge from its open side, an import or inner lane U-turns and
+  enters head-on from beyond) and pins the U-turn group. Every import marker ends one tile before
+  `IMPORT_FEED` (10 tiles west of `FIRST_MACHINE_X`) and reaches west by its own size; a belt route
+  may not use a tile west of that feed column. A delivery is re-searched with tiles blocked when its
+  path reuses a belt tile. `SplitDeliveryRouter` inserts branch splitters, `DeliveryNetworks`
+  remembers produced trunks, `BeltRouteRules` is the shared belt-tile predicate (never side-loads a
+  mixed or half-lane belt, keeps foreign belts off another feed's approach tile).
+  `FluidFeedLinker.kt` links a trimmed fluid marker to its lane head.
 - `rowLayout` keeps the ordered pipeline and returns one `LayoutResult`, whose `blueprint()` and
-  `layoutDump()` read the same entity list; the
-  `planRows`/`placeRows`, `ImportExtension`, `FluidFeeder`, `FluidOutputColumn`, `ImportTrimmer` and
-  `CompactionPass` stages own the rest.
+  `layoutDump()` read the same entity list; `planRows`/`placeRows`, `ImportExtension`, `FluidFeeder`,
+  `FluidOutputColumn`, `ImportTrimmer` and `CompactionPass` own the rest.
 
 `common/util/Graph.kt` holds `connectedComponents`, used by pole wiring and the layout
 test fixtures instead of a per-suite breadth-first walk. `common/util/MathUtils.kt`

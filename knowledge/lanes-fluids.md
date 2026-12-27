@@ -24,133 +24,91 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   rows only appear from three belts on. The target row's product takes the far south row when an
   input also sits south, so it stays the layout's southmost belt. A row without a producer/consumer
   row keeps the legacy rate-ranked layout.
-- `blueprint/planning/row/RowPlanner.kt` — plans the machine rows (`Row` = `PlannedRow` +
-  `Area` + `RowLanes` + machines, declared in `Row.kt`) and the bands: `planRows(failures)`
-  returns the ordered rows and records capacity issues in the caller's list, and the lane
-  direction. It consumes
-  `planner.units` (already north to south) and `assignRowBelts`; the lane direction comes from
-  `FeedSides`, which gives every material network one feed side for its whole layout, so a
-  producer placed after its consumer still has a defined outlet. `RowLanes` holds at most
-  `MAX_ROW_BELTS` fixed belt locations as `RowBelt` values (y, `LaneLoad`, direction,
-  io and side), including the product; a mixed input belt also carries its `BeltMerge`
-  (merge column, above/below, the two feeder materials and the lane direction) and the
-  `sideLoadsTurn` decision, made while planning so placement and routing share it.
-  `LaneLoad` (in `layout/entity`) is the belt's two lanes in its own left/right
-  frame: both lanes for a plain input, one material per lane for a mix, and only the
-  inserter lane for a product. A product belt therefore delivers at most one lane, so
-  `blueprintPlan` bounds each output by its producer's lane capacity (the selected
-  inserter's `oneLaneCapacity()`, or the requested belt stack for a direct-output
-  machine with `stacksOnBelt`) and shrinks the scale rather than laying out an
-  overfilled product belt (`planning.md`). `beltFor` and `placeLanes` place the lane and its T
-  merge; the merge sits outside the pair of lane rows (far north above, near north
-  below, near south above, far south below), at `FIRST_MACHINE_X - EAST_MERGE_OFFSET`
-  (three columns west of the row, so its turn clears a fluid lane on the turn row)
-  for an east-fed lane and `row.right + 8` for a west-fed one. `planning/plan/BeltRows.kt` holds the
-  greedy packing (`packRowBelts`, `beltRowBudget`): every capacity-safe input pairs, lowest rate
-  first, one material per lane. An import anchors its pair to east so it stays straight; two
-  produced feeds from opposite directions stay separate. An over-capacity input only pairs for a
-  single-recipe row that would otherwise drop a belt row (or its product), and then accepts the
-  smaller lane rate. A `PlacedMachine`
-  carries its own `production`; `producerRow(material)` scans the planned rows for the row whose
-  `plannedRow` equals `BlueprintPlan.producerOf(material)`.
-  `MachineInserterPlacer` places the machine-edge inserters and
-  `BandInterfacePlacer` the gap inserters.
-- `blueprint/planning/row/FluidLane.kt` — the board-free lane shape: a plain junction pipe above
-  every port, a horizontal pipe-to-ground run across every gap (a pair of adjacent
-  ends in the two-tile gap between touching machines) and one vertical shaft per
-  port, whose ends sit one row inside the lane and on the port tile.
-  `blueprint/planning/row/RowFluidLane.kt` assigns the recipe's fluids to the machine ports in
-  `prototypeFluidPorts` order — inputs before outputs, each in recipe order. A port tile is
+- `blueprint/planning/row/RowPlanner.kt` — plans machine rows (`Row` = `PlannedRow` + `Area` +
+  `RowLanes` + machines in `Row.kt`) and bands: `planRows(failures)` returns ordered rows and
+  records capacity issues; it consumes `planner.units` (north to south) and `assignRowBelts`. The
+  lane direction comes from `FeedSides`, so a producer placed after its consumer still has a
+  defined outlet. `RowLanes` holds at most `MAX_ROW_BELTS` fixed `RowBelt` locations (y,
+  `LaneLoad`, direction, io, side), including the product; a mixed input belt also carries its
+  `BeltMerge` (column, above/below, feeder materials, lane direction) and `sideLoadsTurn`, decided
+  while planning so placement and routing share it. `LaneLoad` (in `layout/entity`) is the belt's
+  two lanes in its own left/right frame: both for a plain input, one material per lane for a mix,
+  only the inserter lane for a product. A product belt therefore delivers at most one lane, so
+  `blueprintPlan` bounds each output by producer lane capacity (`oneLaneCapacity()`, or the
+  requested stack for a direct-output machine with `stacksOnBelt`) and shrinks the scale
+  (`planning.md`). `beltFor`/`placeLanes` place the lane and T merge; the merge sits outside the
+  lane-row pair, `FIRST_MACHINE_X - EAST_MERGE_OFFSET` for an east-fed lane and `row.right + 8`
+  for a west-fed one. `planning/plan/BeltRows.kt` holds greedy packing (`packRowBelts`,
+  `beltRowBudget`): capacity-safe inputs pair lowest rate first, one material per lane; an import
+  anchors its pair east so it stays straight; two produced feeds from opposite directions stay
+  separate; an over-capacity input pairs only for a single-recipe row that would otherwise drop a
+  belt row (or product), accepting the smaller lane rate. `PlacedMachine` carries its own
+  `production`; `producerRow(material)` scans rows for the one equal to
+  `BlueprintPlan.producerOf(material)`. `MachineInserterPlacer` places machine-edge inserters and
+  `BandInterfacePlacer` gap inserters.
+- `blueprint/planning/row/FluidLane.kt` — the board-free lane shape: a junction pipe above every
+  port, a horizontal pipe-to-ground run across every gap, and one vertical shaft per port ending
+  one row inside the lane and on the port tile. `RowFluidLane.kt` assigns fluids to ports in
+  `prototypeFluidPorts` order (inputs before outputs, each in recipe order); port tiles are
   machine-relative (`machine.top + port.tile.y`), so a machine the band slid down gets a longer
-  shaft to the lane. A flow
-  with one material but several ports uses the **west** port for an ingredient and
-  the **east** port for a result, so ingredients enter from the west and results
-  chain east; the EMP's alternate 180° turn plus mirror reverses its port x. It
-  decides which side that puts a lane on, the lane row (two rows beyond the row's
-  outermost belt; a mixed belt's merge and turn are not part of the outline, the
-  merge offset keeps them west of the lane head) and its depth: a side places one
-  lane per fluid, each two rows further out than the last.
-  `blueprint/planning/row/FluidLanePlacer.kt` puts it on the board: the source or label block and its
-  connection run, the horizontal runs, the shaft ends and the tunnel index, skipping a shaft that
-  finds no room or is longer than the pipe's underground reach, so only that port is reported as
-  missing its lane and the rest of the lane is still built. It plans each run once
-  (`tunnelPlan`) and checks exactly the tiles that plan claims, so a run longer
-  than the pipe reach (a band whose fluid port is far from its lane head) is
-  checked and placed from the same list. A `LaneOutlet` decides where the marker sits: a source or
-  label block ends at the shared west column, while an unreused drain (the plan target, a byproduct)
-  hands its east junction to the **shared output column** the product belt's connector uses (see the
-  trap below).
+  shaft. A flow with one material but several ports uses the **west** port for an ingredient and
+  the **east** for a result; the EMP's 180° turn plus mirror reverses its port x. It decides the
+  side, lane row (two rows beyond the outermost belt; merge/turn are not part of the outline) and
+  depth (one lane per fluid, each two rows further out). `FluidLanePlacer.kt` puts it on the board
+  (source/label block and connection, horizontal runs, shaft ends, tunnel index), skipping a shaft
+  with no room or beyond pipe underground reach so only that port is reported and the rest of the
+  lane is built. Each run is planned once (`tunnelPlan`) and checked/placed from that list. A
+  `LaneOutlet` puts a source/label block on the shared west column and hands an unreused drain's
+  east junction to the **shared output column** (see trap below).
 - `blueprint/planning/plan/ImportExtension.kt` — the shared import bookkeeping: the marker rows
   already claimed, the import feeds to trim, the pinned marker tiles and the
   pole/compaction west bounds. The feeds are also the source of truth for what an
   import owns; no separate tile index is kept. The `drainOutlets` are its east mirror: the lane
   tails and side ports whose marker waits for the shared output column.
 - `blueprint/placing/plumbing/FluidFeeder.kt` — supplies every fluid. `placeImports()` lets
-  `blueprint/placing/plumbing/FluidLaneFeed.kt` place a lane for every fluid of every row that gets
-  one (north and south side) and records the port tiles those lanes reach. The lane is the only
-  feed: a machine input or output a lane was meant to serve and did not reach is reported, with
-  `(no fluid lane)` / `(no fluid port)` for an input and `(no fluid lane)` for an output; a port
-  the table gives no side has no lane to miss either, so an input without one is reported as a
-  missing lane too. The plan target's output is skipped there, because `placeDrains()` drains it
-  through its lane or its own marker; a side port has no lane at all. There is no routed input
-  fallback. A lane carries one
-  `(fluid, flow)` pair, so a fluid that is both an input and an output
-  gets a feed lane and a drain lane; `connectLanes()` joins the drain back into the feed after the
-  other routes. It starts on a free tile beside the drain tail, east first and then the far side,
-  so the first step may already dive; the start heads away from the tail, so a diving entrance
-  keeps its mouth on the tail's side. Only when no side is free, or no route exists, is the link
-  reported.
-  `placeDrains()` closes every fluid output no lane reached with a marker that deletes the fluid, so
-  the machine's output tank never fills: the plan target's output, and a **byproduct** whose port
-  is on a side edge, where no lane row can reach it. An **east** side port is handed to
-  `blueprint/placing/plumbing/FluidOutputColumn.kt`, whose straight run starts on the port itself
-  (so a belt beside the plant is buried under) and whose blocked run is routed to the shared
-  output column; a west side port, and a north/south port the lane missed, still gets a marker
-  routed beside the machine, because an eastward run from a west port starts on the machine's own
-  tile. That route takes the port the table assigns the flow (not the machine's first output
-  port, which may give the other result) and uses the same A* path;
-  a blocked output port is reported instead of left as a stub, while a source such as the offshore
-  pump has no port table and is skipped. The finished layout is validated again:
-  `LayoutValidationFluid.kt` requires every same-material network to end at a source, a machine
-  output or a drain, and `LayoutValidationPorts.kt` checks that every fluid port of a plan machine
-  holds a pipe carrying the recipe's fluid, with the port tile as the issue's area.
+  `FluidLaneFeed.kt` place a lane for every fluid of every row that gets one (north and south) and
+  records the port tiles reached. The lane is the only feed: a machine input/output a lane should
+  serve and did not reach is reported (`(no fluid lane)`/`(no fluid port)` for inputs,
+  `(no fluid lane)` for outputs; a port with no side has no lane to miss). The target's output is
+  skipped because `placeDrains()` drains it through its lane or own marker; a side port has no
+  lane. There is no routed input fallback. A lane carries one `(fluid, flow)` pair, so an
+  input-and-output fluid gets a feed lane and a drain lane; `connectLanes()` joins the drain back
+  after the other routes, starting on a free tile beside the drain tail (east first), so the first
+  step may dive; the start heads away from the tail. Report the link only when no side is free or
+  no route exists. `placeDrains()` closes every fluid output no lane reached with a marker that
+  deletes the fluid: the target's output and a **byproduct** whose port is on a side edge. An
+  **east** side port goes to `FluidOutputColumn.kt`, whose straight run starts on the port itself
+  and whose blocked run routes to the shared output column; a west side port and a missed
+  north/south port get a marker routed beside the machine, taking the port the table assigns the
+  flow (not the first output port) and using the same A* path; a blocked output port is reported,
+  while a source without a port table (offshore pump) is skipped. `LayoutValidationFluid` requires
+  every same-material network to end at a source, machine output or drain;
+  `LayoutValidationPorts` checks every plan machine port holds a pipe carrying the recipe's fluid.
 - `blueprint/placing/plumbing/FluidOutputColumn.kt` — puts every unreused drain on the shared
-  output column east of the factory and routes a drain whose straight run is blocked;
-  `FluidRouting.kt` holds the free-tile predicate and the start-and-route helpers it shares
-  with `connectLanes`. A fluid route always starts on a free tile — a marker source, or one tile
-  east of a lane tail — so it may begin with an underground run. The marker sits one tile west of
-  the port and searches its row **outward from the port's edge** (`portEdge`: north for a north
-  port, south for a south or side port), so it moves away from the row instead of across it. The
-  pass runs after the rows are placed (`placeRows`), so the belts and inserters a shaft buries itself under
-  already stand. The electromagnetic side-port chaining and the full column contract are traps
-  below.
+  output column east of the factory and routes a blocked straight run; `FluidRouting.kt` holds the
+  free-tile predicate and start-and-route helpers shared with `connectLanes`. A fluid route always
+  starts on a free tile (marker source, or one tile east of a lane tail), so it may begin
+  underground. The marker sits one tile west of the port and searches its row **outward from the
+  port's edge** (`portEdge`: north for a north port, south for a south or side port). The pass runs
+  after rows are placed. Side-port chaining and the full column contract are traps below.
 - `blueprint/placing/routing/ImportTrimmer.kt` — moves every import marker to one common column and
-  removes the straight belt prefix in front of it (`lastStraightEast`). Only a
-  straight run decides the column; a mixed feed that turns before its merge stays
-  inline instead of dragging every marker west. `blockedColumns` derives import ownership from the
-  feeds: connector labels lie west of `IMPORT_FEED`, a fluid feed owns its source block, and an
-  eastward belt on a row of `importFeeds` carrying that feed's material is the straight prefix.
-  Everything else is foreign; underground entries count as entities, so a tunnel is blocked by the
-  entries on its other rows even though its span has no entity. The shared column is the feed tile
+  removes the straight belt prefix (`lastStraightEast`). Only a straight run decides the column; a
+  mixed feed that turns before its merge stays inline. `blockedColumns` derives import ownership
+  from feeds: connector labels west of `IMPORT_FEED`, a fluid feed's source block, and an eastward
+  belt on an `importFeeds` row carrying that material; everything else is foreign (underground
+  entries count as entities, blocking a tunnel's other rows). The shared column is the feed tile
   just east of the marker strip — the anchor `BeltEndConnector.placeSolidConnector` takes — so the
-  strip occupies `column - width until column` and the column is capped at `blocked`, keeping every
-  foreign tile right of the strip; when the cap leaves no tile east of `IMPORT_FEED`, the trim falls
-  back to the inline marker. Every import marker ends one tile before `IMPORT_FEED` in
-  `blueprint/layout/LayoutPlacer.kt`, so its size only changes how far west
-  it reaches and every marker design routes the same feed belt. A **fluid** source block is placed
-  on that same column before routing, sharing the solid marker's east edge because a fluid marker
-  is a label; `blueprint/placing/routing/FluidFeedLinker.kt` moves it when the solid connector
-  column changed, then joins its lane head with a pipe-to-ground run
-  along the lane row (`FluidFeed` in `blueprint/planning/plan/ImportExtension.kt`). The block keeps
-  three tiles to its lane head, so the block's own end and the run's two ends touch and no surface
-  pipe stands in the row; the column search never steps west of `IMPORT_FEED`, so a block with
-  nothing better left stands there uncompacted.
-  Without solid imports the column is the shared fluid marker column, so the
-  stacked lane markers still share one column. The marker, link and head are
-  pinned so compaction shifts them as one group. The link is not pre-checked for
-  room: the lane row was laid before any route ran, so a link that would overlap a
-  placed tile or touch a foreign fluid is placed, rejected by `validateLayout` and
-  rolled back, keeping the previous marker and link.
+  strip occupies `column - width until column` and is capped at `blocked`; with no tile east of
+  `IMPORT_FEED` the trim falls back to the inline marker. Every import marker ends one tile before
+  `IMPORT_FEED`, so its size only changes how far west it reaches. A **fluid** source block sits on
+  that column before routing, sharing the solid marker's east edge; `FluidFeedLinker.kt` moves it
+  when the solid connector column changed, then joins its lane head with a pipe-to-ground run along
+  the lane row (`FluidFeed` in `ImportExtension.kt`). The block keeps three tiles to its lane head,
+  so block end and run ends touch and no surface pipe stands in the row; the column search never
+  steps west of `IMPORT_FEED`. Without solid imports the column is the shared fluid marker column.
+  Marker, link and head are pinned so compaction shifts them as one group. The link is not
+  pre-checked for room: it is placed, rejected by `validateLayout` and rolled back, keeping the
+  previous marker and link.
 
 ## Traps
 

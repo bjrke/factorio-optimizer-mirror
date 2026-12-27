@@ -145,6 +145,23 @@ area-specific facts are in the other knowledge files.
 - **`spotlessApply` after staging leaves the reformat unstaged.** Run it before
   `git add`; if the reformat was staged already, report it and let the user amend.
 
+## Comments
+
+- The default is no comment: make names, types and tests carry the intent. Try the
+  ladder first — extract a named function or predicate, name the constant, narrow the
+  type, pin the behavior with a test.
+- A comment states **why** or warns: the reason for a value, order, shape or unit, a
+  game rule, an external constraint, or what breaks if someone "fixes" it. Semantic
+  order that a type cannot express is a valid why-comment.
+- A comment never restates what the code does, repeats a name, or keeps a changelog.
+  Delete commented-out code.
+- KDoc is a one-line contract only where the signature does not already say it; do
+  not restate parameters or narrate the body. The reason for a constant, function or
+  class belongs in its KDoc, where the next editor reads it.
+- When editing a file, remove narration comments you pass; keep genuine why-comments.
+  Do not add a knowledge file for something a test or an existing owner file can
+  hold.
+
 ## Knowledge promotion
 
 Promote a finding into `knowledge/` only when it is reusable, stable and verified:

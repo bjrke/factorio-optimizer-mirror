@@ -108,6 +108,14 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
   platform-neutral. Full map: `knowledge/code.md`.
 - Code shape and collection construction preferences: `knowledge/conventions.md`.
 
+## Code comments
+
+- Default is no comment: names, types and tests carry intent. A comment states
+  why or warns — a reason, order, unit, game rule or external constraint — and
+  never restates the code. KDoc is a one-line contract only where the signature
+  doesn't say it. When editing a file, remove narration comments you pass.
+  Details: `knowledge/conventions.md` §Comments.
+
 ## Git workflow
 
 - Always branch off from `main` before making changes, and use a feature-branch name containing the
