@@ -39,7 +39,7 @@ internal fun LayoutEntity.putSettings(json: JsonObjectBuilder) {
         }
         is InserterEntity -> {
             if (mirror) json.put("mirror", true)
-            if (filters.isNotEmpty())
+            if (filters.isNotEmpty()) {
                 json.putJsonArray("filters") {
                     filters
                         .sortedBy { it.name }
@@ -48,9 +48,13 @@ internal fun LayoutEntity.putSettings(json: JsonObjectBuilder) {
                                 put("index", index + 1)
                                 put("name", material.prototypeName)
                                 put("quality", "normal")
+                                put("comparator", "=")
+                                put("count", 1)
                             }
                         }
                 }
+                json.put("use_filters", true)
+            }
         }
         is MachineEntity -> if (mirror) json.put("mirror", true)
         is MarkerEntity,

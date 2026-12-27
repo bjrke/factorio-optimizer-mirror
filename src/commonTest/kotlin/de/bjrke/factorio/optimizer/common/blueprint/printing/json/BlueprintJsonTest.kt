@@ -346,7 +346,7 @@ class BlueprintJsonTest : BaseGameCtxTest() {
     }
 
     @Test
-    fun anInserterFilterWritesItsFiltersOnlyWhenSet() =
+    fun anInserterFilterWritesItsFiltersAndEnablesFilteringOnlyWhenSet() =
         assertAll(
             {
                 val entity =
@@ -363,9 +363,15 @@ class BlueprintJsonTest : BaseGameCtxTest() {
                         put("index", 1)
                         put("name", "iron-plate")
                         put("quality", "normal")
+                        put("comparator", "=")
+                        put("count", 1)
                     }
                 }
-                assertEquals(expected, entityJson(entity).getValue("filters"))
+                val written = entityJson(entity)
+                assertAll(
+                    { assertEquals(expected, written.getValue("filters")) },
+                    { assertEquals(JsonPrimitive(true), written["use_filters"]) },
+                )
             },
             {
                 val entity =
@@ -376,7 +382,11 @@ class BlueprintJsonTest : BaseGameCtxTest() {
                         Direction.NORTH,
                         long = false,
                     )
-                assertNull(entityJson(entity)["filters"])
+                val written = entityJson(entity)
+                assertAll(
+                    { assertNull(written["filters"]) },
+                    { assertNull(written["use_filters"]) },
+                )
             },
         )
 

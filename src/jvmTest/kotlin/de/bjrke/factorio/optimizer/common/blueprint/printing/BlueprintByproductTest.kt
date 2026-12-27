@@ -83,7 +83,8 @@ class BlueprintByproductTest : BaseGameCtxTest() {
             {
                 assertContains(
                     json,
-                    "\"filters\":[{\"index\":1,\"name\":\"yumako-seed\",\"quality\":\"normal\"}]",
+                    "\"filters\":[{\"index\":1,\"name\":\"yumako-seed\",\"quality\":\"normal\"," +
+                        "\"comparator\":\"=\",\"count\":1}],\"use_filters\":true",
                     message = json,
                 )
             },

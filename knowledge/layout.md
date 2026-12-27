@@ -251,10 +251,11 @@ the placed belt and inserter; a fluid-only plan therefore omits unused logistics
 `blueprint/printing/json/BlueprintEntityJson.kt` writes each placed `LayoutEntity` directly
 (position, `direction`, `recipe`, `type`, `neighbours` and `control_behavior`), and
 `BlueprintSettingsJson.kt` writes its settings (`request_filters`, `bar`, `mirror`,
-`infinity_settings`, and an inserter's `filters` array of
-`{index, name, quality: "normal"}` entries only when the inserter has a filter); together they are
-the only place that knows the domain-to-wire mapping, and their `when`s list every `LayoutEntity`
-type so a new one fails to compile.
+`infinity_settings`, and an inserter's `filters` array plus `use_filters: true` only when the
+inserter has a filter. Each entry has
+`{index, name, quality: "normal", comparator: "=", count: 1}`); together they are the only place
+that knows the domain-to-wire mapping, and their `when`s list every `LayoutEntity` type so a new one
+fails to compile.
 An infinity pipe writes
 `infinity_settings` only as a source; a sink is unfiltered and writes none, so
 the game deletes whatever reaches it. Every item name the JSON writes comes from
