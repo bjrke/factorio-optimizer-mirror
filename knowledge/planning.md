@@ -241,6 +241,9 @@ start at the west edge where the first side port is free.
 
 ## Traps
 
+- **The optimizer keeps only a small LRU of target results.** Each cached result is a full
+  production network, so do not key an unbounded map by target; recent targets hit the cache and
+  the oldest is evicted. See `Optimizer.cache` and `TARGET_CACHE_SIZE`.
 - **A non-target unbarrel is planned but not laid out.** Rows never pipe fluids to each other,
   so an unbarrel for an imported fluid input stays in the plan while the blueprint keeps the
   fluid's marker. Only a fluid selected as the target is built. Do not add a fluid link to the

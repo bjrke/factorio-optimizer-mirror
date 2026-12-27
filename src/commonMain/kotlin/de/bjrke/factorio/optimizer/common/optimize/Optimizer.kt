@@ -22,6 +22,9 @@ import de.bjrke.factorio.optimizer.common.model.RecipeIndex
 private const val EPSILON = 1e-7
 private const val SLACK = 1e-6
 
+/** Bounds the target result cache; each entry is a full production network. */
+private const val TARGET_CACHE_SIZE = 64
+
 /**
  * A flow below this is a numerical sliver, not a production: the result view renders it as `0.0`
  * and its amount field cannot be edited. The lexicographic solve's second stage may leave such a
@@ -58,7 +61,8 @@ class Optimizer(
     maxIntermediates: Int = DEFAULT_INTERMEDIATE_LIMIT,
     excludedMaterials: Set<Material> = emptySet(),
 ) {
-    private val cache = mutableMapOf<Material, OptimizationResult>()
+    /** The most recently used target results, oldest first. */
+    private val cache = LinkedHashMap<Material, OptimizationResult>()
     private val machine = MachineCatalog(parsedRecipe, factories)
 
     /**
@@ -404,7 +408,16 @@ class Optimizer(
                         ?: recipe.result.keys.first()
             }
 
-    operator fun get(target: Material) = cache.getOrPut(target) { compute(target) }
+    operator fun get(target: Material): OptimizationResult {
+        cache.remove(target)?.let { hit ->
+            cache[target] = hit
+            return hit
+        }
+        return compute(target).also { result ->
+            if (cache.size == TARGET_CACHE_SIZE) cache.remove(cache.keys.first())
+            cache[target] = result
+        }
+    }
 }
 
 /**

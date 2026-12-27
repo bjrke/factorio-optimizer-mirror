@@ -12,6 +12,7 @@ import de.bjrke.test.assertAll
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -38,6 +39,39 @@ class OptimizerTargetTest : BaseGameCtxTest() {
                     result.factories.getValue(result.targetProduction.index),
                 )
             },
+        )
+    }
+
+    @Test
+    fun theTargetCacheIsABoundedLru() {
+        // one target beyond the 64-entry cache: touching the oldest keeps it and evicts next
+        val targets = List(65) { Material("bulk-$it") }
+        val recipes = targets.map { target ->
+            Recipe(
+                name = target.name,
+                ingredients = emptyMap(),
+                result = mapOf(target to 1.0),
+                time = 1.0,
+                categories = setOf(Category.CRAFTING),
+            )
+        }
+        val optimizer =
+            Optimizer(
+                ParsedRecipe(emptyList(), recipes, gameCtx = gameCtx),
+                setOf(Factory.ASSEMBLING_MACHINE_3),
+            )
+        val first = optimizer[targets[0]]
+        val second = optimizer[targets[1]]
+        for (index in 2 until targets.lastIndex) optimizer[targets[index]]
+        val firstAgain = optimizer[targets[0]]
+        val extra = optimizer[targets.last()]
+        val extraAgain = optimizer[targets.last()]
+        val secondAgain = optimizer[targets[1]]
+
+        assertAll(
+            { assertSame(first, firstAgain) },
+            { assertSame(extra, extraAgain) },
+            { assertNotSame(second, secondAgain) },
         )
     }
 

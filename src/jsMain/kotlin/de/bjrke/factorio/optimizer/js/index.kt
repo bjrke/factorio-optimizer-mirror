@@ -110,7 +110,7 @@ class FactorioOptimizerProps {
         materialRegistry.excludedMaterialsFromUrl(params[ParamName("excluded")]) -
             parsedRecipes.nonExcludableMaterials
 
-    // a target change reuses the result cache; every other configuration input drops it
+    // recent target results stay cached; every configuration input drops the optimizer
     val optimizer =
         useMemo(
             optimizerCacheKey(
