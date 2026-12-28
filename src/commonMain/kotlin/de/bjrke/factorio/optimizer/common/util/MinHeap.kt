@@ -38,16 +38,10 @@ class MinHeap<T : Any>(private val comparator: Comparator<T>) {
         return added
     }
 
-    /** Returns the smallest element without removing it, or `null` if this [MinHeap] is empty. */
     fun firstOrNull(): T? = items.firstOrNull()
 
-    /**
-     * Returns the smallest element without removing it, or throws [NoSuchElementException] if this
-     * [MinHeap] is empty.
-     */
     fun first(): T = firstOrNull() ?: throw NoSuchElementException("MinHeap is empty.")
 
-    /** Removes the smallest element and returns it, or `null` if this [MinHeap] is empty. */
     fun removeFirstOrNull(): T? {
         val last = items.removeLastOrNull() ?: return null
         if (items.isEmpty()) return last
@@ -57,10 +51,6 @@ class MinHeap<T : Any>(private val comparator: Comparator<T>) {
         return top
     }
 
-    /**
-     * Removes the smallest element from this [MinHeap] and returns that removed element, or throws
-     * [NoSuchElementException] if this [MinHeap] is empty.
-     */
     fun removeFirst(): T = removeFirstOrNull() ?: throw NoSuchElementException("MinHeap is empty.")
 
     /** Alias for [removeFirst], so code can read like `PriorityQueue.poll`. */

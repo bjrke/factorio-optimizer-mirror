@@ -74,8 +74,7 @@ external interface OptimizationResultPresenterDispatchProps : Props {
      * A committed amount edit (Enter or blur): replaces its history entry instead of one per edit.
      */
     var editNormalizeTo: (Double) -> Unit
-    /** Adds or removes [Material] from the exclusions; `true` excludes it from the plan. */
-    var changeExcluded: (Material, Boolean) -> Unit
+    var setExcluded: (material: Material, excluded: Boolean) -> Unit
 }
 
 external interface OptimizationResultPresenterProps :
@@ -274,7 +273,7 @@ private fun ChildrenBuilder.exclusionCheckbox(
                 visibility = if (enabled) Visibility.visible else Visibility.hidden
                 verticalAlign = VerticalAlign.middle
             }
-            onChange = { event -> props.changeExcluded(material, event.target.checked) }
+            onChange = { event -> props.setExcluded(material, event.target.checked) }
         }
     }
 }
@@ -540,10 +539,10 @@ fun ChildrenBuilder.urlOptimizationResultPresenter(props: FactorioOptimizerProps
         changeMaterial = { props.changeUrl { target = it } }
         changeNormalizeTo = { props.changeUrl { normalizeTarget = 1 / it } }
         editNormalizeTo = { props.changeUrl(replace = true) { normalizeTarget = 1 / it } }
-        changeExcluded = { material, exclude ->
+        setExcluded = { material, excluded ->
             props.changeUrl {
                 excludedMaterials =
-                    if (exclude) excludedMaterials + material else excludedMaterials - material
+                    if (excluded) excludedMaterials + material else excludedMaterials - material
             }
         }
     }

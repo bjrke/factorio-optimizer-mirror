@@ -12,8 +12,7 @@ class InserterRate(
     private val stats: InserterStats,
     private val handSize: Int,
     private val beltStack: Int,
-    /** The selected belt's speed in tiles per tick. */
-    private val beltSpeed: Double,
+    private val beltSpeedTilesPerTick: Double,
 ) {
     /** Whether the selected inserter can stack items on a belt (only the stack inserter can). */
     val stacksOnBelt: Boolean
@@ -35,7 +34,7 @@ class InserterRate(
     }
 
     /** Ticks the belt needs to move past the space a single item occupies on a lane. */
-    private fun beltSlotTicks() = 1.0 / (beltSpeed * BeltTier.ITEMS_PER_LANE)
+    private fun beltSlotTicks() = 1.0 / (beltSpeedTilesPerTick * BeltTier.ITEMS_PER_LANE)
 }
 
 class LogisticsCalculatorSelection(

@@ -52,37 +52,34 @@ internal class FluidFeedLinker(
         // three tiles west of the head leave the block's own end and the link's two ends touching
         if (markerEast > feed.head.x - 3) return false
         if (feed.source.x == markerEast) {
-            pin(feed, markerEast)
+            pinImportColumn(feed, markerEast)
             return true
         }
         val saved = placer.snapshot
-        removeSource(feed)
-        placeSource(feed, markerEast)
+        removeSourceAndLink(feed)
+        placeSourceAndLink(feed, markerEast)
         if (validateLayout(placer.placed).isNotEmpty()) {
             placer.restore(saved)
             return false
         }
         feed.source = Coordinate(markerEast, feed.row)
         imports.compactionWestBound = maxOf(imports.compactionWestBound, markerEast + 1)
-        pin(feed, markerEast)
+        pinImportColumn(feed, markerEast)
         return true
     }
 
-    /** Removes the source block and the run that joins it to the lane head. */
-    private fun removeSource(feed: FluidFeed) {
+    private fun removeSourceAndLink(feed: FluidFeed) {
         placer.removeFluidSource(beltEnd, feed.source)
         placer.removeFluidSourceLink(feed.material, feed.source, feed.head)
     }
 
-    /** Places the source block at [markerEast] and the walkable link to the lane head. */
-    private fun placeSource(feed: FluidFeed, markerEast: Int) {
+    private fun placeSourceAndLink(feed: FluidFeed, markerEast: Int) {
         val end = Coordinate(markerEast, feed.row)
         placer.placeFluidSource(beltEnd, end, feed.material, feed.io)
         placer.placeFluidSourceLink(feed.material, end, feed.head)
     }
 
-    /** Pins the marker block, the link and the head (plus the lane behind it) at one column. */
-    private fun pin(feed: FluidFeed, markerEast: Int) {
+    private fun pinImportColumn(feed: FluidFeed, markerEast: Int) {
         val start = markerEast - beltEnd.fluidMarkerWidth + 1
         for (x in start..feed.head.x) {
             imports.pinnedImportTiles += Coordinate(x, feed.row)

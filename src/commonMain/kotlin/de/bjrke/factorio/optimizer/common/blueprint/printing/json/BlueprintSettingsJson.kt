@@ -26,8 +26,7 @@ import kotlinx.serialization.json.putJsonArray
 /** The stock an infinity chest keeps available, matching what the game writes into a blueprint. */
 private const val INFINITY_STOCK = 100
 
-/** Writes the machine, chest and inserter settings in their blueprint field order. */
-internal fun LayoutEntity.putSettings(json: JsonObjectBuilder) {
+internal fun LayoutEntity.putSettingsInBlueprintOrder(json: JsonObjectBuilder) {
     when (this) {
         is InfinityChestEntity -> json.put("infinity_settings", settings.chestJson())
         // an unfiltered infinity pipe is a sink: it writes no settings, so the game deletes what

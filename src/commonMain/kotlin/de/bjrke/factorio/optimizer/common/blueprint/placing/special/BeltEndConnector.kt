@@ -152,7 +152,6 @@ internal class BeltEndConnector(private val placer: LayoutPlacer, private val be
         }
     }
 
-    /** Places a chest marker (always one tile) of the selected type. */
     private fun placeChest(
         coordinate: Coordinate,
         requestFilter: RequestFilter? = null,

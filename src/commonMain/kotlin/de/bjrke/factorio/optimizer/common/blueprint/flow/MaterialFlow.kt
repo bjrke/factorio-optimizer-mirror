@@ -51,7 +51,6 @@ internal fun materialFlow(entities: List<LayoutEntity>): MaterialFlow =
         buildMaterialFlow(entities, null)
     }
 
-/** Builds the candidate material-flow graph over an existing read-only [index]. */
 internal fun materialFlow(index: LayoutIndex): MaterialFlow =
     buildMaterialFlow(index.entities, index)
 

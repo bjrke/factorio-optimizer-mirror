@@ -101,7 +101,8 @@ internal class PowerPlacer(
                 .mapNotNull { tile -> beltToBury(tile)?.let { tile to it } }
         if (tiles.isEmpty()) return null
 
-        val comparator = compareBy<Coordinate>({ tileDistance(it, area) }, { it.y }, { it.x })
+        val comparator =
+            compareBy<Coordinate>({ chebyshevDistanceTo(it, area) }, { it.y }, { it.x })
         val (spot, belt) =
             tiles
                 .filter { (pos) -> poles.any { pos.distanceSq(it) <= wireReachSq } }
@@ -252,8 +253,7 @@ internal class PowerPlacer(
     }
 }
 
-/** The Chebyshev distance from [tile] to the closest tile of [area], zero inside it. */
-private fun tileDistance(tile: Coordinate, area: Area): Int =
+private fun chebyshevDistanceTo(tile: Coordinate, area: Area): Int =
     maxOf(
         area.x - tile.x,
         tile.x - area.endX + 1,

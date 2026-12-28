@@ -43,7 +43,7 @@ abstract class OptimizationResultTestBase : ComponentTest() {
         changeMaterial = { changedMaterials += it }
         changeNormalizeTo = { normalizedTo += it }
         editNormalizeTo = { normalizedTo += it }
-        changeExcluded = { material, exclude -> changedExclusions += material to exclude }
+        setExcluded = { material, excluded -> changedExclusions += material to excluded }
     }
 
     protected fun renderResult(
