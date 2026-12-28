@@ -5,8 +5,8 @@ package de.bjrke.factorio.optimizer.common.blueprint.layout
  * rectangle. Two runs may share a tile when their axes differ, or when their underground kinds
  * differ, so a tile keeps one bit per axis and kind — only a matching pair clashes.
  *
- * This is the dense replacement of the old `Set<Key>`: the same four bits per tile answer every
- * route's clash check without hashing a tile, an axis and a prototype name.
+ * Four bits per tile answer a route's clash check without hashing a tile, an axis and a prototype
+ * name.
  */
 internal class Tunnels(private val width: Int, private val height: Int) {
     private val flags = ByteArray(width * height)

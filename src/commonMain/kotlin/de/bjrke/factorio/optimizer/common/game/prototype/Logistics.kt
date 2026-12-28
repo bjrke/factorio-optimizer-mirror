@@ -70,13 +70,10 @@ enum class BeltTier(val code: Char?, val identifier: String, val spaceAgeOnly: B
     EXPRESS_TRANSPORT_BELT('e', "express-transport-belt"),
     TURBO_TRANSPORT_BELT('u', "turbo-transport-belt", spaceAgeOnly = true);
 
-    /** The underground belt prototype that pairs with this tier. */
     val undergroundBelt = identifier.replace("transport-belt", "underground-belt")
 
-    /** The splitter prototype that pairs with this tier. */
     val splitter = identifier.replace("transport-belt", "splitter")
 
-    /** The loader prototype that pairs with this tier. */
     val loader = identifier.replace("transport-belt", "loader")
 
     companion object {
@@ -140,7 +137,6 @@ data class LogisticsConfig(val logistics: Logistics, val spaceAge: Boolean = tru
             (!it.spaceAgeOnly || spaceAge) && it.identifier in logistics.belts
         }
 
-    /** The pickable inserter tiers: every [InserterTier.selectable] prototype the dump provides. */
     val availableInserters =
         InserterTier.entries.filter {
             it.selectable && (!it.spaceAgeOnly || spaceAge) && it.identifier in logistics.inserters

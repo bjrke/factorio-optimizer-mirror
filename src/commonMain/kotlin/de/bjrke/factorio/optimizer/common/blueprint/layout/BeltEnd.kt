@@ -23,7 +23,6 @@ enum class BeltEnd(val code: Char?, val identifier: String) {
     fun allowedOn(surface: Surface) =
         this == CONSTANT_COMBINATOR || this == INFINITY_CHEST || surface != Surface.SPACE
 
-    /** Whether this is a chest marker (rather than the plain constant-combinator label). */
     val isChest: Boolean
         get() = this != CONSTANT_COMBINATOR
 

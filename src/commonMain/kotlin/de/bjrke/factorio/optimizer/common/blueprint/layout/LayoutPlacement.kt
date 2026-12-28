@@ -68,7 +68,6 @@ internal fun LayoutPlacer.placeInserter(
     )
 }
 
-/** Two tiles across the belt it serves. */
 internal fun LayoutPlacer.placeLoader(
     coordinate: Coordinate,
     direction: Direction,

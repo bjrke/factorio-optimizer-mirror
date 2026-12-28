@@ -27,7 +27,6 @@ internal class LayoutResult(
     val issues: List<LayoutIssue>,
 ) {
 
-    /** The placed entities and the feed routes that failed, for the CLI's text layout. */
     fun layoutDump(): LayoutDump = LayoutDump(entities, issues)
 
     fun blueprint(): Blueprint =

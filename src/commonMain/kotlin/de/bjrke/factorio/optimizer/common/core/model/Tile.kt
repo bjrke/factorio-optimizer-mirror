@@ -54,7 +54,6 @@ enum class Direction(val step: Coordinate) {
     SOUTH(Coordinate.south),
     WEST(Coordinate.west);
 
-    /** The facing 180° away from this one. */
     fun opposite() =
         when (this) {
             NORTH -> SOUTH

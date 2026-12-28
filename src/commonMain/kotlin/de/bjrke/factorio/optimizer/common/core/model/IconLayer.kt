@@ -12,8 +12,8 @@ data class IconLayer(
 )
 
 /** Maps the few prototype names whose icon file differs from the prototype name. */
-private fun iconName(s: String) =
-    when (s) {
+private fun iconName(prototypeName: String) =
+    when (prototypeName) {
         "stone-wall" -> "wall"
         "raw-fish" -> "fish"
         "asteroid-collection" -> "asteroid-collector"
@@ -30,7 +30,7 @@ private fun iconName(s: String) =
         "heat-exchanger" -> "heat-boiler"
         "capture-robot-rocket" -> "capture-bot"
         "landing-pad-unloading-bay" -> "cargo-unloading-bay"
-        else -> s
+        else -> prototypeName
     }
 
 /**
@@ -53,8 +53,8 @@ fun iconLayers(name: String): List<IconLayer> =
                 IconLayer("spoilage", 0.5, left = 0.5, top = 0.5),
             )
         // The dump has no icon for a barrelled fluid; the game draws the barrel and puts the
-        // fluid's
-        // own icon inside it. The unbarrel recipe (`empty-<fluid>-barrel`) shows the same pair.
+        // fluid's own icon inside it. The unbarrel recipe (`empty-<fluid>-barrel`) shows the same
+        // pair.
         name.endsWith("-barrel") && name != "empty-barrel" ->
             listOf(
                 IconLayer("barrel-fill"),

@@ -27,7 +27,6 @@ fun <T> countVectors(elements: Array<T>, length: Int) = buildList {
     assign(0, length, length + 1 - elements.size)
 }
 
-/** The greatest common divisor of [first] and [second]. */
 fun greatestCommonDivisor(first: Int, second: Int): Int =
     if (second == 0) first else greatestCommonDivisor(second, first % second)
 
@@ -49,31 +48,32 @@ fun snapToWhole(count: Double) =
     }
 
 /**
- * The smallest whole number not below [d], treating a value within [EPSILON] of a whole number as
- * that number. A plan rate that should need two inserters can be `2.0000000000000004`; it still
+ * The smallest whole number not below [value], treating a value within [EPSILON] of a whole number
+ * as that number. A plan rate that should need two inserters can be `2.0000000000000004`; it still
  * needs two, not three.
  */
-fun epsilonCeil(d: Double) = ceil(snapToWhole(d)).toInt()
+fun epsilonCeil(value: Double) = ceil(snapToWhole(value)).toInt()
 
 /**
- * Rounds [d] to a few significant decimals: below a magnitude of one to [to] places, above [to] to
- * whole numbers, and in between to the first power of ten that reaches [to]. The magnitude picks
- * the precision, so a negative value rounds like its positive counterpart.
+ * Rounds [value] to a few significant decimals: below a magnitude of one through the
+ * [precisionScale] factor, above [precisionScale] to whole numbers, and in between to the first
+ * power of ten that pushes the magnitude past [precisionScale]. The magnitude picks the precision,
+ * so a negative value rounds like its positive counterpart.
  *
- * [d] must be finite. A non-finite value has no rounding to give back, and `NaN` would never
- * satisfy the recursion's exit condition, so it used to loop forever instead of returning a display
- * value.
+ * [value] must be finite: a non-finite value has no rounding to give back, and `NaN` would never
+ * satisfy the recursion's exit condition.
  */
-fun superRound(d: Double, to: Double = 1000.0): Double {
-    require(d.isFinite()) { "superRound needs a finite value but got $d" }
-    val magnitude = abs(d)
+fun superRound(value: Double, precisionScale: Double = 1000.0): Double {
+    require(value.isFinite()) { "superRound needs a finite value but got $value" }
+    val magnitude = abs(value)
     return when {
-        magnitude < 1.0 -> round(d * to) / to
-        magnitude > to -> round(d)
+        magnitude < 1.0 -> round(value * precisionScale) / precisionScale
+        magnitude > precisionScale -> round(value)
         else -> {
-            tailrec fun recursion(f: Double): Double {
-                val scaled = magnitude * f
-                return if (scaled > to) round(d * f) / f else recursion(f * 10.0)
+            tailrec fun recursion(factor: Double): Double {
+                val scaled = magnitude * factor
+                return if (scaled > precisionScale) round(value * factor) / factor
+                else recursion(factor * 10.0)
             }
             recursion(10.0)
         }
