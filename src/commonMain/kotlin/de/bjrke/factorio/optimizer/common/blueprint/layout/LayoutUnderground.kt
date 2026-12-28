@@ -49,7 +49,6 @@ private fun UndergroundEntity.pairsWith(candidate: UndergroundEntity): Boolean {
 internal fun LayoutPlacer.rangeOf(material: Material) =
     if (material.isFluid) PIPE_UNDERGROUND_RANGE else logistics.undergroundRange
 
-/** The output [input] pairs with, looking along its direction within its run's reach. */
 internal fun findUndergroundOutput(
     index: LayoutIndex,
     input: UndergroundEntity,
@@ -81,7 +80,6 @@ internal fun LayoutPlacer.rebuildTunnels() {
 internal fun LayoutPlacer.hasTunnel(coordinate: Coordinate, step: Coordinate, pipe: Boolean) =
     tunnels.has(coordinate.x, coordinate.y, horizontal = step.x != 0, pipe = pipe)
 
-/** Records the underground run from [from] to [to] on every tile it passes under. */
 internal fun LayoutPlacer.markTunnel(from: Coordinate, to: Coordinate, pipe: Boolean) {
     val delta = to - from
     val step = delta.direction

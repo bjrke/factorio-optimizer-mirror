@@ -39,7 +39,6 @@ data class ChestEntity(
     val requestFilter: RequestFilter? = null,
     /** The inventory bar limit (a wooden/steel chest). */
     val bar: Int? = null,
-    /** Whether its own circuit condition is enabled, if it is set at all. */
     val circuitConditionEnabled: Boolean? = null,
 ) : ChestLikeEntity {
     override fun withArea(area: Area) = copy(area = area)

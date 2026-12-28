@@ -75,7 +75,6 @@ data class InserterEntity(
     val long: Boolean,
     /** Whether this is the mirrored variant of the inserter facing [direction]. */
     val mirror: Boolean = false,
-    /** The circuit condition that enables this inserter, if any. */
     val circuitCondition: CircuitCondition? = null,
     /**
      * The materials the game is told to filter for, if any. Output-belt inserters of a multi-solid

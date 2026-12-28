@@ -206,7 +206,6 @@ private class SeamSearch(private val grid: SeamGrid) {
         }
     }
 
-    // The best candidate of the pass in progress; reset before each pass.
     private var best = -1
     private var bestWidth = 0
     private var bestCost = 0

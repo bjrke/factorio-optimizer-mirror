@@ -21,7 +21,6 @@ data class LaneLoad(val left: Material?, val right: Material?) {
         require(left != null || right != null) { "a belt needs at least one lane material" }
     }
 
-    /** The materials on the belt, without duplicates. */
     val materials =
         when {
             left == right -> setOfNotNull(left)

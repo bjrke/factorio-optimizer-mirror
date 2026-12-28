@@ -62,7 +62,6 @@ val LayoutEntity.facingDirection: Direction?
  * one, so a higher layer reads [materials] instead of assuming a single one.
  */
 sealed interface TransportEntity : LayoutEntity {
-    /** Every material the entity can carry. */
     val materials: Set<Material>
 
     fun hasMaterial(material: Material) = material in materials
@@ -100,7 +99,6 @@ sealed interface BeltLikeEntity : ConveyorEntity
 
 /** A pipe or pipe-to-ground; both carry the fluid [material] the layout routed through them. */
 sealed interface Plumbing : TransportEntity {
-    /** The fluid this plumbing carries. */
     val material: Material
 
     override val materials: Set<Material>

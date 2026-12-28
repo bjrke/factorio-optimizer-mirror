@@ -49,7 +49,6 @@ external interface LogisticsSelectorProps :
  */
 internal val logisticsSelector =
     FC<LogisticsSelectorProps>("logisticsSelector") { props ->
-        // the belt choice together with its lane setting and stacking level
         selectionGroup {
             for (belt in props.config.availableBelts) {
                 selectableIcon(
@@ -85,7 +84,6 @@ internal val logisticsSelector =
                 )
             }
         }
-        // the inserter choice together with its hand capacity
         selectionGroup {
             for (inserter in props.config.availableInserters) {
                 selectableIcon(

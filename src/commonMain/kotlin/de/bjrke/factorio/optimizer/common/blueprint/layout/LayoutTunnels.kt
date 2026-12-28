@@ -17,7 +17,6 @@ import de.bjrke.factorio.optimizer.common.core.model.manhattanDist
 // longest tunnels the material's tier allows. A link either rides in pipes (a fluid) or on belts
 // (a solid), so every helper here asks the material instead of assuming a fluid.
 
-/** Places a belt or a pipe, whichever [material] rides: a fluid goes through a pipe. */
 internal fun LayoutPlacer.placeSurface(
     material: Material,
     coordinate: Coordinate,
@@ -27,7 +26,6 @@ internal fun LayoutPlacer.placeSurface(
     else placeBelt(coordinate, material, direction)
 }
 
-/** Places an underground belt or pipe-to-ground end (always one tile) for [material]. */
 internal fun LayoutPlacer.placeEnd(
     material: Material,
     coordinate: Coordinate,

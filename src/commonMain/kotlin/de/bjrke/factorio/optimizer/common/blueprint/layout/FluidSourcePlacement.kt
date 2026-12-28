@@ -33,7 +33,6 @@ internal fun LayoutPlacer.placeFluidSource(
     }
 }
 
-/** Removes the fluid source block ending at [end]. */
 internal fun LayoutPlacer.removeFluidSource(beltEnd: BeltEnd, end: Coordinate) {
     fluidSourceTiles(end, beltEnd).forEach(::removeAt)
 }

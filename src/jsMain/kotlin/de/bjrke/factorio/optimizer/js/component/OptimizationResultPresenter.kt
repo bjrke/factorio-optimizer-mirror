@@ -462,7 +462,6 @@ private val factoryProductionRow =
                     ),
                     factoryProduction.amount,
                 )
-                // middle-clicking the recipe icon picks the produced material as the target
                 amountIcon(
                     props,
                     factoryProduction.recipe.name,
@@ -475,7 +474,6 @@ private val factoryProductionRow =
                 css {
                     display = Display.inlineBlock
                     verticalAlign = VerticalAlign.middle
-                    // the fixed width keeps the output column aligned with the input column
                     width = COLUMN_WIDTH
                 }
                 factoryProduction.recipe.result.keys.forEach {
