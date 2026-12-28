@@ -27,7 +27,6 @@ import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
 // live in one place rather than at every call site. They are placer extensions so the kernel keeps
 // only the grid and reservation primitives.
 
-/** Places a belt (always one tile) carrying [material] on both lanes and facing [direction]. */
 internal fun LayoutPlacer.placeBelt(
     coordinate: Coordinate,
     material: Material,
@@ -36,7 +35,6 @@ internal fun LayoutPlacer.placeBelt(
     placeBelt(coordinate, LaneLoad.full(material), direction)
 }
 
-/** Places a belt (always one tile) with the given [load] and facing [direction]. */
 internal fun LayoutPlacer.placeBelt(
     coordinate: Coordinate,
     load: LaneLoad,
@@ -45,7 +43,6 @@ internal fun LayoutPlacer.placeBelt(
     place(BeltEntity(coordinate.area(), logistics.belt.identifier, direction, load))
 }
 
-/** Places an inserter (always one tile) of the selected tier, long when [long]. */
 internal fun LayoutPlacer.placeInserter(
     coordinate: Coordinate,
     direction: Direction,
@@ -71,7 +68,7 @@ internal fun LayoutPlacer.placeInserter(
     )
 }
 
-/** Places a loader (two tiles across the belt it serves) with its input/output [io]. */
+/** Two tiles across the belt it serves. */
 internal fun LayoutPlacer.placeLoader(
     coordinate: Coordinate,
     direction: Direction,
@@ -89,7 +86,7 @@ internal fun LayoutPlacer.placeLoader(
     )
 }
 
-/** Places a splitter (two tiles across the belt it serves) carrying [load]. */
+/** Two tiles across the belt it serves. */
 internal fun LayoutPlacer.placeSplitter(
     area: Area,
     material: Material,
@@ -99,22 +96,18 @@ internal fun LayoutPlacer.placeSplitter(
     place(SplitterEntity(area, logistics.belt.splitter, material, direction, load))
 }
 
-/** Places a constant-combinator marker (always one tile) showing [signal]. */
 internal fun LayoutPlacer.placeMarker(coordinate: Coordinate, signal: Signal) {
     place(MarkerEntity(coordinate.area(), MARKER, signal))
 }
 
-/** Places a pipe (always one tile) carrying [fluid]. */
 internal fun LayoutPlacer.placePipe(coordinate: Coordinate, fluid: Material) {
     place(PipeEntity(coordinate.area(), PIPE, fluid))
 }
 
-/** Places an infinity chest (always one tile) with its [settings]. */
 internal fun LayoutPlacer.placeInfinityChest(coordinate: Coordinate, settings: InfinitySettings) {
     place(InfinityChestEntity(coordinate.area(), INFINITY_CHEST, settings))
 }
 
-/** Places an infinity pipe (always one tile) that supplies [fluid] at its default temperature. */
 internal fun LayoutPlacer.placeInfinityPipe(coordinate: Coordinate, fluid: Material) {
     place(
         InfinityPipeEntity(
@@ -134,7 +127,6 @@ internal fun LayoutPlacer.placeInfinityPipeSink(coordinate: Coordinate, fluid: M
     place(InfinityPipeEntity(coordinate.area(), INFINITY_PIPE, fluid))
 }
 
-/** Places [pole] (always one tile). */
 internal fun LayoutPlacer.placePole(coordinate: Coordinate, pole: PowerPole) {
     place(PoleEntity(coordinate.area(), pole.identifier))
 }

@@ -115,7 +115,6 @@ class OptimizationResultInteractionTest :
         fireEvent.change(firstBeltInput(), changeTo("1"))
         fireEvent.blur(firstBeltInput())
 
-        // changeNormalizeTo(count) makes the displayed count one
         assertEquals(count, normalizedTo.single(), 0.01)
     }
 

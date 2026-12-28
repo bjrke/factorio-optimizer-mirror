@@ -380,7 +380,6 @@ private class BandCycleSearch(
 
         @Suppress("ReturnCount")
         private fun feeds(): List<BandFeed>? {
-            // seedSupply
             for (position in extendedCycle.indices) {
                 val producer = extendedCycle[position]
                 for (linkIndex in linksByProducerPosition[producer]) {
@@ -395,7 +394,6 @@ private class BandCycleSearch(
                 }
             }
 
-            // everythingUsed
             for (position in extendedCycle.indices) {
                 val producer = extendedCycle[position]
                 if (linksByProducerPosition[producer].isNotEmpty() && !used[position]) {

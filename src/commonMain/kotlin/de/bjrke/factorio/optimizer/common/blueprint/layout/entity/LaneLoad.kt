@@ -75,11 +75,9 @@ data class LaneLoad(val left: Material?, val right: Material?) {
     val material: Material
         get() = left ?: requireNotNull(right) { "a belt needs at least one lane material" }
 
-    /** Whether both lanes are filled. */
     val isFull: Boolean
         get() = left != null && right != null
 
-    /** Whether the two lanes carry different materials. */
     val isMixed: Boolean
         get() = left != null && right != null && left != right
 
@@ -96,17 +94,14 @@ data class LaneLoad(val left: Material?, val right: Material?) {
 
     companion object {
 
-        /** A plain belt: both lanes carry [material]. */
         fun full(material: Material) = LaneLoad(material, material)
 
-        /** A mixed belt: one material per lane. */
         fun mixed(left: Material, right: Material) = LaneLoad(left, right)
 
         /** A belt whose inserters fill only one lane, e.g. a row's output belt. */
         fun half(material: Material, left: Boolean) =
             if (left) LaneLoad(material, null) else LaneLoad(null, material)
 
-        /** The compass side of a belt's left lane. */
         fun leftSide(direction: Direction): Direction =
             when (direction) {
                 NORTH -> WEST
@@ -115,7 +110,6 @@ data class LaneLoad(val left: Material?, val right: Material?) {
                 WEST -> SOUTH
             }
 
-        /** The compass side of a belt's right lane. */
         fun rightSide(direction: Direction): Direction =
             when (direction) {
                 NORTH -> EAST

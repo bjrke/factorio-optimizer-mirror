@@ -65,7 +65,6 @@ sealed interface TransportEntity : LayoutEntity {
     /** Every material the entity can carry. */
     val materials: Set<Material>
 
-    /** Whether [material] is one of [materials]. */
     fun hasMaterial(material: Material) = material in materials
 
     /**

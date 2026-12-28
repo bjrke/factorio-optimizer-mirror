@@ -19,7 +19,6 @@ enum class Category(val identifier: String) {
     RECYCLING("recycling"),
     CAPTIVE_SPAWNER_PROCESS("captive-spawner-process"),
     HAND_CRAFTING("hand-crafting"),
-    // used to mark imports
     IMPORT("import"),
     // custom category for dummy recipe to consume all science-packs
     SCIENCE_LAB("science-lab"),
