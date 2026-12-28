@@ -36,14 +36,12 @@ internal class PlacedMachine(
     val left
         get() = topLeft.x
 
-    /** The machine's last column, `left + width - 1`. */
     val right
         get() = left + size.width - 1
 
     val size
         get() = area.dimension
 
-    /** The machine's last row, `top + height - 1`. */
     val bottom
         get() = top + size.height - 1
 

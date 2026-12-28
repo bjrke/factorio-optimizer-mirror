@@ -49,7 +49,6 @@ internal fun LayoutPlacer.placeEnd(
     )
 }
 
-/** Places one tunnel for [material]: an input end at [from] and an output end at [to]. */
 internal fun LayoutPlacer.placeTunnel(
     material: Material,
     from: Coordinate,
@@ -137,7 +136,6 @@ internal fun LayoutPlacer.tunnelPlan(
     return TunnelPlan(material, direction, surface, runs)
 }
 
-/** One link to split: its material, start and spacing, and how far every run may reach. */
 private class SplitRun(
     val material: Material,
     val from: Coordinate,
@@ -173,13 +171,11 @@ private fun LayoutPlacer.freeSplitEnd(
     return ideal
 }
 
-/** Places [plan]: its plain tiles first, then every tunnel of it. */
 internal fun LayoutPlacer.placeTunnelPlan(plan: TunnelPlan) {
     for (tile in plan.surface) placeSurface(plan.material, tile, plan.direction)
     for ((from, to) in plan.runs) placeTunnel(plan.material, from, to, plan.direction)
 }
 
-/** Plans and places the link from [from] to [to]; see [tunnelPlan]. */
 internal fun LayoutPlacer.placeTunnels(material: Material, from: Coordinate, to: Coordinate) {
     placeTunnelPlan(tunnelPlan(material, from, to))
 }

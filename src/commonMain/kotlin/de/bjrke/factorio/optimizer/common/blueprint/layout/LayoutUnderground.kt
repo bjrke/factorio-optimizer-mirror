@@ -76,7 +76,6 @@ internal fun LayoutPlacer.rebuildTunnels() {
     }
 }
 
-/** Whether a run along [step] already passes under [coordinate]. */
 internal fun LayoutPlacer.hasTunnel(coordinate: Coordinate, step: Coordinate, pipe: Boolean) =
     tunnels.has(coordinate.x, coordinate.y, horizontal = step.x != 0, pipe = pipe)
 

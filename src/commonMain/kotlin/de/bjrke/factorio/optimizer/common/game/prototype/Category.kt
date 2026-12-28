@@ -68,5 +68,4 @@ val Recipe.extractsFromMap: Boolean
 
 private val categoryMap = Category.entries.associateBy { it.identifier }
 
-/** Resolves a prototype category identifier, or `null` when it is unknown. */
 fun category(identifier: String) = categoryMap[identifier]

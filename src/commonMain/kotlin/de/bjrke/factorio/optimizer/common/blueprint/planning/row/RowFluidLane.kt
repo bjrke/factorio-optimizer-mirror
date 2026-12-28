@@ -100,7 +100,6 @@ internal class RowFluidLane {
         }
     }
 
-    /** The port [machine] takes (or gives) [material] through, whichever row edge it is on. */
     internal fun assignedPort(
         machine: PlacedMachine,
         material: Material,
@@ -137,16 +136,13 @@ internal class RowFluidLane {
         return port?.let { machine.topLeft + it.tile }
     }
 
-    /** The fluid flows of [machine], as (material, sink) pairs in recipe order. */
     private fun flowsOf(machine: PlacedMachine): List<Pair<Material, Io>> =
         inputMaterials(machine).map { it to Io.INPUT } +
             outputMaterials(machine).map { it to Io.OUTPUT }
 
-    /** The fluid inputs of [machine]'s recipe, in recipe order. */
     internal fun inputMaterials(machine: PlacedMachine): List<Material> =
         machine.production.recipe.ingredients.keys.filter { it.isFluid }
 
-    /** The fluid outputs of [machine]'s recipe, in recipe order. */
     internal fun outputMaterials(machine: PlacedMachine): List<Material> =
         machine.production.recipe.result.keys.filter { it.isFluid }
 

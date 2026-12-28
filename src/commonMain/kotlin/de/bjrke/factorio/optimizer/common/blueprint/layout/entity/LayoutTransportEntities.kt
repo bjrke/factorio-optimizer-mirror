@@ -71,7 +71,6 @@ data class InserterEntity(
     /** Every material this inserter moves; a real inserter moves at least one. */
     override val materials: Set<Material>,
     val direction: Direction,
-    /** Whether this is a long-handed inserter (reaches two tiles). */
     val long: Boolean,
     /** Whether this is the mirrored variant of the inserter facing [direction]. */
     val mirror: Boolean = false,

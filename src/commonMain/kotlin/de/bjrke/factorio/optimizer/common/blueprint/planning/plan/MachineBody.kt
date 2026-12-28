@@ -24,19 +24,15 @@ data class InserterFilter(
  * inserter filters — lives here, so the band search and row planner never special-case a factory.
  */
 sealed interface MachineBody {
-    /** The footprint of one placed body. */
     val size: Dimension
 
     /** Whether a power pole must cover this body. */
     val isPowered: Boolean
 
-    /** Whether the blueprint entity carries a `recipe` field. */
     val writesRecipe: Boolean
 
-    /** The name of the blueprint entity built for this body. */
     fun blueprintName(spoilingChest: SpoilingChest): String
 
-    /** The fluid ports of this body at [direction], mirrored when requested. */
     fun fluidPorts(direction: Direction, mirror: Boolean): List<FluidPort>
 
     /** The filters for a belt inserter of [production] handling [materials] on [io]. */
@@ -133,7 +129,6 @@ data object SpoilingChestMachine : MachineBody {
 
 private val factoryMachines = Factory.entries.associateWith(::FactoryMachine)
 
-/** How [this] production is built in the blueprint. */
 fun FactoryProduction.machineBody(): MachineBody =
     if (Category.SPOILING in recipe.categories) {
         SpoilingChestMachine

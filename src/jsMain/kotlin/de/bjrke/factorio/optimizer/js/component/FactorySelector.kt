@@ -23,7 +23,6 @@ external interface FactorySelectorProps : FactorySelectorStateProps, FactorySele
 
 internal val factorySelector =
     FC<FactorySelectorProps>("factorySelector") { props ->
-        // mutually exclusive groups: a single icon option always stays selected
         for (group in props.config.groups) {
             val groupName = group.joinToString("-") { it.name }
             selectionGroup {
@@ -40,7 +39,6 @@ internal val factorySelector =
                 }
             }
         }
-        // independently toggled machines
         if (props.config.singles.isNotEmpty()) {
             selectionGroup {
                 for (factory in props.config.singles) {
