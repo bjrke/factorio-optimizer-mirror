@@ -268,11 +268,13 @@ class Optimizer(
                     if (column < recipeVariables) {
                         val recipe = recipes[column]
                         val production =
-                            recipe.result[material]?.let { machine.outputRate(material, recipe) }
-                                ?: 0.0
+                            recipe.result[material]?.let {
+                                machine.outputPerSecond(material, recipe)
+                            } ?: 0.0
                         val consumption =
-                            recipe.ingredients[material]?.let { machine.inputRate(it, recipe) }
-                                ?: 0.0
+                            recipe.ingredients[material]?.let {
+                                machine.inputPerSecond(it, recipe)
+                            } ?: 0.0
                         consumption - production
                     } else if (importMaterials[column - recipeVariables] == material) {
                         -1.0
@@ -384,7 +386,7 @@ class Optimizer(
             if (amount <= EPSILON) return@forEachIndexed
             recipe.ingredients.forEach { (material, quantity) ->
                 this[material] =
-                    (this[material] ?: 0.0) + machine.inputRate(quantity, recipe) * amount
+                    (this[material] ?: 0.0) + machine.inputPerSecond(quantity, recipe) * amount
             }
         }
     }

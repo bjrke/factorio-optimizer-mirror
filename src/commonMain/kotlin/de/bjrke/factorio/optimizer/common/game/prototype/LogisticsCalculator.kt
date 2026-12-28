@@ -29,12 +29,11 @@ class InserterRate(
      */
     fun placingThroughput(): Double {
         val slots = if (stacksOnBelt) (handSize + beltStack - 1) / beltStack else handSize
-        val cycleTicks = 1.0 / stats.rotationSpeed + slots * beltSlotTicks()
+        val cycleTicks = 1.0 / stats.rotationSpeed + slots * ticksPerBeltSlot()
         return handSize * TICKS_PER_SECOND / cycleTicks
     }
 
-    /** Ticks the belt needs to move past the space a single item occupies on a lane. */
-    private fun beltSlotTicks() = 1.0 / (beltSpeedTilesPerTick * BeltTier.ITEMS_PER_LANE)
+    private fun ticksPerBeltSlot() = 1.0 / (beltSpeedTilesPerTick * BeltTier.ITEMS_PER_LANE)
 }
 
 class LogisticsCalculatorSelection(
@@ -123,9 +122,9 @@ class LogisticsCalculator(
 
     fun beltCount(rate: Double, stack: Int) = rate / beltThroughput(stack)
 
-    /** Inserters needed for [rate]; [ontoBelt] uses the slower belt-limited placing rate. */
-    fun inserterCount(rate: Double, ontoBelt: Boolean = false) =
-        if (ontoBelt) beltInserterCount(rate) else directInserterCount(rate)
+    /** Inserters needed for [rate]; dropping onto a belt uses the slower placing rate. */
+    fun inserterCount(rate: Double, dropsOntoBelt: Boolean = false) =
+        if (dropsOntoBelt) beltInserterCount(rate) else directInserterCount(rate)
 
     /** Inserters needed for [rate]; uses the slower belt-limited placing rate. */
     fun beltInserterCount(rate: Double) = rate / placingThroughput()
@@ -153,7 +152,7 @@ class LogisticsCalculator(
         val stack = if (isOutput) beltStackFor(outputStacks) else inserterBeltStack
         return TransportCounts(
             belts = beltCount(rate, stack),
-            inserters = if (directOutput) 0.0 else inserterCount(rate, ontoBelt = isOutput),
+            inserters = if (directOutput) 0.0 else inserterCount(rate, dropsOntoBelt = isOutput),
             directOutput = directOutput,
         )
     }
@@ -175,9 +174,9 @@ data class TransportCounts(
 )
 
 /**
- * The items per belt slot a belt carries when its source [stacks]: the requested
- * [LogisticsCalculator.beltStack] for a stack inserter or a direct-output machine with
- * `stacksOnBelt`, otherwise a single item per slot. A fast or bulk inserter places single items, so
- * a belt it loads cannot carry the requested stack even when the belt capacity research allows it.
+ * The requested [LogisticsCalculator.beltStack] when the source [stacksOnBelt], otherwise one item
+ * per slot: fast and bulk inserters place single items even when belt capacity research allows
+ * more.
  */
-internal fun LogisticsCalculator.beltStackFor(stacks: Boolean) = if (stacks) beltStack else 1
+internal fun LogisticsCalculator.beltStackFor(stacksOnBelt: Boolean) =
+    if (stacksOnBelt) beltStack else 1

@@ -38,7 +38,11 @@ private const val MAX_ROUTE_EXPANSIONS = 1_000_000
  * run straight before it may dive again. A landing keeps that straight run so a belt exit is not
  * immediately followed by the next entrance.
  */
-internal data class RouteNode(val tile: Coordinate, val heading: Direction, val straight: Int)
+internal data class RouteNode(
+    val tile: Coordinate,
+    val heading: Direction,
+    val straightRemaining: Int,
+)
 
 /** One queued A* entry; ties break on `g` then insertion order, so routes are reproducible. */
 private class RouteEntry(
@@ -75,7 +79,7 @@ internal class RouteSearch(
     private val allowed = request.allowed
     private val profile = request.profile
     private val cheapestTile = profile.costs.cheapestTile
-    private val start = RouteNode(from, request.heading, straight = 0)
+    private val start = RouteNode(from, request.heading, straightRemaining = 0)
 
     // the layout does not change while one search runs, so the region is fixed up front; the live
     // extent is half-open, so its last tile is end - 1 and the margin is added to that tile. The
@@ -120,7 +124,7 @@ internal class RouteSearch(
             if (current.tile == to) return reconstructRoute(current)
 
             // after surfacing, a run must stay on the surface for a while before it may dive again
-            if (current.straight > 0) {
+            if (current.straightRemaining > 0) {
                 expandSurface(current, current.heading, entry.g)
                 expandTunnel(current, current.heading, entry.g)
             } else
@@ -160,7 +164,7 @@ internal class RouteSearch(
         if (surfaceX !in corridorX || surfaceY !in corridorY) cost += costs.detourCost
         if (placer.hasReservedNeighbor(surfaceX, surfaceY)) cost += costs.keepClearCost
 
-        val next = RouteNode(surface, direction, maxOf(0, current.straight - 1))
+        val next = RouteNode(surface, direction, maxOf(0, current.straightRemaining - 1))
         relax(current, next, cost, g)
     }
 
@@ -189,7 +193,7 @@ internal class RouteSearch(
 
     /** A tunnel is only entered straight, never right after surfacing. */
     private fun canTunnel(current: RouteNode, direction: Direction) =
-        current.straight == 0 && current.heading == direction
+        current.straightRemaining == 0 && current.heading == direction
 
     /**
      * A tunnel may surface on a free, allowed tile that is not the goal. A landing beside the goal

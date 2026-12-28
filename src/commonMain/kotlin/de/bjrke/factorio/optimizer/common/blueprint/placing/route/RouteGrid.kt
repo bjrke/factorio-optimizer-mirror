@@ -35,20 +35,20 @@ internal class RouteGrid(
         val slot = previous[index(node)]
         if (slot == NO_PREVIOUS) return null
 
-        val straight = slot % straightStates
+        val straightRemaining = slot % straightStates
         val headingAndTile = slot / straightStates
         val tile = headingAndTile / Direction.entries.size
         return RouteNode(
             Coordinate(tile % width + westBound, tile / width + northBound),
             heading = Direction.entries[headingAndTile % Direction.entries.size],
-            straight = straight,
+            straightRemaining = straightRemaining,
         )
     }
 
     /** The dense index of [node]: tile, then heading, then remaining straight run. */
     private fun index(node: RouteNode) =
         (((node.tile.y - northBound) * width + (node.tile.x - westBound)) * Direction.entries.size +
-            node.heading.ordinal) * straightStates + node.straight
+            node.heading.ordinal) * straightStates + node.straightRemaining
 
     private companion object {
         const val NO_PREVIOUS = -1

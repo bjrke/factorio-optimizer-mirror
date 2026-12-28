@@ -121,20 +121,18 @@ internal class RowFluidLane {
             prototypeFluidPorts(factory, machine.direction, machine.mirror).filter {
                 io in it.flow.io
             }
-        // a recipe with one fluid of this flow lists every port of that flow; take the west port
-        // for an ingredient and the east port for a result, so the two side ports stay on opposite
-        // edges and the east result is the seam with the turned neighbour
         val materials = if (io == Io.INPUT) inputMaterials(machine) else outputMaterials(machine)
-        val preferred = if (io == Io.INPUT) Direction.WEST else Direction.EAST
         val port =
             if (materials.size == 1 && ports.size > 1) {
-                ports.firstOrNull { blueprintMachineEdge(factory, it) == preferred }
+                ports.firstOrNull { blueprintMachineEdge(factory, it) == preferredPortSide(io) }
                     ?: ports.getOrNull(index)
             } else {
                 ports.getOrNull(index)
             }
         return port?.let { machine.topLeft + it.tile }
     }
+
+    private fun preferredPortSide(io: Io) = if (io == Io.INPUT) Direction.WEST else Direction.EAST
 
     private fun flowsOf(machine: PlacedMachine): List<Pair<Material, Io>> =
         inputMaterials(machine).map { it to Io.INPUT } +

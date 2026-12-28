@@ -85,15 +85,16 @@ private fun inserterStats(root: JsonObject): Map<String, InserterStats> {
         .filterValueIsInstance<JsonObject>()
         .mapNotNull { (name, element) ->
             val rotationSpeed = element.number("rotation_speed") ?: return@mapNotNull null
-            val bulk = element.boolean("bulk") ?: false
+            val isBulk = element.boolean("bulk") ?: false
             // a bulk inserter starts at two items, the stack inserter adds its prototype
             // stack_size_bonus on top; every other inserter carries a single item
-            val minStack = (if (bulk) 2 else 1) + (element.number("stack_size_bonus")?.toInt() ?: 0)
+            val minStack =
+                (if (isBulk) 2 else 1) + (element.number("stack_size_bonus")?.toInt() ?: 0)
             name to
                 InserterStats(
                     rotationSpeed = rotationSpeed,
                     minStack = minStack,
-                    maxStack = minStack + if (bulk) bulkCapacityBonus else stackSizeBonus,
+                    maxStack = minStack + if (isBulk) bulkCapacityBonus else stackSizeBonus,
                     // only the stack inserter carries max_belt_stack_size; the bulk inserter
                     // cannot stack items on a belt
                     stacksOnBelt = element.number("max_belt_stack_size") != null,
@@ -108,10 +109,10 @@ private fun poleStats(root: JsonObject): Map<String, PoleStats> =
         .table("electric-pole")
         .filterValueIsInstance<JsonObject>()
         .mapNotNull { (name, element) ->
-            val supplyArea = element.number("supply_area_distance") ?: return@mapNotNull null
+            val supplyAreaDistance =
+                element.number("supply_area_distance") ?: return@mapNotNull null
             val wireReach = element.number("maximum_wire_distance") ?: return@mapNotNull null
-            // 2.5 covers a 5x5 area, i.e. two tiles in each direction
-            name to PoleStats(supplyRadius = supplyArea.toInt(), wireReach = wireReach)
+            name to PoleStats(supplyRadius = supplyAreaDistance.toInt(), wireReach = wireReach)
         }
         .toMap()
 

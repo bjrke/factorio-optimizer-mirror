@@ -19,13 +19,13 @@ internal class MachineCatalog(
     private val parsedRecipe: ParsedRecipe,
     private val factories: Set<Factory>,
 ) {
-    /** One fuel ingredient and the energy the item it stands for releases. */
-    private class Fuel(val ingredient: Material, val value: Double)
+    private class Fuel(val ingredient: Material, val energyPerItem: Double)
+
+    private class CachedFactory(val factory: Factory?)
 
     private val fuelledRecipes = mutableMapOf<Recipe, Recipe>()
 
-    /** Chosen factory per recipe name; the parsed set has unique names, and null is cached too. */
-    private val chosenFactories = mutableMapOf<String, Factory?>()
+    private val factoryCache = mutableMapOf<String, CachedFactory>()
 
     /**
      * The fuel [factory] needs: the surface's burning fuel for a furnace or the boiler, the pseudo
@@ -43,8 +43,8 @@ internal class MachineCatalog(
                     parsedRecipe.biochamberFuel to (registry.nutrients() ?: return null)
                 null -> return null
             }
-        val value = parsedRecipe.fuelValues[burned] ?: 0.0
-        return if (value <= 0.0) null else Fuel(ingredient, value)
+        val energyPerItem = parsedRecipe.fuelValues[burned] ?: 0.0
+        return if (energyPerItem <= 0.0) null else Fuel(ingredient, energyPerItem)
     }
 
     /** The machine's categories, from the dump when present, otherwise the curated fallback. */
@@ -72,8 +72,9 @@ internal class MachineCatalog(
      */
     fun findFactory(recipe: Recipe): Factory? {
         val cacheKey = recipe.name
-        // necessary to cache null return values
-        if (chosenFactories.containsKey(cacheKey)) return chosenFactories[cacheKey]
+        factoryCache[cacheKey]?.let {
+            return it.factory
+        }
         val inputs = recipe.ingredients.keys.count { it.isFluid }
         val outputs = recipe.result.keys.count { it.isFluid }
         val factory =
@@ -90,7 +91,7 @@ internal class MachineCatalog(
                         { it },
                     ),
                 )
-        chosenFactories[cacheKey] = factory
+        factoryCache[cacheKey] = CachedFactory(factory)
         return factory
     }
 
@@ -114,7 +115,7 @@ internal class MachineCatalog(
             val energyPerCraft = energyUsageOf(factory) * recipe.time / speedOfFactory(factory)
             if (energyPerCraft <= 0.0) recipe
             else {
-                val fuelAmount = energyPerCraft / fuel.value
+                val fuelAmount = energyPerCraft / fuel.energyPerItem
                 recipe.copy(
                     ingredients =
                         recipe.ingredients +
@@ -125,14 +126,11 @@ internal class MachineCatalog(
         }
     }
 
-    /** Units of [amount] consumed per second by one machine running [recipe]. */
-    fun inputRate(amount: Double, recipe: Recipe) = speedOf(recipe) * amount / recipe.time
+    fun inputPerSecond(amountPerCraft: Double, recipe: Recipe) =
+        speedOf(recipe) * amountPerCraft / recipe.time
 
-    /**
-     * Units of [material] produced per second by one machine running [recipe]; the machine's
-     * built-in productivity bonus increases the eligible output without increasing the inputs.
-     */
-    fun outputRate(material: Material, recipe: Recipe) =
+    /** Built-in productivity increases eligible outputs without increasing inputs. */
+    fun outputPerSecond(material: Material, recipe: Recipe) =
         speedOf(recipe) * recipe.productivityAdjustedResult(material, productivityOf(recipe)) /
             recipe.time
 }

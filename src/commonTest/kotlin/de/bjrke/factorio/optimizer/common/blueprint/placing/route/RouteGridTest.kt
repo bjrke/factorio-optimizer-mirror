@@ -25,13 +25,13 @@ class RouteGridTest {
         x: Int = IMPORT_FEED,
         y: Int = 0,
         heading: Direction = NORTH,
-        straight: Int = 0,
-    ) = RouteNode(Coordinate(x, y), heading, straight)
+        straightRemaining: Int = 0,
+    ) = RouteNode(Coordinate(x, y), heading, straightRemaining)
 
     @Test
     fun nodesDifferingOnlyInStraightKeepSeparateScores() {
-        val first = node(straight = 0)
-        val second = node(straight = 1)
+        val first = node(straightRemaining = 0)
+        val second = node(straightRemaining = 1)
         grid.setScore(first, 4, predecessor = null)
         grid.setScore(second, 5, predecessor = null)
 
@@ -71,8 +71,8 @@ class RouteGridTest {
 
     @Test
     fun predecessorRoundTripsEveryNodeField() {
-        val previous = node(x = IMPORT_FEED + 1, y = 1, heading = EAST, straight = 2)
-        val next = node(x = IMPORT_FEED + 3, y = 0, heading = EAST, straight = 1)
+        val previous = node(x = IMPORT_FEED + 1, y = 1, heading = EAST, straightRemaining = 2)
+        val next = node(x = IMPORT_FEED + 3, y = 0, heading = EAST, straightRemaining = 1)
         grid.setScore(previous, 4, predecessor = null)
         grid.setScore(next, 5, previous)
 

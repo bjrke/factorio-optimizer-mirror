@@ -23,8 +23,7 @@ data class FactoryProduction(
 
     val index = recipe.index
 
-    // crafts per second at the machine's speed, before productivity
-    private val rate by lazy {
+    private val craftsPerSecond by lazy {
         val time = recipe.time
         if (time <= 0.0) 0.0 else speed / time
     }
@@ -39,10 +38,9 @@ data class FactoryProduction(
      * ratio.
      */
     internal fun outputPerMachine(material: Material = this.material) =
-        recipe.recipe.productivityAdjustedResult(material, productivity) * rate
+        recipe.recipe.productivityAdjustedResult(material, productivity) * craftsPerSecond
 
-    /** Items per second one machine takes of [items] per craft. */
-    internal fun inputPerMachine(items: Double) = items * rate
+    internal fun inputPerMachine(itemsPerCraft: Double) = itemsPerCraft * craftsPerSecond
 
     /** Items of [material] one machine of this production takes per second. */
     internal fun inputPerMachine(material: Material) =

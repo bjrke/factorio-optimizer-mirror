@@ -10,7 +10,6 @@ package de.bjrke.factorio.optimizer.common.util
 class MinHeap<T : Any>(private val comparator: Comparator<T>) {
     private val items = mutableListOf<T>()
 
-    /** Builds a heap ordered by [comparator] from [elements] with one linear heapify. */
     constructor(comparator: Comparator<T>, elements: Iterable<T>) : this(comparator) {
         addAll(elements)
     }
@@ -70,17 +69,11 @@ class MinHeap<T : Any>(private val comparator: Comparator<T>) {
         }
 
     companion object {
-        /**
-         * A heap for naturally ordered elements, so callers without a comparator keep
-         * `MinHeap<T>()`.
-         */
         operator fun <T : Comparable<T>> invoke(): MinHeap<T> = MinHeap(naturalOrder())
 
-        /** Builds a naturally ordered heap from [elements] with one linear heapify. */
         operator fun <T : Comparable<T>> invoke(elements: Iterable<T>) =
             MinHeap(naturalOrder(), elements)
 
-        /** Moves [item] from [index] towards the root until its parent is not greater. */
         private tailrec fun <T : Any> MinHeap<T>.siftUp(index: Int, item: T): Int {
             if (index <= 0) return 0
 
@@ -92,10 +85,6 @@ class MinHeap<T : Any>(private val comparator: Comparator<T>) {
             return siftUp(parent, item)
         }
 
-        /**
-         * Moves [item] from [index] towards the leaves while a child is smaller, and returns its
-         * index.
-         */
         private tailrec fun <T : Any> MinHeap<T>.siftDown(index: Int, item: T): Int {
             val left = index * 2 + 1
             if (left >= items.size) return index
