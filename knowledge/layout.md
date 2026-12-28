@@ -75,7 +75,8 @@ are in `lanes-fluids.md`.
   `RouteProfile.kt` groups `RouteCosts`, `TunnelRules` and the `RouteRequest`;
   `RouteSearch.kt` owns the weighted A* frontier, `RouteNode` (tile as two ints, heading, straight
   run) and dense `RouteGrid` scores/predecessors. A bend costs more than a straight tile and a
-  tunnel entry seven tiles (`RouteCosts.turnCost`/`tunnelEntry`), so routes run straight and round
+  tunnel entry seven tiles (`RouteCosts.turnCost`/`tunnelEntryCost`), so routes run straight and
+  round
   a belt row instead of tunneling; a long crossing still tunnels. The search region is placed tiles
   plus `ROUTE_MARGIN` (3) north/south/east and `ROUTE_WEST_BOUND` (the `IMPORT_FEED` column) west,
   floored at row 0 and clipped to the placer rectangle. A start outside it is rejected rather than
@@ -307,7 +308,7 @@ trusting this paragraph. The `./gradlew check` gate is described in
   `facesReservedFeed` reads tile feed reservations only (`rowWalls = false`), so a
   foreign route may face a reserved product row to tunnel under it; `routable` still
   rejects the row's tiles for surface steps.
-- **A tunnel landing beside the goal must head into it.** With `landingStraight > 0`,
+- **A tunnel landing beside the goal must head into it.** With `minLandingStraightTiles > 0`,
   any other heading carries the route away and forces it to loop back over the landing
   tile, which `PathPlacer.pathConflicts` rejects; retrying then blocks the only approach
   tile beside the goal. `RouteSearch.tunnelTargetAllowed` enforces the heading.

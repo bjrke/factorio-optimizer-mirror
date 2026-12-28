@@ -10,7 +10,6 @@ import de.bjrke.factorio.optimizer.common.game.prototype.PoleStats
 import de.bjrke.factorio.optimizer.common.game.prototype.category
 import kotlinx.serialization.json.JsonObject
 
-/** Belt, inserter, pole, pump, fluid-temperature and item-stack stats from the dump. */
 internal fun MaterialRegistry.logisticsStats(root: JsonObject) =
     Logistics(
         belts = beltStats(root),
@@ -25,11 +24,10 @@ internal fun MaterialRegistry.logisticsStats(root: JsonObject) =
                     element.number("default_temperature")?.toInt()?.let { Material(name) to it }
                 }
                 .toMap(),
-        itemStackSizes = itemStackSizes(root),
+        itemStackSizes = itemAndCapsuleStackSizes(root),
     )
 
-/** The stack size of every item and capsule prototype, keyed by its prototype name. */
-private fun itemStackSizes(root: JsonObject) =
+private fun itemAndCapsuleStackSizes(root: JsonObject) =
     listOf("item", "capsule")
         .flatMap { kind ->
             root.table(kind).filterValueIsInstance<JsonObject>().mapNotNull { (name, element) ->
@@ -85,16 +83,16 @@ private fun inserterStats(root: JsonObject): Map<String, InserterStats> {
         .filterValueIsInstance<JsonObject>()
         .mapNotNull { (name, element) ->
             val rotationSpeed = element.number("rotation_speed") ?: return@mapNotNull null
-            val isBulk = element.boolean("bulk") ?: false
+            val isBulkInserter = element.boolean("bulk") ?: false
             // a bulk inserter starts at two items, the stack inserter adds its prototype
             // stack_size_bonus on top; every other inserter carries a single item
             val minStack =
-                (if (isBulk) 2 else 1) + (element.number("stack_size_bonus")?.toInt() ?: 0)
+                (if (isBulkInserter) 2 else 1) + (element.number("stack_size_bonus")?.toInt() ?: 0)
             name to
                 InserterStats(
                     rotationSpeed = rotationSpeed,
                     minStack = minStack,
-                    maxStack = minStack + if (isBulk) bulkCapacityBonus else stackSizeBonus,
+                    maxStack = minStack + if (isBulkInserter) bulkCapacityBonus else stackSizeBonus,
                     // only the stack inserter carries max_belt_stack_size; the bulk inserter
                     // cannot stack items on a belt
                     stacksOnBelt = element.number("max_belt_stack_size") != null,
@@ -103,7 +101,6 @@ private fun inserterStats(root: JsonObject): Map<String, InserterStats> {
         .toMap()
 }
 
-/** The supply area and wire reach of every electric pole. */
 private fun poleStats(root: JsonObject): Map<String, PoleStats> =
     root
         .table("electric-pole")
@@ -161,7 +158,6 @@ fun machineStats(root: JsonObject) = buildMap {
     addKind("mining-drill", "resource_categories", "mining_speed")
 }
 
-/** The summed `modifier` of every [effectType] effect of a technology. */
 private fun JsonObject.effectTotal(effectType: String) =
     objects("effects")
         .filter { it.string("type") == effectType }

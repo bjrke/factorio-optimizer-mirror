@@ -31,32 +31,32 @@ internal class LayoutRouter(
                     // a bend is its own belt piece, so a route pays more for a turn than for a
                     // straight tile and runs straight where it can
                     turnCost = 6,
-                    undergroundCost = 3,
+                    undergroundCostPerTile = 3,
                     // a tunnel must save more than seven surface tiles; going around the end of a
                     // belt row is cheaper than diving under plates it only has to cross, so the
                     // reported logistic-science gear belt rounds them and a long crossing still
                     // tunnels (its circuit trunk does)
-                    tunnelEntry = 28,
+                    tunnelEntryCost = 28,
                     detourCost = 0,
                 ),
             tunnels =
                 TunnelRules(
-                    range = placer.logistics.undergroundRange,
-                    pipe = false,
+                    maxRunTiles = placer.logistics.undergroundRange,
+                    usesPipes = false,
                     tunnelOnlyWhenBlocked = true,
                     // keep a surface stretch between runs so a route can turn and surface cleanly
-                    landingStraight = 2,
+                    minLandingStraightTiles = 2,
                 ),
         )
 
     /** Pipes may tunnel anywhere and prefer to: the player walks over a buried pipe, not a pipe. */
     val pipeProfile =
         RouteProfile(
-            costs = RouteCosts(undergroundCost = 2, tunnelEntry = 2),
+            costs = RouteCosts(undergroundCostPerTile = 2, tunnelEntryCost = 2),
             tunnels =
                 TunnelRules(
-                    range = PIPE_UNDERGROUND_RANGE,
-                    pipe = true,
+                    maxRunTiles = PIPE_UNDERGROUND_RANGE,
+                    usesPipes = true,
                     tunnelOnlyWhenBlocked = false,
                 ),
         )
@@ -85,11 +85,11 @@ internal class LayoutRouter(
 
     /**
      * A weighted A* route. A tile costs [RouteCosts.surfaceCost], a turn adds
-     * [RouteCosts.turnCost], and a straight underground run costs [RouteCosts.tunnelEntry] plus
-     * [RouteCosts.undergroundCost] per tile, so a started tunnel runs long. A tunnel is entered
-     * only straight, and (for belts) only over an obstacle so surface stays the first choice. The
-     * goal is always reached on the surface; the caller decides which way the goal entity faces.
-     * Manhattan times the cheapest tile is the (admissible) heuristic.
+     * [RouteCosts.turnCost], and a straight underground run costs [RouteCosts.tunnelEntryCost] plus
+     * [RouteCosts.undergroundCostPerTile] per tile, so a started tunnel runs long. A tunnel is
+     * entered only straight, and (for belts) only over an obstacle so surface stays the first
+     * choice. The goal is always reached on the surface; the caller decides which way the goal
+     * entity faces. Manhattan times the cheapest tile is the (admissible) heuristic.
      *
      * The search starts in the compact [ROUTE_MARGIN] box. A route that only exists past it is
      * still found with [WIDE_ROUTE_MARGIN], but it is reported: the compact box has to grow instead

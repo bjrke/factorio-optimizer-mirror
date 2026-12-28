@@ -25,8 +25,10 @@ internal class PoleBridge(
 ) {
     private val wireReachSq = wireReach * wireReach
 
-    /** How far a bridge step may jump; every jump is still checked against [wireReachSq]. */
-    private val reach = wireReach.toInt()
+    /**
+     * Wire reach rounded down to whole tiles; every jump is still checked against [wireReachSq].
+     */
+    private val maxJumpTiles = wireReach.toInt()
 
     /** The free tiles to pole so [start] reaches [target], or null when no free path exists. */
     fun path(start: Set<Coordinate>, target: Set<Coordinate>): List<Coordinate>? {
@@ -44,8 +46,8 @@ internal class PoleBridge(
             if (parents[entry.tile] != null && entry.distanceSq <= wireReachSq) {
                 return pathTo(entry.tile, parents)
             }
-            for (dx in -reach..reach) {
-                for (dy in -reach..reach) {
+            for (dx in -maxJumpTiles..maxJumpTiles) {
+                for (dy in -maxJumpTiles..maxJumpTiles) {
                     val candidate = Coordinate(entry.tile.x + dx, entry.tile.y + dy)
                     if (candidate.distanceSq(entry.tile) > wireReachSq) continue
                     if (!canPole(candidate) || !visited.add(candidate)) continue
@@ -58,7 +60,6 @@ internal class PoleBridge(
         return null
     }
 
-    /** The squared distance from this tile to the nearest pole of [target]. */
     private fun Coordinate.nearestDistanceSq(target: Set<Coordinate>): Long = target.minOf {
         distanceSq(it)
     }
@@ -78,7 +79,6 @@ internal class PoleBridge(
         return path.dropLast(1).asReversed()
     }
 
-    /** Whether a bridge pole may take [tile]. */
     private fun canPole(tile: Coordinate) =
         tile.x >= westBound &&
             tile !in inserterEnds &&
@@ -86,7 +86,6 @@ internal class PoleBridge(
             placer.isFree(tile)
 }
 
-/** One queued bridge tile, ordered by its squared distance to the target network. */
 private class BridgeEntry(
     val tile: Coordinate,
     val distanceSq: Long,

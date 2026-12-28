@@ -5,18 +5,16 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction
 
 /**
  * The tile costs of a route: one straight surface tile, a turn, and an underground run
- * ([tunnelEntry] plus [undergroundCost] per tile). A surface tile outside the start-to-goal
- * corridor pays [detourCost], and one next to a reserved feed or source pays [keepClearCost].
+ * ([tunnelEntryCost] plus [undergroundCostPerTile] per tile). A surface tile outside the
+ * start-to-goal corridor pays [detourCost], and one next to a reserved feed or source pays
+ * [keepClearCost].
  */
 internal data class RouteCosts(
-    /** Cost of one straight surface tile. */
     val surfaceCost: Int = 4,
     /** Added when a surface route changes direction, so belts prefer to run straight. */
     val turnCost: Int = 1,
-    /** Per-tile cost of an underground tile; it differs between belts and pipes. */
-    val undergroundCost: Int,
-    /** Fixed cost of entering an underground run; it differs between belts and pipes. */
-    val tunnelEntry: Int,
+    val undergroundCostPerTile: Int,
+    val tunnelEntryCost: Int,
     /**
      * Added to a surface tile outside the start-to-goal corridor, to prefer a tunnel over a detour.
      */
@@ -25,8 +23,8 @@ internal data class RouteCosts(
     val keepClearCost: Int = 6,
 ) {
     /** The cheapest tile cost, so the A* heuristic stays admissible. */
-    val cheapestTile: Int
-        get() = minOf(surfaceCost, undergroundCost)
+    val cheapestTileCost: Int
+        get() = minOf(surfaceCost, undergroundCostPerTile)
 }
 
 /**
@@ -35,20 +33,17 @@ internal data class RouteCosts(
  */
 internal data class TunnelRules(
     /** Maximum length of a run, matching the prototype's `max_distance`. */
-    val range: Int,
-    /** Whether this profile's runs ride as pipes instead of underground belts. */
-    val pipe: Boolean,
-    /** Whether a tunnel may only be started over an obstacle (belts) or anywhere (pipes). */
+    val maxRunTiles: Int,
+    val usesPipes: Boolean,
     val tunnelOnlyWhenBlocked: Boolean,
     /**
-     * How many straight surface tiles a tunnel landing must run before the next tunnel may start.
-     * An exit can join the next entrance directly, but a belt route keeps one surface tile for
-     * clearance; a pipe-to-ground route may dive again immediately.
+     * Straight surface tiles a landing must run before the next tunnel may start. An exit can join
+     * the next entrance directly, but a belt route keeps one surface tile for clearance; a
+     * pipe-to-ground route may dive again immediately.
      */
-    val landingStraight: Int = 1,
+    val minLandingStraightTiles: Int = 1,
 )
 
-/** The costs and tunnel rules that make belts and pipes route differently. */
 internal data class RouteProfile(val costs: RouteCosts, val tunnels: TunnelRules)
 
 /**

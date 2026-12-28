@@ -55,14 +55,13 @@ internal class UndergroundMerger(private val placer: LayoutPlacer) {
     }
 
     private fun mergeOne(protected: Set<Coordinate>): Boolean {
-        for (chain in chains()) {
+        for (chain in maximalChains()) {
             if (mergeChain(chain, protected)) return true
         }
         return false
     }
 
-    /** Every maximal chain of runs joined through lane tiles, each starting at its first run. */
-    private fun chains(): List<List<Run>> {
+    private fun maximalChains(): List<List<Run>> {
         val runs =
             placer.placed
                 .filterIsInstance<UndergroundEntity>()
@@ -94,7 +93,7 @@ internal class UndergroundMerger(private val placer: LayoutPlacer) {
             if (entity is UndergroundEntity) {
                 return entity.io == Io.OUTPUT && lane.isRun(entity)
             }
-            if (!lane.isPlain(entity, tile, placer)) return false
+            if (!lane.isPlainLaneTile(entity, tile, placer)) return false
             tile -= lane.step
         }
     }
@@ -108,7 +107,7 @@ internal class UndergroundMerger(private val placer: LayoutPlacer) {
             if (entity is UndergroundEntity) {
                 return if (lane.isInput(entity)) byInput[tile] else null
             }
-            if (!lane.isPlain(entity, tile, placer)) return null
+            if (!lane.isPlainLaneTile(entity, tile, placer)) return null
             tile += lane.step
         }
     }
@@ -151,7 +150,6 @@ private class ChainPlanner(
             planRuns(classified)?.let { runs -> LanePlan(runs, classified) }
         }
 
-    /** Splits the chain's tiles into foreign tiles that must stay buried and protected ones. */
     private fun classify(): Classified? {
         val blocked = BooleanArray(tiles.size)
         val protectedAt = BooleanArray(tiles.size)
@@ -233,7 +231,7 @@ private class ChainPlanner(
     private fun fitsTile(i: Int, start: Int, end: Int, classified: Classified): Boolean {
         if (classified.protectedAt[i]) return false
         val endpoint = i == start || i == end
-        return !endpoint || placeable(placer, tiles[i], classified.blocked[i])
+        return !endpoint || isPlaceable(placer, tiles[i], classified.blocked[i])
     }
 }
 
@@ -332,7 +330,6 @@ private data class LanePlan(val runs: List<IntRange>, val classified: Classified
         get() = classified.protectedAt
 }
 
-/** One straight lane: its material, travel direction and the belt lanes a solid run keeps. */
 private data class Lane(val material: Material, val direction: Direction, val load: LaneLoad?) {
     val step = direction.step
     val fluid = material.isFluid
@@ -345,8 +342,7 @@ private data class Lane(val material: Material, val direction: Direction, val lo
             isRun(entity) &&
             (fluid || (entity as? BeltLikeEntity)?.load == load)
 
-    /** A plain lane tile: a belt of the lane's load, or a straight pipe of its fluid. */
-    fun isPlain(entity: LayoutEntity?, tile: Coordinate, placer: LayoutPlacer) =
+    fun isPlainLaneTile(entity: LayoutEntity?, tile: Coordinate, placer: LayoutPlacer) =
         if (fluid) {
             entity is PipeEntity &&
                 entity.material == material &&
@@ -361,12 +357,11 @@ private data class Lane(val material: Material, val direction: Direction, val lo
     fun isLane(entity: LayoutEntity?, tile: Coordinate, placer: LayoutPlacer) =
         when (entity) {
             is UndergroundEntity -> isRun(entity)
-            else -> isPlain(entity, tile, placer)
+            else -> isPlainLaneTile(entity, tile, placer)
         }
 }
 
-/** A run end is placeable when it is free after the lane is removed and not reserved. */
-private fun placeable(placer: LayoutPlacer, tile: Coordinate, blocked: Boolean) =
+private fun isPlaceable(placer: LayoutPlacer, tile: Coordinate, blocked: Boolean) =
     !blocked && (placer.entityAt(tile) != null || !placer.isReserved(tile))
 
 private fun covered(size: Int, runs: List<IntRange>) =
@@ -374,7 +369,6 @@ private fun covered(size: Int, runs: List<IntRange>) =
         for (run in runs) for (i in run) flags[i] = true
     }
 
-/** A straight pipe along [direction]: no plumbing branch across the lane's axis. */
 private fun LayoutPlacer.isStraightPipe(tile: Coordinate, direction: Direction): Boolean {
     val across =
         if (direction.step.x != 0) listOf(Coordinate.north, Coordinate.south)

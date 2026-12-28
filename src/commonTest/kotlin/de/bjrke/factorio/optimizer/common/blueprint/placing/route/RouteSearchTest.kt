@@ -35,8 +35,13 @@ class RouteSearchTest : BaseGameCtxTest() {
     fun theExpansionCapCountsBothTheStartAndGoalPops() {
         val profile =
             RouteProfile(
-                RouteCosts(surfaceCost = 1, turnCost = 0, undergroundCost = 1, tunnelEntry = 1),
-                TunnelRules(range = 0, pipe = false, tunnelOnlyWhenBlocked = true),
+                RouteCosts(
+                    surfaceCost = 1,
+                    turnCost = 0,
+                    undergroundCostPerTile = 1,
+                    tunnelEntryCost = 1,
+                ),
+                TunnelRules(maxRunTiles = 0, usesPipes = false, tunnelOnlyWhenBlocked = true),
             )
         fun search(maxExpansions: Int) =
             RouteSearch(
@@ -56,8 +61,13 @@ class RouteSearchTest : BaseGameCtxTest() {
     fun aGoalOutsideTheSearchRegionIsRejected() {
         val profile =
             RouteProfile(
-                RouteCosts(surfaceCost = 1, turnCost = 0, undergroundCost = 1, tunnelEntry = 1),
-                TunnelRules(range = 0, pipe = false, tunnelOnlyWhenBlocked = true),
+                RouteCosts(
+                    surfaceCost = 1,
+                    turnCost = 0,
+                    undergroundCostPerTile = 1,
+                    tunnelEntryCost = 1,
+                ),
+                TunnelRules(maxRunTiles = 0, usesPipes = false, tunnelOnlyWhenBlocked = true),
             )
 
         val route =
@@ -84,12 +94,12 @@ class RouteSearchTest : BaseGameCtxTest() {
                     RouteCosts(
                         surfaceCost = 1,
                         turnCost = 0,
-                        undergroundCost = 1,
-                        tunnelEntry = 1,
+                        undergroundCostPerTile = 1,
+                        tunnelEntryCost = 1,
                         detourCost = 0,
                         keepClearCost = keepClearCost,
                     ),
-                    TunnelRules(range = 0, pipe = false, tunnelOnlyWhenBlocked = true),
+                    TunnelRules(maxRunTiles = 0, usesPipes = false, tunnelOnlyWhenBlocked = true),
                 )
 
             val route =
@@ -114,21 +124,21 @@ class RouteSearchTest : BaseGameCtxTest() {
         assertTableOf(
             0 to listOf(tile(3, 5), goal),
             2 to listOf(tile(1, 5), tile(2, 5), tile(3, 5), goal),
-        ) { (landingStraight, expected) ->
+        ) { (landingTiles, expected) ->
             val profile =
                 RouteProfile(
                     RouteCosts(
                         surfaceCost = 10,
                         turnCost = 0,
-                        undergroundCost = 1,
-                        tunnelEntry = 1,
+                        undergroundCostPerTile = 1,
+                        tunnelEntryCost = 1,
                         detourCost = 0,
                     ),
                     TunnelRules(
-                        range = 3,
-                        pipe = true,
+                        maxRunTiles = 3,
+                        usesPipes = true,
                         tunnelOnlyWhenBlocked = false,
-                        landingStraight = landingStraight,
+                        minLandingStraightTiles = landingTiles,
                     ),
                 )
 

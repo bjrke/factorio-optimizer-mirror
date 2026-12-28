@@ -144,7 +144,7 @@ private class RunGrowth(
         if (!fluid && beyond is UndergroundBeltEntity) return false
         // the new end must still join a conveyor of its own material: the feed behind a moved
         // entrance and the lane in front of a moved exit both face into the run
-        if (!fluid && !continues(beyond, entrance = step == backward)) return false
+        if (!fluid && !continues(beyond, isEntrance = step == backward)) return false
         return !placer.hasTunnel(next, step, fluid)
     }
 
@@ -153,14 +153,12 @@ private class RunGrowth(
      * receive the run's exit, but it must not feed a moved entrance: the splitter's output would
      * then feed one side of a tunnel end directly.
      */
-    private fun continues(tile: LayoutEntity, entrance: Boolean): Boolean =
+    private fun continues(tile: LayoutEntity, isEntrance: Boolean): Boolean =
         when (tile) {
             is BeltEntity ->
                 tile.isSingleMaterial(material) && tile.load.isFull && tile.direction == direction
-            // a splitter may receive the run's exit, but its output may not feed an entrance:
-            // that would feed one side of a tunnel end directly
             is SplitterEntity ->
-                !entrance && tile.isSingleMaterial(material) && tile.direction == direction
+                !isEntrance && tile.isSingleMaterial(material) && tile.direction == direction
             else -> false
         }
 
@@ -176,12 +174,14 @@ private class RunGrowth(
             // a pipe is only swallowable when it is a straight pass-through of the same fluid;
             // a machine port or a corner must stay a surface tile, or the run would end on it
             is PipeEntity ->
-                fluid && entity.material == material && tile !in protected && isStraight(tile)
+                fluid &&
+                    entity.material == material &&
+                    tile !in protected &&
+                    isStraightAlongRun(tile)
             else -> false
         }
 
-    /** A straight pipe has no plumbing neighbor across the run's axis (a turn has one). */
-    private fun isStraight(tile: Coordinate): Boolean {
+    private fun isStraightAlongRun(tile: Coordinate): Boolean {
         val across =
             if (step.x != 0) listOf(Coordinate.north, Coordinate.south)
             else listOf(Coordinate.east, Coordinate.west)

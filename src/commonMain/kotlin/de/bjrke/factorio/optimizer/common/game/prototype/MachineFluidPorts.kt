@@ -5,7 +5,6 @@ import de.bjrke.factorio.optimizer.common.core.model.Dimension
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Io
 
-/** Which way a machine's fluid port flows: it only takes fluid, only gives it, or does both. */
 enum class PortFlow(val io: Set<Io>) {
     INPUT(setOf(Io.INPUT)),
     OUTPUT(setOf(Io.OUTPUT)),
@@ -58,7 +57,7 @@ fun prototypeFluidPorts(
     val facing = if (mirror) target.reflectedEastWest() else target
     return prototypePortTable(factory).map {
         val tile = it.tile.turned(size, facing.ordinal)
-        FluidPort(if (mirror) tile.reflected(size) else tile, it.flow)
+        FluidPort(if (mirror) tile.reflectedEastWest(size) else tile, it.flow)
     }
 }
 
@@ -141,19 +140,18 @@ private fun Direction.reflectedEastWest() =
     }
 
 /**
- * The tile after turning it clockwise by [turns] quarter turns. A port sits just outside the
+ * The tile after turning it clockwise by [quarterTurns] quarter turns. A port sits just outside the
  * footprint, so the same turn moves it around the machine (a north port becomes an east one).
  */
-private fun Coordinate.turned(size: Dimension, turns: Int) =
-    when (turns) {
+private fun Coordinate.turned(size: Dimension, quarterTurns: Int) =
+    when (quarterTurns) {
         0 -> this
         1 -> Coordinate(size.height - 1 - y, x)
         2 -> Coordinate(size.width - 1 - x, size.height - 1 - y)
         else -> Coordinate(y, size.width - 1 - x)
     }
 
-/** The tile after reflecting it across the machine's east-west axis. */
-private fun Coordinate.reflected(size: Dimension) = Coordinate(size.width - 1 - x, y)
+private fun Coordinate.reflectedEastWest(size: Dimension) = Coordinate(size.width - 1 - x, y)
 
 /**
  * Whether [factory]'s lane table can reach [inputs] fluid ingredients and [outputs] fluid results,

@@ -12,10 +12,12 @@ import de.bjrke.factorio.optimizer.common.core.model.north
 import de.bjrke.factorio.optimizer.common.core.model.south
 import de.bjrke.factorio.optimizer.common.core.model.west
 
-/**
- * Finding the widest removable corridor through a layout: [SeamGrid] marks every removable run, and
- * [findSeam] walks it to the seam whose narrowest row still has the widest run.
- */
+/** A run end is stored as an offset into [SeamGrid.secondaryRange], or this sentinel. */
+private const val NO_RUN = -1
+
+/** Sentinel for an absent tile offset. */
+private const val NO_TILE = -1
+
 internal fun tileAt(orientation: SeamOrientation, primary: Int, secondary: Int) =
     if (orientation == SeamOrientation.VERTICAL) Coordinate(secondary, primary)
     else Coordinate(primary, secondary)
@@ -36,7 +38,6 @@ internal fun acrossTiles(orientation: SeamOrientation, tile: Coordinate) =
     if (orientation == SeamOrientation.VERTICAL) listOf(tile.north(), tile.south())
     else listOf(tile.east(), tile.west())
 
-/** Whether a corridor may use this tile: empty, or a belt/pipe that can be spliced. */
 private fun isRemovable(
     index: LayoutIndex,
     tile: Coordinate,
@@ -90,9 +91,10 @@ private fun pipeCuttable(
  * to; the run width is how wide a corridor through it can become.
  *
  * The runs are flat arrays over the exact rectangle [primaryRange] x [secondaryRange], indexed by
- * `(primary - primaryRange.first) * columns + (secondary - secondaryRange.first)`: compaction
- * builds this grid for every candidate seam, so a `Coordinate`-keyed map would hash on the hot
- * path. [undergroundSpans] is passed in because it is the same for every grid of one orientation.
+ * `(primary - primaryRange.first) * secondaryCount + (secondary - secondaryRange.first)`:
+ * compaction builds this grid for every candidate seam, so a `Coordinate`-keyed map would hash on
+ * the hot path. [undergroundSpans] is passed in because it is the same for every grid of one
+ * orientation.
  */
 internal class SeamGrid(
     val orientation: SeamOrientation,
@@ -102,17 +104,13 @@ internal class SeamGrid(
     forbidden: Set<Coordinate>,
     undergroundSpans: Set<Coordinate>,
 ) {
-    /** Tiles across the seam: the secondary axis of the scanned block. */
-    val columns = secondaryRange.last - secondaryRange.first + 1
+    val secondaryCount = secondaryRange.last - secondaryRange.first + 1
 
-    /** One array slot per tile of the scanned block. */
-    val size = (primaryRange.last - primaryRange.first + 1) * columns
+    val tileCount = (primaryRange.last - primaryRange.first + 1) * secondaryCount
 
-    // -1 marks a tile outside any removable run; the ends are row offsets, because the absolute
-    // secondary coordinate may itself be -1
-    private val runFrom = IntArray(size) { -1 }
-    private val runTo = IntArray(size) { -1 }
-    private val runCost = IntArray(size)
+    private val runFrom = IntArray(tileCount) { NO_RUN }
+    private val runTo = IntArray(tileCount) { NO_RUN }
+    private val runCost = IntArray(tileCount)
 
     init {
         val blocked = forbidden + undergroundSpans
@@ -149,29 +147,27 @@ internal class SeamGrid(
     }
 
     fun offset(primary: Int, secondary: Int) =
-        (primary - primaryRange.first) * columns + (secondary - secondaryRange.first)
+        (primary - primaryRange.first) * secondaryCount + (secondary - secondaryRange.first)
 
     /** The removable run through the tile at [offset], or null when it is not removable. */
     fun run(offset: Int): IntRange? {
         val from = runFrom[offset]
-        return if (from < 0) null
+        return if (from == NO_RUN) null
         else (secondaryRange.first + from)..(secondaryRange.first + runTo[offset])
     }
 
     fun cost(offset: Int) = runCost[offset]
 
-    fun primaryAt(offset: Int) = primaryRange.first + offset / columns
+    fun primaryAt(offset: Int) = primaryRange.first + offset / secondaryCount
 
-    fun secondaryAt(offset: Int) = secondaryRange.first + offset % columns
+    fun secondaryAt(offset: Int) = secondaryRange.first + offset % secondaryCount
 }
 
 private class SeamSearch(private val grid: SeamGrid) {
-    private val columns = grid.columns
-
-    // -1 marks an unreachable tile
-    private val bottleneck = IntArray(grid.size) { -1 }
-    private val cost = IntArray(grid.size)
-    private val previous = IntArray(grid.size) { -1 }
+    private val secondaryCount = grid.secondaryCount
+    private val bottleneck = IntArray(grid.tileCount) { NO_TILE }
+    private val cost = IntArray(grid.tileCount)
+    private val previous = IntArray(grid.tileCount) { NO_TILE }
 
     fun find(): CompactedSeam? {
         val first = grid.primaryRange.first
@@ -206,7 +202,7 @@ private class SeamSearch(private val grid: SeamGrid) {
         }
     }
 
-    private var best = -1
+    private var best = NO_TILE
     private var bestWidth = 0
     private var bestCost = 0
 
@@ -226,11 +222,11 @@ private class SeamSearch(private val grid: SeamGrid) {
             if (previousSecondary !in grid.secondaryRange) continue
             val previousOffset = grid.offset(primary - 1, previousSecondary)
             val previousWidth = bottleneck[previousOffset]
-            if (previousWidth < 0) continue
+            if (previousWidth == NO_TILE) continue
             val width = minOf(previousWidth, runWidth)
             choose(width, cost[previousOffset] + tileCost, previousOffset)
         }
-        return if (best < 0) null else best
+        return if (best == NO_TILE) null else best
     }
 
     /** The best seam end on [primary]: widest bottleneck, then cheapest, then leftmost. */
@@ -239,17 +235,16 @@ private class SeamSearch(private val grid: SeamGrid) {
         for (secondary in grid.secondaryRange) {
             val offset = grid.offset(primary, secondary)
             val width = bottleneck[offset]
-            if (width < 0) continue
+            if (width == NO_TILE) continue
             choose(width, cost[offset], offset)
         }
-        return if (best < 0) null else best
+        return if (best == NO_TILE) null else best
     }
 
-    /** Walks the predecessor chain back into a row-to-tile path. */
     private fun pathTo(tile: Int): Map<Int, Int> {
         val path = HashMap<Int, Int>()
         var current = tile
-        while (current >= 0) {
+        while (current != NO_TILE) {
             path[grid.primaryAt(current)] = grid.secondaryAt(current)
             current = previous[current]
         }
@@ -257,7 +252,7 @@ private class SeamSearch(private val grid: SeamGrid) {
     }
 
     private fun resetBest() {
-        best = -1
+        best = NO_TILE
         bestWidth = 0
         bestCost = 0
     }
@@ -265,7 +260,7 @@ private class SeamSearch(private val grid: SeamGrid) {
     private fun choose(width: Int, cost: Int, tile: Int) {
         val better =
             when {
-                best < 0 -> true
+                best == NO_TILE -> true
                 width != bestWidth -> width > bestWidth
                 cost != bestCost -> cost < bestCost
                 else -> compareTiles(tile, best) < 0
@@ -279,9 +274,9 @@ private class SeamSearch(private val grid: SeamGrid) {
 
     /** The final tie-break: the northernmost/leftmost tile wins. */
     private fun compareTiles(a: Int, b: Int): Int {
-        val secondary = (a % columns).compareTo(b % columns)
+        val secondary = (a % secondaryCount).compareTo(b % secondaryCount)
         if (secondary != 0) return secondary
-        return (a / columns).compareTo(b / columns)
+        return (a / secondaryCount).compareTo(b / secondaryCount)
     }
 }
 

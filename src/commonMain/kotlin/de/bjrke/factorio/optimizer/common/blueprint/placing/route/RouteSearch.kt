@@ -78,7 +78,7 @@ internal class RouteSearch(
     private val to = request.to
     private val allowed = request.allowed
     private val profile = request.profile
-    private val cheapestTile = profile.costs.cheapestTile
+    private val cheapestTileCost = profile.costs.cheapestTileCost
     private val start = RouteNode(from, request.heading, straightRemaining = 0)
 
     // the layout does not change while one search runs, so the region is fixed up front; the live
@@ -97,7 +97,7 @@ internal class RouteSearch(
             westBound = ROUTE_WEST_BOUND,
             width = eastBound - ROUTE_WEST_BOUND + 1,
             height = southBound - northBound + 1,
-            straightStates = profile.tunnels.landingStraight + 1,
+            straightStates = profile.tunnels.minLandingStraightTiles + 1,
         )
 
     private val heap = MinHeap<RouteEntry>()
@@ -114,7 +114,7 @@ internal class RouteSearch(
     fun find(): List<Coordinate>? {
         if (!inRegion(from) || !inRegion(to)) return null
         grid.setScore(start, 0, predecessor = null)
-        heap.add(RouteEntry(cheapestTile * from.manhattanDist(to), 0, seq++, start))
+        heap.add(RouteEntry(cheapestTileCost * from.manhattanDist(to), 0, seq++, start))
 
         var popped = 0
         while (!heap.isEmpty() && popped++ < maxExpansions) {
@@ -175,17 +175,18 @@ internal class RouteSearch(
         // a belt tunnels only to cross an obstacle: if the tile ahead is free, step there
         var target = current.tile + step
         if (profile.tunnels.tunnelOnlyWhenBlocked && allowed(target, direction)) return
-        var reach = 1
+        var runLength = 1
         while (true) {
             // a longer run crosses every tile a shorter one does, so one blocked tile ends it all
-            if (placer.hasTunnel(target, step, profile.tunnels.pipe)) break
+            if (placer.hasTunnel(target, step, profile.tunnels.usesPipes)) break
 
-            if (++reach > profile.tunnels.range) break
+            if (++runLength > profile.tunnels.maxRunTiles) break
             target += step
 
             if (tunnelTargetAllowed(target, direction)) {
-                val next = RouteNode(target, direction, profile.tunnels.landingStraight)
-                val cost = profile.costs.tunnelEntry + reach * profile.costs.undergroundCost
+                val next = RouteNode(target, direction, profile.tunnels.minLandingStraightTiles)
+                val cost =
+                    profile.costs.tunnelEntryCost + runLength * profile.costs.undergroundCostPerTile
                 relax(current, next, cost, g)
             }
         }
@@ -204,14 +205,14 @@ internal class RouteSearch(
         target != to &&
             inRegion(target) &&
             allowed(target, direction) &&
-            (profile.tunnels.landingStraight == 0 ||
+            (profile.tunnels.minLandingStraightTiles == 0 ||
                 (towardGoal(target)?.let { it == direction } ?: true))
 
     /** Records [next] when it improves the best known cost to it. */
     private fun relax(current: RouteNode, next: RouteNode, cost: Int, g: Int) {
         val tentative = g + cost
         if (grid.setScore(next, tentative, current)) {
-            val f = tentative + cheapestTile * next.tile.manhattanDist(to)
+            val f = tentative + cheapestTileCost * next.tile.manhattanDist(to)
             heap.add(RouteEntry(f, tentative, seq++, next))
         }
     }
