@@ -147,9 +147,24 @@ area-specific facts are in the other knowledge files.
 
 ## Comments
 
-- The default is no comment: make names, types and tests carry the intent. Try the
-  ladder first — extract a named function or predicate, name the constant, narrow the
-  type, pin the behavior with a test.
+- The default is no comment: make names, types and tests carry the intent.
+- Comment cleanup is a naming and type refactor pass, not a deletion-only task. For
+  every narration comment you remove, apply the ladder first:
+  1. rename an ambiguous method, variable, field or parameter so its name states the
+     missing fact, or extract a named function or predicate;
+  2. narrow or introduce the missing type: name constants; replace a bare boolean
+     flag with an enum/value type when the flag's meaning is not obvious; replace a
+     raw identifier string, unit-free number, coordinate-frame offset or multi-value
+     tuple with a named type when that is what the comment had to explain;
+  3. pin the behavior with a test when the name/type change relies on it;
+  4. delete the comment only once the code carries the intent.
+  A comment-removal slice that only deletes comments while leaving opaque names,
+  primitive flags, unit-free numbers or stringly typed domain values untouched is
+  incomplete. Report both the removed comments and the renames or type changes.
+- Examples: a `step: Coordinate` that must be a unit direction becomes `Direction`; a
+  boolean whose name does not say what it selects becomes an enum; a tuple return with
+  named parts becomes a small data class; a unit (`ticks`, `tiles`, `itemsPerSecond`)
+  belongs in the name or type.
 - A comment states **why** or warns: the reason for a value, order, shape or unit, a
   game rule, an external constraint, or what breaks if someone "fixes" it. Semantic
   order that a type cannot express is a valid why-comment.
@@ -158,9 +173,9 @@ area-specific facts are in the other knowledge files.
 - KDoc is a one-line contract only where the signature does not already say it; do
   not restate parameters or narrate the body. The reason for a constant, function or
   class belongs in its KDoc, where the next editor reads it.
-- When editing a file, remove narration comments you pass; keep genuine why-comments.
-  Do not add a knowledge file for something a test or an existing owner file can
-  hold.
+- When editing a file, remove narration comments you pass using the ladder above; keep
+  genuine why-comments. Do not add a knowledge file for something a test or an
+  existing owner file can hold.
 
 ## Knowledge promotion
 

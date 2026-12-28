@@ -113,8 +113,15 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
 - Default is no comment: names, types and tests carry intent. A comment states
   why or warns — a reason, order, unit, game rule or external constraint — and
   never restates the code. KDoc is a one-line contract only where the signature
-  doesn't say it. When editing a file, remove narration comments you pass.
-  Details: `knowledge/conventions.md` §Comments.
+  doesn't say it.
+- Treat comment cleanup as a naming and type refactor pass, not a deletion-only
+  task: before deleting a narration comment, rename or extract, narrow or
+  introduce the missing type, or pin the behavior with a test. Remove the
+  comment only once the code carries the intent, and report the naming/type
+  improvements alongside the removed comments. When asked to find places to
+  improve comments, include obvious renames and type improvements, not only
+  deletions. When editing a file, remove narration comments you pass; keep
+  genuine why-comments. Details: `knowledge/conventions.md` §Comments.
 
 ## Git workflow
 
