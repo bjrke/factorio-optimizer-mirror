@@ -1,5 +1,7 @@
 package de.bjrke.factorio.optimizer.common.blueprint.printing.output
 
+import kotlin.io.encoding.Base64
+
 /** CMF byte of the zlib header: DEFLATE with a 32K window. */
 private const val ZLIB_CMF = 0x78
 
@@ -14,9 +16,6 @@ private const val MAX_STORED_BLOCK = 65535
 
 private const val ADLER_MOD = 65521
 
-private const val BASE64_ALPHABET =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-
 /**
  * Encodes a blueprint [json] as a Factorio blueprint string: the version byte `0` followed by the
  * zlib-deflated JSON in base64. Factorio's importer treats DEFLATE's stored (uncompressed) blocks
@@ -24,7 +23,8 @@ private const val BASE64_ALPHABET =
  * JSON minimal is what keeps the string short. As of 2.0 the game also imports the raw JSON
  * directly, but the string is what blueprints are shared as.
  */
-fun blueprintString(json: String): String = "0" + base64Encode(zlibStored(json.encodeToByteArray()))
+fun blueprintString(json: String): String =
+    "0" + Base64.Default.encode(zlibStored(json.encodeToByteArray()))
 
 /**
  * A valid zlib stream (RFC 1950) whose DEFLATE payload is a sequence of stored (BTYPE 00) blocks,
@@ -68,39 +68,4 @@ internal fun adler32(data: ByteArray): Int {
         b = (b + a) % ADLER_MOD
     }
     return (b shl 16) or a
-}
-
-/** Standard base64 (RFC 4648) with `=` padding, matching the encoding a blueprint string uses. */
-internal fun base64Encode(data: ByteArray): String {
-    val result = StringBuilder((data.size + 2) / 3 * 4)
-    var index = 0
-    while (index + 3 <= data.size) {
-        val chunk =
-            ((data[index].toInt() and 0xFF) shl 16) or
-                ((data[index + 1].toInt() and 0xFF) shl 8) or
-                (data[index + 2].toInt() and 0xFF)
-        result.append(BASE64_ALPHABET[(chunk shr 18) and 0x3F])
-        result.append(BASE64_ALPHABET[(chunk shr 12) and 0x3F])
-        result.append(BASE64_ALPHABET[(chunk shr 6) and 0x3F])
-        result.append(BASE64_ALPHABET[chunk and 0x3F])
-        index += 3
-    }
-    when (data.size - index) {
-        1 -> {
-            val chunk = (data[index].toInt() and 0xFF) shl 16
-            result.append(BASE64_ALPHABET[(chunk shr 18) and 0x3F])
-            result.append(BASE64_ALPHABET[(chunk shr 12) and 0x3F])
-            result.append("==")
-        }
-        2 -> {
-            val chunk =
-                ((data[index].toInt() and 0xFF) shl 16) or
-                    ((data[index + 1].toInt() and 0xFF) shl 8)
-            result.append(BASE64_ALPHABET[(chunk shr 18) and 0x3F])
-            result.append(BASE64_ALPHABET[(chunk shr 12) and 0x3F])
-            result.append(BASE64_ALPHABET[(chunk shr 6) and 0x3F])
-            result.append('=')
-        }
-    }
-    return result.toString()
 }

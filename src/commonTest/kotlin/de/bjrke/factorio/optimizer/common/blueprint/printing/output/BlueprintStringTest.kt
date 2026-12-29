@@ -1,24 +1,11 @@
 package de.bjrke.factorio.optimizer.common.blueprint.printing.output
 
 import de.bjrke.test.assertAll
-import de.bjrke.test.assertTableOf
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 
 class BlueprintStringTest {
-
-    @Test
-    fun base64MatchesTheRfc4648Vectors() =
-        assertTableOf(
-            "" to "",
-            "M" to "TQ==",
-            "Ma" to "TWE=",
-            "Man" to "TWFu",
-            "Many" to "TWFueQ==",
-        ) { (plain, encoded) ->
-            assertEquals(encoded, base64Encode(plain.encodeToByteArray()))
-        }
 
     @Test
     fun adler32MatchesTheKnownValue() {
