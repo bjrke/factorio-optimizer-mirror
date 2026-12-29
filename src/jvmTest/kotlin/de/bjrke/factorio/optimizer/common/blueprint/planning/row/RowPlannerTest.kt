@@ -1,6 +1,7 @@
 package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
+import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedLink
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedSource
 import de.bjrke.factorio.optimizer.common.blueprint.printing.fixtures.basePlan
@@ -21,8 +22,12 @@ import de.bjrke.factorio.optimizer.common.fixtures.plasticBarRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.production
 import de.bjrke.factorio.optimizer.common.fixtures.splitter
 import de.bjrke.factorio.optimizer.common.fixtures.splitterRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.steamCondensationRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.sulfuricAcidRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.transportBeltRecipe
+import de.bjrke.factorio.optimizer.common.fixtures.water
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
+import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.Recipe
 import de.bjrke.test.assertAll
 import kotlin.test.Test
@@ -235,6 +240,49 @@ class RowPlannerTest : BaseGameCtxTest() {
                     LineSide.SOUTH,
                     planner.preferredInputSide(consumerUnit, gear),
                     "the consumer takes the target from below",
+                )
+            },
+        )
+    }
+
+    @Test
+    fun aFluidTargetWhoseRecipeIsNamedDifferentlyStaysSouthmost() {
+        // the water link internalizes the fluid so the target row's beltMaterials no longer name
+        // it; the lookup must still match the recipe result, not the recipe or material name
+        val target =
+            PlannedRow(
+                machines =
+                    listOf(
+                        production(steamCondensationRecipe, Factory.CHEMICAL_PLANT),
+                        production(sulfuricAcidRecipe, Factory.CHEMICAL_PLANT),
+                    ),
+                links = listOf(PlannedLink(0, water, flow = 1.0, producerIsLeft = true)),
+            )
+        val solid = PlannedRow.copies(production(plasticBarRecipe), 1)
+        val plan =
+            BlueprintPlan(
+                target = water,
+                rows = listOf(target, solid),
+                sources = emptyList(),
+                label = "water",
+            )
+
+        val planner = plannerFor(plan)
+        val targetUnit = planner.units.single { it.row == target }
+
+        assertAll(
+            {
+                assertEquals(
+                    target,
+                    planner.units.last().row,
+                    "the fluid target stays southmost even though its recipe is steam-condensation",
+                )
+            },
+            {
+                assertEquals(
+                    LineSide.SOUTH,
+                    planner.preferredOutputSide(targetUnit, water),
+                    "the target fluid exits south",
                 )
             },
         )

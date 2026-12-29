@@ -57,7 +57,9 @@ internal class RowTopology(plan: BlueprintPlan) {
         infos.indexOfFirst { targetMaterial in it.beltMaterials }.takeIf { it >= 0 }
             ?: infos
                 .indexOfFirst { info ->
-                    info.row.productions.any { it.recipe.name == targetMaterial.name }
+                    info.row.productions.any { production ->
+                        targetMaterial in production.recipe.result.keys
+                    }
                 }
                 .takeIf { it >= 0 }
             ?: infos.lastIndex.takeIf { it >= 0 }
