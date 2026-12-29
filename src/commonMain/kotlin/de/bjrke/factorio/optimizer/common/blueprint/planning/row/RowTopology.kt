@@ -9,30 +9,24 @@ import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 
 /**
- * The row shape for a target-last layout: every producer branch sits above the target, so the
- * target row is the southmost row and its product leaves on the south side.
+ * The target-last row order: every producer branch sits above the target, so the target is the
+ * southmost row and its product leaves south.
  *
- * That shape is what makes the layout mirrorable north to south: a mirrored copy placed below has
- * its product row at its own northern edge, directly against the original's southern product row,
- * so the two half-lanes can be merged into one full belt. Never distribute the target's branches
- * around it again; a target in the middle breaks that adjacency.
+ * That makes the layout mirrorable north to south: a mirrored copy placed below puts its product
+ * row directly against the original's, so the two half-lanes merge into one full belt. Never
+ * distribute the target's branches around it again; a target in the middle breaks that adjacency.
  *
- * The target's direct producer branches are ordered largest first, so the largest branch sits
- * nearest the target, and every branch stays contiguous outward. Rows disconnected from the target
- * have no feed side; they go above the target too, so the target stays last. The result is the
- * north-to-south [units] order plus the preferred side of every belt: an input faces its producer
- * and a product faces the consumer that placed the row. The target material always exits south,
- * because it is the final product; another row that consumes it still takes its feed from the
- * target's south side.
+ * Direct producer branches are ordered largest first so the largest sits nearest the target.
+ * Disconnected rows have no feed side and still go above the target to keep it last. The result is
+ * the north-to-south [units] order plus each belt's preferred side.
  *
- * Nodes are the row **positions** in `BlueprintPlan.rows`, never row values: two structurally equal
- * rows are two occurrences and must not collapse into one graph node.
+ * Nodes are row **positions** in `BlueprintPlan.rows`, never row values: two structurally equal
+ * rows are two occurrences.
  */
 internal class RowTopology(plan: BlueprintPlan) {
 
     private val targetMaterial = plan.target
 
-    /** One plan row and the belt facts the graph needs, indexed by its plan position. */
     private class RowInfo(
         val row: PlannedRow,
         val inputs: Map<Material, Double>,
@@ -68,7 +62,6 @@ internal class RowTopology(plan: BlueprintPlan) {
                 .takeIf { it >= 0 }
             ?: infos.lastIndex.takeIf { it >= 0 }
 
-    /** The first row that exports a material, matching `BlueprintPlan.producerOf`. */
     private val producerIndex: Map<Material, Int> = buildMap {
         infos.forEachIndexed { index, info ->
             for (material in info.beltMaterials) {
@@ -77,7 +70,6 @@ internal class RowTopology(plan: BlueprintPlan) {
         }
     }
 
-    /** The feed side of every material on a belt, and the side its producer's product exits on. */
     val feedSides: FeedSides =
         FeedSides(
             inputs = infos.map { it.inputs },
@@ -152,10 +144,7 @@ internal class RowTopology(plan: BlueprintPlan) {
         return ordered.map { (index, side) -> RowUnit(index, infos[index].row, side) }
     }
 
-    /**
-     * Puts every branch above the target, largest branch nearest it. Every row keeps its producers
-     * on its north side, so the target is emitted last and its product can exit south.
-     */
+    /** Every row keeps its producers north, so the target is emitted last and exits south. */
     private fun assignSides(root: Int) {
         val ordered = children[root].sortedByDescending { subtreeSize(it) }
         children[root].clear()
@@ -188,14 +177,11 @@ internal class RowTopology(plan: BlueprintPlan) {
         south.forEach { emit(it, out, emitted) }
     }
 
-    /** The rows that put one of [row]'s external inputs on a belt. */
     private fun producersOf(row: Int): List<Int> =
         infos[row].inputs.keys.mapNotNull { producerIndex[it] }.distinct()
 
-    /** How many rows the branch rooted at [row] contains, for nearest-first branch ordering. */
     private fun subtreeSize(row: Int): Int = 1 + children[row].sumOf { subtreeSize(it) }
 
-    /** Whether [index] is the row that builds the target. */
     fun isTargetRow(index: Int): Boolean = index == targetIndex
 
     /** Whether the row at [index] has a producer or consumer row, so its belts have a side. */
@@ -248,17 +234,15 @@ internal class RowTopology(plan: BlueprintPlan) {
             }
     }
 
-    /** The rows that take [material] from [producer] over a belt. */
     private fun consumersOf(material: Material, producer: Int): List<Int> =
         infos.indices.filter { it != producer && material in infos[it].inputs }
 }
 
 /**
  * The north-to-south position of every produced material's producer row, in [units] order. A pair
- * whose producers straddle the consumer gives its west feeder to the more northern producer, and so
- * does a pair whose producer rows sit on the same side of the consumer: that trunk comes down the
- * open west corridor, while the more southern producer loops around the east side. Imports have no
- * producer row and keep the import rule.
+ * whose producers straddle or share a side of the consumer gives the west feeder to the more
+ * northern producer: that trunk comes down the open west corridor, while the southern one loops
+ * around the east side. Imports have no producer row and keep the import rule.
  */
 internal fun producerOrder(units: List<RowUnit>, plan: BlueprintPlan): Map<Material, Int> {
     val layoutOrder = units.withIndex().associate { (position, unit) -> unit.index to position }

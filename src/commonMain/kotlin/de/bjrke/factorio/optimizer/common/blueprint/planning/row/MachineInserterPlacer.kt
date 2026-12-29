@@ -20,13 +20,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 import de.bjrke.factorio.optimizer.common.util.snapToWhole
 
-/**
- * Builds the input, product and third-lane inserters of every machine in a row. The fluid-port
- * columns and the two inserter ends are separate steps, so a machine edge can be read without
- * following the whole placement in one method. Every inserter stands on the row the row shape
- * solved for it, which is the machine edge for a machine on the band top and the band's outer
- * machine row for a machine the band slides down.
- */
+/** Places a row's machine inserters on the rows the row shape solved for them. */
 internal class MachineInserterPlacer(
     private val placer: LayoutPlacer,
     private val failures: MutableList<LayoutIssue>,
@@ -43,10 +37,8 @@ internal class MachineInserterPlacer(
     }
 
     /**
-     * A fluid pipe sits on the machine edge just outside its port tile; keep those tiles free of
-     * inserters so the fluid can actually connect. A recipe that uses no fluid keeps the original
-     * inserter spread, ports and all. The columns are relative to the machine, so the row is not
-     * needed: every copy of a row keeps the same ones.
+     * A fluid pipe sits on the machine edge just outside its port tile, so these columns stay free
+     * of inserters. They are relative to the machine, so every copy of a row keeps the same ones.
      */
     private fun portColumns(machine: PlacedMachine): PortColumns {
         val production = machine.production
@@ -61,12 +53,6 @@ internal class MachineInserterPlacer(
         )
     }
 
-    /**
-     * Places the inserters of every belt on [side]. The row shape decides their row and whether
-     * they are long: a machine on the band top reaches both lane pairs from the row edge, a machine
-     * the band slid down reaches the near lane from the band's outer machine row instead. Belts
-     * whose inserters stand on the same row share that row's columns and interleave there.
-     */
     private fun placeBeltInserters(
         row: Row,
         machine: PlacedMachine,
@@ -75,7 +61,7 @@ internal class MachineInserterPlacer(
     ) {
         // A mixed band's far belt may carry only another machine's materials, and this machine need
         // not reach it: the belt only gets the inserters of the machines that actually use it.
-        val belts = row.belts.filter { it.side == side && uses(machine, it) }
+        val belts = row.belts.filter { it.side == side && machineUsesBelt(machine, it) }
         if (belts.isEmpty()) return
         val band = RowBand(row.factoryTop, row.factoryBottom)
         fun reachSlot(belt: RowBelt) =
@@ -97,21 +83,14 @@ internal class MachineInserterPlacer(
         for ((inserterRow, edgeBeltsAndReaches) in reaches) {
             val blocked =
                 if (inserterRow == portRow(machine, side)) ports.getSide(side) else emptySet()
-            // Inserters take precedence over poles: fill columns 1 until width first and keep
-            // column
-            // 0 as the spare, so the edge only gives up an inserter when it is truly full. The edge
-            // is the machine's own width, so each machine of a mixed-size band gets its share.
+            // Inserters take precedence over poles: fill columns 1 until width first, keeping
+            // column 0 as the spare so the edge gives one up only when truly full.
             val freeColumns = (1 until machine.size.width).plus(0).minus(blocked)
             placeEdgeInserters(machine, side, edgeBeltsAndReaches, freeColumns)
         }
     }
 
-    /**
-     * Whether [machine] uses one of [belt]'s materials: it takes one of them on an input belt or
-     * makes one of them on an output belt. A belt with no such material is none of its business, so
-     * it neither needs a reach nor an inserter column.
-     */
-    private fun uses(machine: PlacedMachine, belt: RowBelt): Boolean {
+    private fun machineUsesBelt(machine: PlacedMachine, belt: RowBelt): Boolean {
         val recipe = machine.production.recipe
         val materials =
             when (belt.io) {
@@ -121,17 +100,12 @@ internal class MachineInserterPlacer(
         return belt.materials.any { it in materials }
     }
 
-    /** The row a fluid pipe of [machine] sits on, on [side]. */
     private fun portRow(machine: PlacedMachine, side: LineSide) =
         when (side) {
             LineSide.NORTH -> machine.top - 1
             LineSide.SOUTH -> machine.bottom + 1
         }
 
-    /**
-     * Spreads the inserters of the [edge] belts standing on one row over [freeColumns]: a lane
-     * whose rate needs more than one inserter gets several, and the two lanes interleave.
-     */
     private fun placeEdgeInserters(
         machine: PlacedMachine,
         side: LineSide,
@@ -177,78 +151,65 @@ internal class MachineInserterPlacer(
                 }
 
             val materials = usedBy(belt).map { it.first }.ifEmpty { listOf(belt.material) }.toSet()
-            val (filters, spoilResult) = filterSettings(production, belt, materials)
+            val filter = production.machineBody().beltInserterFilter(production, belt.io, materials)
             val coordinate = Coordinate(machine.left + column, reach.y)
             placer.placeInserter(
                 coordinate,
                 ioDirection,
                 materials,
                 reach.long,
-                filters = filters,
-                spoilResult = spoilResult,
+                filters = filter.filters,
+                spoilResult = filter.spoilResult,
             )
         }
     }
 
-    /** The wire filters and the extra already-spoiled input material for one inserter. */
-    private fun filterSettings(
-        production: FactoryProduction,
-        belt: RowBelt,
-        materials: Set<Material>,
-    ): Pair<Set<Material>, Material?> {
-        val settings = production.machineBody().beltInserterFilter(production, belt.io, materials)
-        return settings.filters to settings.spoilResult
-    }
-
-    /** How many inserters one machine needs for the [used] materials on its lane. */
     fun insertersFor(
         production: FactoryProduction,
         io: Io,
-        used: List<Pair<Material, Double>>,
+        materialRates: List<Pair<Material, Double>>,
     ) =
         placer.logistics.beltInserterCount(
             when (io) {
-                Io.INPUT -> used.sumOf { (_, amount) -> production.inputPerMachine(amount) }
-                Io.OUTPUT -> used.sumOf { (material, _) -> production.outputPerMachine(material) }
+                Io.INPUT ->
+                    materialRates.sumOf { (_, amount) -> production.inputPerMachine(amount) }
+                Io.OUTPUT ->
+                    materialRates.sumOf { (material, _) -> production.outputPerMachine(material) }
             },
         )
 }
 
 /**
- * A list of inserters per machine edge: one entry per inserter, `true` for a long one (the far
- * lane). [width] is how many columns the edge leaves free for inserters. The two lanes are
- * interleaved; when they do not fit, the counts are scaled down fairly.
+ * Interleaves the lanes' [inserterCounts] over [columnCount] columns, scaling them down fairly when
+ * they do not fit.
  */
-internal fun <T> inserterPattern(amounts: List<Pair<T, Number>>, width: Int) = sequence {
-    if (width <= 0) return@sequence
-    val sum = amounts.sumOf { (_, amount) ->
-        val v = amount.toDouble()
-        if (v > 0) v else 0.0
-    }
-    if (sum <= 0) return@sequence
-    val ratio = (width / sum).coerceAtMost(1.0)
+internal fun <T> inserterPattern(inserterCounts: List<Pair<T, Double>>, columnCount: Int) =
+    sequence {
+        if (columnCount <= 0) return@sequence
+        val sum = inserterCounts.sumOf { (_, count) -> if (count > 0) count else 0.0 }
+        if (sum <= 0) return@sequence
+        val ratio = (columnCount / sum).coerceAtMost(1.0)
 
-    val queue =
-        amounts.mapNotNullTo(ArrayDeque()) { (k, v) ->
-            val v = v.toDouble()
-            if (v > 0) k to v * ratio else null
-        }
-    queue.sortByDescending { (_, v) -> v }
-
-    while (true) {
-        val (k, v) = queue.removeFirstOrNull() ?: return@sequence
-        when {
-            v > 1 -> {
-                yield(k)
-                queue += k to v - 1
+        val queue =
+            inserterCounts.mapNotNullTo(ArrayDeque()) { (key, count) ->
+                if (count > 0) key to count * ratio else null
             }
-            v > 0 -> {
-                yield(k)
+        queue.sortByDescending { (_, v) -> v }
+
+        while (true) {
+            val (k, v) = queue.removeFirstOrNull() ?: return@sequence
+            when {
+                v > 1 -> {
+                    yield(k)
+                    queue += k to v - 1
+                }
+                v > 0 -> {
+                    yield(k)
+                }
             }
         }
     }
-}
-    .take(width)
+    .take(columnCount)
 
 /**
  * The fluid-port columns of one machine: [PortColumns.top] keeps the ports on the north edge free,

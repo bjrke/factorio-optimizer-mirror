@@ -65,25 +65,11 @@ private const val WEST_MERGE_OFFSET = 8
 internal data class RowUnit(val index: Int, val row: PlannedRow, val side: LineSide?)
 
 /**
- * The plan-level decisions and machine geometry a layout needs before it places anything: the row
- * order, the side every belt should face, the feed side of every material network and the side its
- * producer exits on, plus every row's machines and lane rows.
- *
- * [planRows] turns a plain production into a row of copies and a direct-feed band into one row of
- * interleaved machines. Every second electromagnetic plant is turned 180° and mirrored, so a
- * touching neighbour's side result boxes meet and no pipe is needed between them. The result is
- * pure machine geometry, not an entity: the caller sizes the board from the machine boxes, then
- * [placeRows] writes the same rows; a machine's top is the lanes above it, so the plan cannot drop
- * them. A row whose solid belts do not fit is reported in the `failures` list passed to [planRows]
- * instead of being silently truncated.
- *
- * Capacity-safe inputs pair greedily, one material per lane, fed by a T merge west or east of the
- * row. Pairing a row that already fits still saves a belt row, the far-lane long inserter and often
- * a free machine column for a pole. An import anchors its pair west to east; two produced feeds
- * from opposite directions stay separate so neither has to cross the row. A single-recipe row that
- * would otherwise need more than [MAX_ROW_BELTS] solid rows may also pair over-capacity inputs as a
- * last resort; a multi-recipe band may not, so the band search rejects it and builds the recipes as
- * their own rows.
+ * Plans every row's machine geometry before anything is placed. A plain production becomes a row of
+ * copies and a direct-feed band one row of interleaved machines; every second electromagnetic plant
+ * is turned 180° and mirrored so a touching neighbour's side result boxes meet without a pipe. The
+ * caller sizes the board from these machine boxes, then [placeRows] writes the same rows. A row
+ * whose solid belts do not fit is appended to the `failures` list rather than truncated.
  */
 internal class RowPlanner(
     private val plan: BlueprintPlan,
@@ -92,10 +78,8 @@ internal class RowPlanner(
 
     private val topology = RowTopology(plan)
 
-    /** The rows to place, north to south, in the target-last topology order. */
     val units: List<RowUnit> = topology.build()
 
-    /** The material this plan builds; its row owns the layout's southern product belt. */
     internal val targetMaterial: Material = plan.target
 
     fun isTargetRow(unit: RowUnit) = topology.isTargetRow(unit.index)
@@ -108,20 +92,10 @@ internal class RowPlanner(
     fun preferredOutputSide(unit: RowUnit, material: Material) =
         topology.preferredOutputSide(unit.index, material)
 
-    /**
-     * The direction [material]'s consumer belts run: `EAST` fed from the west, `WEST` from the
-     * east.
-     */
     fun feedDirection(material: Material) = topology.feedSides.feedDirection(material)
 
-    /** The side [material]'s product belt exits on, opposite to its consumers' feed side. */
     fun productDirection(material: Material) = topology.feedSides.productDirection(material)
 
-    /**
-     * Plans every row's geometry once, then aligns produced inputs and turn tiles with their actual
-     * producer outlet loads, without placing a single entity. A row whose solid belts do not fit
-     * appends an issue to [failures], so the caller must pass the list the layout reports from.
-     */
     fun planRows(failures: MutableList<LayoutIssue>): List<Row> {
         var y = NORTH_MARGIN
         val rows = buildList {
@@ -154,10 +128,8 @@ internal class RowPlanner(
     }
 
     /**
-     * Whether the row [index] can be placed beside its belts. Runs the real [planRow] — the belt
-     * packing, the shape solver and, for a mixed row, the link rooms — with the issue list thrown
-     * away, so a caller that validates a finished band sees exactly what the layout would report. A
-     * row index the plan does not hold fits nothing.
+     * Runs the real [planRow] with its issue list thrown away, so a caller validating a finished
+     * band sees exactly what the layout would report.
      */
     internal fun rowFits(index: Int): Boolean {
         val unit = units.firstOrNull { it.index == index } ?: return false
@@ -167,10 +139,8 @@ internal class RowPlanner(
     }
 
     /**
-     * Builds a row: a plain production repeats its machine, while a direct-feed band interleaves
-     * machines. A gap with a link gets an extra column for the inserters that move the intermediate
-     * between the two machines; every other neighbor pair touches. The column advance follows each
-     * machine's own factory width, so a band can pair machines of different sizes.
+     * A gap with a link gets an extra column for the inserters moving the intermediate between the
+     * two machines; every other neighbor pair touches.
      */
     private fun planRow(
         unit: RowUnit,
@@ -208,12 +178,6 @@ internal class RowPlanner(
         )
     }
 
-    /**
-     * The lane rows and the band of a row, with every machine slid to an offset it can reach its
-     * belts from. The row's own packing decides the groups and their sides, while `solveRowShape`
-     * chooses the lane pair of every belt and where the machines sit; a row of equally sized copies
-     * keeps every machine on the band top and its lanes where they always were.
-     */
     private fun rowShape(
         bandTop: Int,
         unit: RowUnit,
@@ -244,7 +208,7 @@ internal class RowPlanner(
                 logistics,
                 requireLinkRoom =
                     plannedRow.machines.any { it.machineBody().size.height != bandHeight },
-                nearOnly = groups.size <= 2,
+                nearRowsOnly = groups.size <= 2,
             )
         // an unfittable row keeps the planned lanes and the band top so the caller still gets the
         // row it can report; the plan's band check rejects such a band before it is laid out
@@ -282,7 +246,6 @@ internal class RowPlanner(
         )
     }
 
-    /** One belt row: a single input, a pair with its T merge, or the one-lane product belt. */
     private fun beltFor(
         location: FixedBeltLocation,
         group: BeltGroup,
@@ -322,7 +285,6 @@ internal class RowPlanner(
     }
 }
 
-/** The actual outlet load each plan producer puts on its material's belt. */
 private fun List<Row>.producedOutputLoads(plan: BlueprintPlan) = buildMap {
     for (row in this@producedOutputLoads) {
         for (belt in row.belts) {
@@ -338,9 +300,8 @@ private fun List<Row>.producedOutputLoads(plan: BlueprintPlan) = buildMap {
 }
 
 /**
- * Reports a row the lanes cannot hold. An unfitted shape still returns a row on the band top, so
- * this keeps the failure inside the row's own area; the plan's band check rejects such a row
- * earlier.
+ * An unfitted shape still returns a row on the band top, so keep the failure inside the row's own
+ * area; the plan's band check rejects such a row earlier.
  */
 private fun reportRowIssues(
     area: Area,
@@ -361,18 +322,15 @@ private fun reportRowIssues(
 }
 
 /**
- * The lane rows and band of a planned row: the geometry `rowShape` decides before a [Row] exists.
- * [offsets] is one row per machine, relative to [RowLanes.factoryTop].
+ * The geometry `rowShape` decides before a [Row] exists. [offsets] is one row per machine, relative
+ * to [RowLanes.factoryTop].
  */
 internal data class RowShapeFit(
     val lanes: RowLanes,
-    /** The band height: the tallest machine's. */
     val bandHeight: Int,
-    /** The row every machine starts on, relative to [RowLanes.factoryTop]. */
     val offsets: List<Int>,
 )
 
-/** The fixed row [slot] takes on [side], mapping a solved lane pair back to a belt row. */
 private fun locationFor(side: LineSide, slot: BeltSlot) =
     when (side) {
         LineSide.NORTH ->
@@ -441,9 +399,8 @@ internal fun sidePortGaps(machines: List<FactoryProduction>): Set<Int> {
 private const val BOARD_MARGIN = 2 * WIDE_ROUTE_MARGIN
 
 /**
- * The placer covering the machine boxes of [rows] plus [BOARD_MARGIN] east and south. Its rectangle
- * starts at the origin: every machine tile is already east of the import corridor and south of the
- * north margin, and the lanes and merge stay inside the margin.
+ * The placer rectangle starts at the origin: every machine tile is already east of the import
+ * corridor and south of the north margin, and the lanes and merge stay inside [BOARD_MARGIN].
  */
 internal fun placerArea(rows: List<Row>): Area {
     val width = rows.maxOf { it.right } + 1 + BOARD_MARGIN

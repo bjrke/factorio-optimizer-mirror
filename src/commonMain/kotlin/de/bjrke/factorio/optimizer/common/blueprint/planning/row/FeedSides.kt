@@ -5,14 +5,12 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import kotlin.math.abs
 
-/**
- * One material's belt network: its route weight, the order it sorts by and whether it is imported.
- */
+/** One material's belt network: its route weight, sort order and whether it is imported. */
 internal data class FeedNetwork(
     val material: Material,
     val weight: Int,
     val order: Double,
-    val import: Boolean = false,
+    val isImported: Boolean = false,
 )
 
 /**
@@ -54,8 +52,7 @@ internal class FeedSides(
         if (material == target) Direction.EAST
         else feedDirection(material)?.opposite() ?: Direction.EAST
 
-    /** One material's belt network: its producer plus every row that takes it over a belt. */
-    private fun networkRows(material: Material) =
+    private fun networkRowRights(material: Material) =
         when (val producer = producerIndex[material]) {
             // an import has no producer, so it is keyed at the west feed column: below every row's
             // east extent, which keeps the imports on the low end of the order
@@ -68,24 +65,20 @@ internal class FeedSides(
         }
 
     private fun network(material: Material): FeedNetwork {
-        val rows = networkRows(material)
+        val rowRights = networkRowRights(material)
         return FeedNetwork(
             material = material,
-            weight = rows.size,
-            order = rows.average(),
-            import = material !in beltMaterials,
+            weight = rowRights.size,
+            order = rowRights.average(),
+            isImported = material !in beltMaterials,
         )
     }
 }
 
 /**
- * Splits [networks] into the materials whose consumer belts run [Direction.EAST] (fed from the
- * west) and [Direction.WEST] (fed from the east).
- *
- * Imports always run east so they keep the west corridor. The rest are sorted by their order and
- * the split is the prefix whose cumulative weight is closest to half the total, ties keeping the
- * smaller prefix; a heavier network can therefore move the boundary past a lighter one. See
- * [FeedSides] for how a network's weight and order are built.
+ * Imports always run east so they keep the west corridor. The rest split at the prefix whose
+ * cumulative weight is closest to half the total, ties keeping the smaller prefix; see [FeedSides]
+ * for how a network's weight and order are built.
  */
 internal fun splitFeedDirections(networks: List<FeedNetwork>) = buildMap {
     val sortedNetworks = networks.sortedWith(compareBy({ it.order }, { it.material.name }))
@@ -102,7 +95,7 @@ internal fun splitFeedDirections(networks: List<FeedNetwork>) = buildMap {
                     bestDistance = distance
                     Direction.EAST
                 }
-                network.import -> Direction.EAST
+                network.isImported -> Direction.EAST
                 else -> Direction.WEST
             }
         put(network.material, direction)

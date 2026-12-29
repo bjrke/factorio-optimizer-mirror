@@ -13,8 +13,8 @@ class FeedDirectionsTest : BaseGameCtxTest() {
         name: String,
         weight: Int,
         order: Double,
-        import: Boolean = false,
-    ) = FeedNetwork(Material(name), weight, order, import)
+        isImported: Boolean = false,
+    ) = FeedNetwork(Material(name), weight, order, isImported)
 
     @Test
     fun producedNetworksSplitByOrder() {
@@ -29,7 +29,7 @@ class FeedDirectionsTest : BaseGameCtxTest() {
 
     @Test
     fun anImportTakesTheEastSideBeforeAProducedNetwork() {
-        val imported = network("imported", weight = 1, order = 0.0, import = true)
+        val imported = network("imported", weight = 1, order = 0.0, isImported = true)
         val produced = network("produced", weight = 2, order = 10.0)
 
         assertEquals(
@@ -40,8 +40,8 @@ class FeedDirectionsTest : BaseGameCtxTest() {
 
     @Test
     fun importsThatReachHalfTheWeightKeepTheWholeEastSide() {
-        val first = network("import-1", weight = 1, order = 0.0, import = true)
-        val second = network("import-2", weight = 1, order = 0.0, import = true)
+        val first = network("import-1", weight = 1, order = 0.0, isImported = true)
+        val second = network("import-2", weight = 1, order = 0.0, isImported = true)
         val produced = network("produced", weight = 2, order = 10.0)
 
         assertEquals(

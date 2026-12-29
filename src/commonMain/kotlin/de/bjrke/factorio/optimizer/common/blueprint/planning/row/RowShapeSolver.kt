@@ -13,13 +13,9 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.util.epsilonCeil
 
-/** The belt rows one side of a row can hold, as `assignRowBelts` reads them. */
 private const val MAX_BELTS_PER_SIDE = MAX_ROW_BELTS / 2
 
-/**
- * One belt group and the side of the machines it runs on: the solver's input, because the row's own
- * [RowBelt]s only exist once a shape is chosen.
- */
+/** The solver's belt input; the row's own [RowBelt]s only exist once a shape is chosen. */
 internal data class SolverBelt(val group: BeltGroup, val side: LineSide)
 
 /**
@@ -42,27 +38,21 @@ internal data class RowShape(
 /**
  * The first shape of [row] whose machines all reach the [belts] they need and, unless
  * [requireLinkRoom] is off, whose links keep room for the inserters that move their material.
- * Returns null when no shape fits, which a caller reports rather than silently dropping a belt.
+ * Returns null when no shape fits, rather than silently dropping a belt.
  *
- * The search is in band coordinates: the tallest machine sets the band height, a machine's offset
- * is its distance from the band's top row, and `reachSlot` answers whether a belt row is reachable
- * from there. The belt rows themselves are tried near first, so a uniform row keeps its lanes as
- * close to the machines as before, and a machine that can reach several offsets keeps its body
- * against the band top. Every free row of a link is a row for an inserter, so a link whose two
- * bodies do not overlap, or whose shared rows a fluid port claims, is rejected here rather than
- * built and reported later.
+ * Offsets are relative to the band's top row. Belt rows are tried near first, so a uniform row
+ * keeps its lanes close to the machines, and a link whose two bodies do not overlap is rejected
+ * here rather than built and reported later.
  *
- * [requireLinkRoom] stays on for a caller that places the link inserters from the shape. The row
- * geometry is fitted before the interface inserters move to their machine offsets, and only a band
- * search that knows the inserter count can reject a band no shape feeds, so a stage that fits the
- * lanes alone turns the criterion off and still reads the rooms back as diagnostics.
+ * A caller that fits lanes alone turns [requireLinkRoom] off and still reads the rooms back as
+ * diagnostics; one that places link inserters keeps it on.
  */
 internal fun solveRowShape(
     row: PlannedRow,
     belts: List<SolverBelt>,
     logistics: LogisticsCalculator,
     requireLinkRoom: Boolean = true,
-    nearOnly: Boolean = false,
+    nearRowsOnly: Boolean = false,
 ): RowShape? {
     val bandHeight = row.machines.maxOf { it.machineBody().size.height }
     val bySide = belts.groupBy { it.side }
@@ -76,8 +66,8 @@ internal fun solveRowShape(
             belts.indices.filter { belt -> belts[belt].group.materials.any { it in needs[index] } }
         }
 
-    for (northSlots in slotOrders(north.size, nearOnly)) {
-        for (southSlots in slotOrders(south.size, nearOnly)) {
+    for (northSlots in slotOrders(north.size, nearRowsOnly)) {
+        for (southSlots in slotOrders(south.size, nearRowsOnly)) {
             val slots = slotsInInputOrder(belts, northSlots, southSlots)
             val domains = offsetDomains(row, bandHeight, neededBelts, belts, slots)
             if (domains.any { it.isEmpty() }) continue
@@ -90,10 +80,8 @@ internal fun solveRowShape(
 }
 
 /**
- * The solid materials [row]'s machine [index] has to take from a belt: every solid ingredient no
- * link inserts directly, plus every solid result the row exports. A linked ingredient is fed from
- * the neighbour, and a linked product leaves the row machine to machine, so neither needs a lane.
- * [internalInputs] is [PlannedRow.internalInputs], passed in because the walk is per machine.
+ * The solid materials [row]'s machine [index] takes from a belt or exports: linked ingredients and
+ * products travel machine to machine and need no lane.
  */
 private fun neededMaterials(
     row: PlannedRow,
@@ -111,9 +99,8 @@ private fun neededMaterials(
 }
 
 /**
- * Whether every material the row needs is carried by one of [belts]. A plan that needs a solid the
- * belt packing never gave a row is inconsistent, not merely too tall: no shape can fix it, so the
- * solver rejects the row instead of searching for the impossible belt.
+ * A plan that needs a solid the belt packing never gave the row is inconsistent, not merely too
+ * tall, so the solver rejects it instead of searching for an impossible belt.
  */
 private fun anyBeltCarries(needs: List<Set<Material>>, belts: List<SolverBelt>): Boolean {
     val carried = belts.flatMapTo(mutableSetOf()) { it.group.materials }
@@ -121,23 +108,19 @@ private fun anyBeltCarries(needs: List<Set<Material>>, belts: List<SolverBelt>):
 }
 
 /**
- * The lane pairs one side may hand its belts, most even first: the near row for a single belt, and
- * for two belts the near one before the far one, so the near belt of a uniform row stays the first
- * the packing listed. A side never gives two belts the same row. A row that needs at most two belts
- * sets [nearOnly], so its one belt per side cannot fall back to the far row.
+ * The lane pairs one side may hand its belts, near first so a uniform row keeps the packing order.
+ * A side never gives two belts the same row; [nearRowsOnly] keeps a single belt off the far row.
  */
-private fun slotOrders(count: Int, nearOnly: Boolean): List<List<BeltSlot>> =
+private fun slotOrders(count: Int, nearRowsOnly: Boolean): List<List<BeltSlot>> =
     when (count) {
         0 -> listOf(emptyList())
-        1 -> if (nearOnly) listOf(listOf(BeltSlot.NEAR)) else FAR_OR_NEAR
+        1 -> if (nearRowsOnly) listOf(listOf(BeltSlot.NEAR)) else SINGLE_BELT_SLOT_ORDERS
         2 -> listOf(listOf(BeltSlot.NEAR, BeltSlot.FAR), listOf(BeltSlot.FAR, BeltSlot.NEAR))
         else -> emptyList()
     }
 
-/** The single-belt slot orders, near first. */
-private val FAR_OR_NEAR = listOf(listOf(BeltSlot.NEAR), listOf(BeltSlot.FAR))
+private val SINGLE_BELT_SLOT_ORDERS = listOf(listOf(BeltSlot.NEAR), listOf(BeltSlot.FAR))
 
-/** The slot of every solver belt, keeping the [belts] order but reading each side's own rows. */
 private fun slotsInInputOrder(
     belts: List<SolverBelt>,
     northSlots: List<BeltSlot>,
@@ -154,9 +137,8 @@ private fun slotsInInputOrder(
 }
 
 /**
- * The offsets every machine may take for [slots]: it must fit the band and reach the row of each
- * belt it needs. A machine no belt feeds may sit anywhere; a machine that needs no lane at all
- * keeps every offset, so a fluid-only machine can be nudged by a neighbour's link.
+ * A machine that needs no lane keeps every offset, so a fluid-only machine can be nudged by a
+ * neighbour's link.
  */
 private fun offsetDomains(
     row: PlannedRow,
@@ -176,7 +158,6 @@ private fun offsetDomains(
     }
 }
 
-/** A candidate shape while the search grows it, left to right. */
 private class ShapeSearch(
     row: PlannedRow,
     private val domains: List<List<Int>>,
@@ -218,9 +199,8 @@ private class ShapeSearch(
     }
 
     /**
-     * Whether every link after [gap] keeps the inserters its flow needs, and the room each got. The
-     * links of one gap share its free rows, so their needs add up instead of each claiming the
-     * whole room; the placer then gives each link its own slice. A stage that fits the lanes alone
+     * The links of one gap share its free rows, so their needs add up instead of each claiming the
+     * whole room; the placer then gives each link its own slice. A stage that fits lanes alone
      * reads the rooms but lets the shape through.
      */
     private fun linksFit(gap: Int): Boolean {
@@ -234,10 +214,7 @@ private class ShapeSearch(
     private fun insertersFor(link: PlannedLink) =
         maxOf(1, epsilonCeil(logistics.directInserterCount(link.flow)))
 
-    /**
-     * The rows both bodies of [gap] cover, minus the fluid port rows either machine keeps free on
-     * the edge facing the gap. Those are the rows the interface inserters can use.
-     */
+    /** The rows both bodies of [gap] cover, minus the fluid port rows on the facing edges. */
     private fun freeLinkRows(gap: Int): Int {
         val left = machines[gap]
         val right = machines[gap + 1]
@@ -253,17 +230,14 @@ private class ShapeSearch(
     }
 }
 
-/** One accepted shape while it is still in band coordinates. */
 private data class SearchResult(val offsets: List<Int>, val linkRooms: List<Int>)
 
 /**
  * The rows [machine] keeps free for a fluid port on the edge a link faces: its east edge when
  * [east], its west edge otherwise. [top] is the row the machine starts on, so a caller may probe an
- * offset before the machine itself is placed.
+ * offset before placement.
  *
- * The rule mirrors `BandInterfacePlacer.portRows`, read from [prototypeFluidPorts] with the
- * machine's own footprint: a port is the tile just outside the box, so its `x` names the edge. A
- * recipe that uses no fluid reserves nothing for a port it does not have.
+ * Mirrors `BandInterfacePlacer.portRows`; a recipe that uses no fluid reserves nothing.
  */
 internal fun facingPortRows(machine: PlacedMachine, top: Int, east: Boolean): Set<Int> {
     val production = machine.production

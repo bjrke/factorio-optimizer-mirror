@@ -2,21 +2,18 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.row
 
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
 
-/**
- * The two belt rows a lane pair puts beside a machine band: the one next to it and the one beyond.
- */
+/** The two belt rows a lane pair puts beside a machine band: near and far. */
 internal enum class BeltSlot {
     NEAR,
     FAR,
 }
 
 /**
- * The rows a machine band covers, its top machines' row through its last one. A row's machines need
- * not fill it: a band of differently sized machines leaves the shorter ones a choice of rows.
+ * The rows a machine band covers. A row's machines need not fill it: a band of differently sized
+ * machines leaves the shorter ones a choice of rows.
  */
 internal data class RowBand(val top: Int, val bottom: Int) {
 
-    /** The rows the band covers. */
     val height
         get() = bottom - top + 1
 }
@@ -40,20 +37,16 @@ internal fun slotY(bandTop: Int, bandBottom: Int, side: LineSide, slot: BeltSlot
     }
 
 /**
- * How one inserter of [side] reaches [slot] for a machine that starts at [machineTop] and is
- * [machineHeight] tall inside [band], or null when no single inserter reaches both the belt and the
- * machine.
+ * One inserter of [side] reaching [slot] from a [machineHeight]-tall machine starting at
+ * [machineTop], or null when none reaches both the belt and the machine.
  *
- * The rows mirror `LayoutValidationInserter`'s 1/2 reach: the belt tile and the machine tile are
- * both `reach` rows from the inserter, on opposite sides of it, so a short inserter spans one row
- * each way and a long one two. The inserter therefore stands either on the row edge, the row just
- * outside the band ([RowBand.top] - 1 or [RowBand.bottom] + 1), or on the band's outer machine row
- * ([RowBand.top] or [RowBand.bottom]), which is the second row inside the band once its inserter
- * row is counted. A near belt for a machine inset one or two rows from its band edge is reachable
- * only from that outer machine row with a long inserter; the far belt only from the row edge.
+ * The rows mirror `LayoutValidationInserter`'s 1/2 reach: belt and machine tile are both `reach`
+ * rows from the inserter, on opposite sides, so the inserter stands on the row edge or the band's
+ * outer machine row. A near belt for an inset machine is reachable only from that outer row with a
+ * long inserter; the far belt only from the row edge.
  *
- * @throws IllegalArgumentException when [machineHeight] does not fit the band: a machine taller
- *   than its row cannot be placed, so it is a caller bug rather than an unreachable slot.
+ * @throws IllegalArgumentException when [machineHeight] does not fit [band]: the machine cannot be
+ *   placed, so it is a caller bug rather than an unreachable slot.
  */
 internal fun reachSlot(
     machineTop: Int,

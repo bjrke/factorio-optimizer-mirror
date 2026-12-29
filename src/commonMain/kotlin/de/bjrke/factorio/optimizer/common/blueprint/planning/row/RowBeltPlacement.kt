@@ -10,10 +10,8 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 
-/** The belt rows one side of a row can hold: the north and south half of [MAX_ROW_BELTS]. */
 private const val MAX_BELT_ROWS_PER_SIDE = MAX_ROW_BELTS / 2
 
-/** The row's solid input and output rates and the lane capacity every belt decision reads. */
 internal data class RowRates(
     val inputs: Map<Material, Double>,
     val outputs: Map<Material, Double>,
@@ -25,16 +23,14 @@ internal data class RowRates(
     val producerOrder: Map<Material, Int> = emptyMap(),
 )
 
-/** One belt group and the fixed row beside the machines it was assigned to. */
 internal data class BeltPlacement(val location: FixedBeltLocation, val group: BeltGroup)
 
 /**
- * Assigns every belt group a row beside the machines. A topology-aware row puts a product on the
- * side of its consumer and an input on the side of its producer; each side holds at most two rows,
- * so an overflowing group first shares a lane with a pair that still fits and moves to the other
- * side only when no pair does. A row that needs at most two belts gives each side one row, so both
- * belts sit on the near rows; the far rows are only used from three belts on. A row without
- * producer/consumer rows keeps the rate-ranked layout that stands for a single-row plan.
+ * A topology-aware row puts a product on its consumer's side and an input on its producer's side;
+ * each side holds at most two rows, so an overflowing group first shares a lane with a pair that
+ * still fits and moves to the other side only when no pair does. A row needing at most two belts
+ * gives each side one near row; the far rows are only used from three belts on. A row without
+ * producer/consumer rows keeps the rate-ranked layout of a single-row plan.
  */
 internal fun assignRowBelts(
     planner: RowPlanner,
@@ -97,7 +93,7 @@ private fun topologyPlacements(
     )
 }
 
-/** A product follows its consumer, an input its producer; the largest input wins a mixed group. */
+/** The largest input wins a mixed group. */
 private fun preferredSide(
     planner: RowPlanner,
     unit: RowUnit,
@@ -113,9 +109,8 @@ private fun preferredSide(
 }
 
 /**
- * A target row's product must be the southmost belt, so a mirrored copy's product row meets it.
- * When an input also sits south of the machines, the product takes the far row and the input the
- * near one; with no other south group the product already is the southmost belt.
+ * A target row's product must be the southmost belt, so a mirrored copy's product row meets it; an
+ * input that also sits south takes the near row instead.
  */
 private fun placementsBySide(bySide: Map<LineSide, List<BeltGroup>>, targetMaterial: Material?) =
     buildList {
@@ -133,10 +128,7 @@ private fun placementsBySide(bySide: Map<LineSide, List<BeltGroup>>, targetMater
         }
     }
 
-/**
- * Pairs a spill-over input with a single-lane input already on its preferred side. Both rates must
- * fit one lane, so the mixed belt costs no throughput.
- */
+/** Pairs a spill-over input with a single-lane input already on its preferred side. */
 private fun mergeInto(
     sideGroups: MutableList<BeltGroup>,
     group: BeltGroup,
@@ -163,9 +155,8 @@ private fun mergeInto(
 }
 
 /**
- * The merged pair's material order. The candidate keeps the straight feeder unless both rows have a
- * producer position, in which case the more northern producer takes the west feeder, which is the
- * straight one for an eastbound pair and the turn for a westbound one.
+ * The candidate keeps the straight feeder unless both rows have a producer position; then the more
+ * northern producer takes the west feeder, straight for eastbound and a turn for westbound.
  */
 private fun mergedMaterials(
     candidate: BeltGroup,
