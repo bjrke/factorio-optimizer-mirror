@@ -137,9 +137,13 @@ class ResourceRecipesTest : BaseGameCtxTest() {
         }
 
     @Test
-    fun harvestedFruitHasNoIngredients() =
+    fun harvestedFruitConsumesItsSeed() =
         assertTable(harvestedFruits) { fruit ->
-            assertEquals(emptyMap(), recipes.getValue(fruit).ingredients, fruit)
+            assertEquals(
+                mapOf(Material("$fruit-seed") to 1.0),
+                recipes.getValue(fruit).ingredients,
+                fruit,
+            )
         }
 
     @Test

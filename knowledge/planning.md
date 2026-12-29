@@ -30,6 +30,12 @@ blueprint from outside like imports (`buildable` skips them), so the plan keeps 
 drill/pump row instead of an infinity chest. The exclusion and intermediate-limit rules are
 in `decisions.md` (2026-11-12, 2026-11-06).
 
+Harvesting recipes can consume inputs: Gleba's agricultural tower spends one `yumako-seed` or
+`jellynut-seed` per 50-fruit cycle, and the fruit processing recipe returns seeds at 2%, so the
+loop balances without productivity and produces a surplus in a biochamber. Those two seed cycles
+are intentional; other plan cycles still fail the optimizer's cycle guard (see
+`OptimizerBiochamberFuelTest`).
+
 The result view and CLI name a true interplanetary import after the entity that delivers
 it — the cargo landing pad or space platform hub. An import the surface could produce keeps
 `Factory.NO_FACTORY`'s infinity-chest placeholder: it stands for a producer the machine

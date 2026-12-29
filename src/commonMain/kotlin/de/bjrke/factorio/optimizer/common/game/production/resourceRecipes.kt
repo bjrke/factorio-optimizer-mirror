@@ -94,13 +94,17 @@ private fun MaterialRegistry.offshorePumpFluids(root: JsonObject) = buildList {
     }
 }
 
-/** Trees tend to a fruit every 5 minutes; the agricultural tower harvests 50 fruit per tree. */
+/**
+ * On Gleba the agricultural tower plants one seed per tree, which grows for 5 minutes and yields 50
+ * fruit. Processing fruit returns its seed at a 2% chance, so 50 fruit return one seed: the
+ * planting loop balances without productivity and yields a surplus with it.
+ */
 private fun MaterialRegistry.harvestedFruit() = buildList {
     for (fruit in listOf("yumako", "jellynut")) {
         add(
             Recipe(
                 name = fruit,
-                ingredients = emptyMap(),
+                ingredients = mapOf(Material("$fruit-seed") to 1.0),
                 result = mapOf(Material(fruit) to 50.0),
                 time = 300.0,
                 categories = setOf(Category.HARVESTING),

@@ -104,6 +104,12 @@ val GameCtxTestMixin.yumako
     get() = Material("yumako")
 val GameCtxTestMixin.jellynut
     get() = Material("jellynut")
+
+val GameCtxTestMixin.yumakoSeed
+    get() = Material("yumako-seed")
+
+val GameCtxTestMixin.jellynutSeed
+    get() = Material("jellynut-seed")
 val GameCtxTestMixin.moltenIron
     get() = Material("molten-iron")
 val GameCtxTestMixin.heavyOil

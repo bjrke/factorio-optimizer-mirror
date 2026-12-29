@@ -12,7 +12,9 @@ import de.bjrke.factorio.optimizer.common.fixtures.gear
 import de.bjrke.factorio.optimizer.common.fixtures.heavyOil
 import de.bjrke.factorio.optimizer.common.fixtures.ironBacteria
 import de.bjrke.factorio.optimizer.common.fixtures.ironOre
+import de.bjrke.factorio.optimizer.common.fixtures.jelly
 import de.bjrke.factorio.optimizer.common.fixtures.jellynut
+import de.bjrke.factorio.optimizer.common.fixtures.jellynutSeed
 import de.bjrke.factorio.optimizer.common.fixtures.lowDensityStructure
 import de.bjrke.factorio.optimizer.common.fixtures.lubricant
 import de.bjrke.factorio.optimizer.common.fixtures.metallicAsteroidChunk
@@ -32,6 +34,8 @@ import de.bjrke.factorio.optimizer.common.fixtures.sulfur
 import de.bjrke.factorio.optimizer.common.fixtures.uranium235
 import de.bjrke.factorio.optimizer.common.fixtures.wood
 import de.bjrke.factorio.optimizer.common.fixtures.yumako
+import de.bjrke.factorio.optimizer.common.fixtures.yumakoMash
+import de.bjrke.factorio.optimizer.common.fixtures.yumakoSeed
 import de.bjrke.factorio.optimizer.common.game.production.ALL_SCIENCE_PACKS
 import de.bjrke.factorio.optimizer.common.game.production.STEAM_BOILING
 import de.bjrke.factorio.optimizer.common.game.production.STEAM_HEATING
@@ -258,6 +262,66 @@ class OptimizerSurfaceTest : BaseGameCtxTest() {
             assertEquals(50.0, production.recipe.result.getValue(fruit))
         }
     }
+
+    @Test
+    fun glebaFruitHarvestConsumesItsSeed() =
+        assertTableOf(yumako to yumakoSeed, jellynut to jellynutSeed) { (fruit, seed) ->
+            val optimizer = Optimizer(forSurface(Surface.GLEBA))
+            val recipe = optimizer[fruit].production(fruit).recipe
+            assertEquals(mapOf(seed to 1.0), recipe.ingredients, fruit.name)
+        }
+
+    @Test
+    fun glebaFruitSeedLoopBalancesExactlyWithoutProductivity() {
+        val config = FactoryConfig(surface = Surface.GLEBA)
+        val available = config.remove(config.defaults, Factory.BIOCHAMBER)
+        val optimizer = Optimizer(forSurface(Surface.GLEBA), available)
+
+        assertTableOf(yumako to yumakoMash, jellynut to jelly) { (fruit, product) ->
+            val result = optimizer[product]
+            val tower = result.factories.values.single { it.recipe.name == fruit.name }
+            val processor =
+                result.factories.values.single { it.recipe.name == "${fruit.name}-processing" }
+            val seed = Material("${fruit.name}-seed")
+            assertAll(
+                { assertEquals(Factory.ASSEMBLING_MACHINE_3, processor.factory, fruit.name) },
+                { assertEquals(0.0, processor.productivity, fruit.name) },
+                { assertEquals(1.0, tower.recipe.ingredients[seed], fruit.name) },
+                { assertTrue(tower.consumption(seed) > 0.0, fruit.name) },
+                {
+                    // the LP's import slack leaves a sub-1e-5 noisy ratio on an exact balance
+                    assertEquals(
+                        1.0,
+                        processor.production(seed) / tower.consumption(seed),
+                        1e-4,
+                        fruit.name,
+                    )
+                },
+            )
+        }
+    }
+
+    @Test
+    fun glebaFruitSeedLoopSurplusComesFromBiochamberProductivity() =
+        assertTableOf(yumako to yumakoMash, jellynut to jelly) { (fruit, product) ->
+            val result = Optimizer(forSurface(Surface.GLEBA))[product]
+            val tower = result.factories.values.single { it.recipe.name == fruit.name }
+            val processor =
+                result.factories.values.single { it.recipe.name == "${fruit.name}-processing" }
+            val seed = Material("${fruit.name}-seed")
+            assertAll(
+                { assertEquals(Factory.BIOCHAMBER, processor.factory, fruit.name) },
+                { assertEquals(0.5, processor.productivity, fruit.name) },
+                {
+                    assertEquals(
+                        1.5,
+                        processor.production(seed) / tower.consumption(seed),
+                        1e-4,
+                        fruit.name,
+                    )
+                },
+            )
+        }
 
     @Test
     fun nauvisWoodIsHarvestedByAgriculturalTower() {

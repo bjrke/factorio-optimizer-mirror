@@ -639,7 +639,7 @@ val GameCtxTestMixin.yumakoHarvestingRecipe
     get() =
         Recipe(
             name = "yumako",
-            ingredients = emptyMap(),
+            ingredients = mapOf(yumakoSeed to 1.0),
             result = mapOf(yumako to 50.0),
             time = 300.0,
             categories = setOf(Category.HARVESTING),
@@ -649,7 +649,7 @@ val GameCtxTestMixin.jellynutHarvestingRecipe
     get() =
         Recipe(
             name = "jellynut",
-            ingredients = emptyMap(),
+            ingredients = mapOf(jellynutSeed to 1.0),
             result = mapOf(jellynut to 50.0),
             time = 300.0,
             categories = setOf(Category.HARVESTING),

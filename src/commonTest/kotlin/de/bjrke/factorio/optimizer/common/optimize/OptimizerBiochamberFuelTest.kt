@@ -5,9 +5,13 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.core.model.iconLayers
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.bioflux
+import de.bjrke.factorio.optimizer.common.fixtures.jellynut
+import de.bjrke.factorio.optimizer.common.fixtures.jellynutSeed
 import de.bjrke.factorio.optimizer.common.fixtures.nutrients
 import de.bjrke.factorio.optimizer.common.fixtures.producers
 import de.bjrke.factorio.optimizer.common.fixtures.production
+import de.bjrke.factorio.optimizer.common.fixtures.yumako
+import de.bjrke.factorio.optimizer.common.fixtures.yumakoSeed
 import de.bjrke.factorio.optimizer.common.game.prototype.Category
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
@@ -58,7 +62,8 @@ class OptimizerBiochamberFuelTest : BaseGameCtxTest() {
     }
 
     @Test
-    fun glebaNutrientAndBiofluxPlansStayCycleFree() =
+    fun glebaNutrientAndBiofluxPlansOnlyCycleThroughPlantingSeeds() {
+        val plantingLoop = setOf(yumako, yumakoSeed, jellynut, jellynutSeed)
         assertTableOf(nutrients, bioflux) { target ->
             val result = gleba[target]
             assertAll(
@@ -70,7 +75,13 @@ class OptimizerBiochamberFuelTest : BaseGameCtxTest() {
                         "$target has no built production to check for cycles",
                     )
                 },
-                { assertEquals(emptySet(), result.productionCycles(), "$target: $result") },
+                {
+                    assertEquals(
+                        emptySet(),
+                        result.productionCycles() - plantingLoop,
+                        "$target: $result",
+                    )
+                },
                 {
                     assertTrue(
                         result.factories.values.any { it.material == biochamberFuel },
@@ -79,6 +90,7 @@ class OptimizerBiochamberFuelTest : BaseGameCtxTest() {
                 },
             )
         }
+    }
 }
 
 /**
