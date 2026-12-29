@@ -38,12 +38,12 @@ internal class MixedTurnFeeds(private val placer: LayoutPlacer) {
         }
     }
 
-    /** The head-on tiles the U-turns may use; a tile a side-load claims is never unique. */
+    /** The head-on tiles only one U-turn asks for; a side-load-claimed tile is never one. */
     fun uniqueHeadOn(
         inputBelts: List<Pair<Row, RowBelt>>,
         sideLoadFeeds: List<Coordinate?>,
     ): Set<Coordinate> {
-        val merged = inputBelts.mapIndexedNotNull { index, (_, belt) ->
+        val requestedHeadOn = inputBelts.mapIndexedNotNull { index, (_, belt) ->
             val merge = belt.merge ?: return@mapIndexedNotNull null
             sideLoadFeeds[index]
                 ?: Coordinate(
@@ -52,6 +52,6 @@ internal class MixedTurnFeeds(private val placer: LayoutPlacer) {
                 )
         }
         // a head-on tile only one U-turn asks for is free to use; a shared one is not
-        return merged.groupingBy { it }.eachCount().filterValues { it == 1 }.keys
+        return requestedHeadOn.groupingBy { it }.eachCount().filterValues { it == 1 }.keys
     }
 }

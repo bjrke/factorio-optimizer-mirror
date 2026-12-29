@@ -53,23 +53,17 @@ internal class DeliveryRouter(
     /** Places the sinks and sources; [prepareDeliveries] delegates to it. */
     private val preparation = DeliveryPreparation(placer, plan, connector, imports, failures)
 
-    /**
-     * Places every solid source up front and returns the deliveries to route. The sinks' feeds are
-     * reserved first, then the sources are placed, so a long early route cannot occupy a marker or
-     * producer outlet that a later delivery needs.
-     */
     fun prepareDeliveries(rows: List<Row>): SolidDeliveries = preparation.prepareDeliveries(rows)
 
     /**
-     * Routes the imported inputs before any produced delivery. An import gets the direct path along
-     * its marker row; a produced trunk then tunnels under it instead of forcing the import to turn.
+     * Routes the imported inputs before any produced delivery, so a produced trunk tunnels under
+     * the direct import path instead of forcing the import to turn.
      */
     fun routeImports(deliveries: List<Delivery>) = routeGroup(deliveries)
 
     /**
-     * Routes the produced deliveries, shortest first so a long belt can go around a confined one. A
-     * produced material's split-offs only enter the queue once its trunk exists, but then compete
-     * with the remaining deliveries.
+     * Routes produced deliveries shortest first, so a long belt can go around a confined one.
+     * Split-offs enter the queue once their trunk exists, then compete with the remaining routes.
      */
     fun routeProduced(deliveries: List<Delivery>) = routeGroup(deliveries)
 
@@ -79,7 +73,7 @@ internal class DeliveryRouter(
             val next = pending.minBy { it.distance }
             pending.remove(next)
             val routed =
-                if (next.split) splits.deliver(next.material, next.sink)
+                if (next.splitsFromTrunk) splits.deliver(next.material, next.sink)
                 else deliver(next.material, next.start, next.direction, next.sink, next.load)
             if (routed) {
                 for (sink in next.followUps) {
@@ -90,7 +84,7 @@ internal class DeliveryRouter(
                             EAST,
                             sink,
                             load = next.load,
-                            split = true,
+                            splitsFromTrunk = true,
                         )
                 }
             }
@@ -98,8 +92,8 @@ internal class DeliveryRouter(
     }
 
     /**
-     * Routes one belt or pipe from [start] to [sink]'s feed tile, arriving on the surface and, for
-     * a belt, heading into the target. The target itself is never touched.
+     * Routes one belt or pipe from [start] to [sink]'s feed, arriving on the surface and, for a
+     * belt, heading into the target. The target itself is never touched.
      */
     private fun deliver(
         material: Material,
@@ -153,8 +147,8 @@ internal class DeliveryRouter(
         return false
     }
 
-    /** Reserves the product rows east of their placed belts for every solid sink, before routes. */
-    fun reserveTargetOutput(rows: List<Row>) {
+    /** Reserves the tile east of every solid sink's output belt, before routes run. */
+    fun reserveSinkOutputRows(rows: List<Row>) {
         for (material in plan.solidSinks) {
             for (row in rows) {
                 val outputBelt =
@@ -167,19 +161,16 @@ internal class DeliveryRouter(
 
     /**
      * Places an output connector for every solid sink after compaction and connects its belt to it.
-     * The solid sinks are the solid target plus every unconsumed solid by-product; each output belt
-     * gets its own connector on its own row, all sharing one output column so they never shift each
-     * other east. A plan with fluid drains anchors the connectors on the west edge of their shared
-     * marker block, found from the block's own fluid markers: compaction may move the column and an
-     * entity east of it must not. The east markers align on that edge, whatever their width. A
-     * cheat sink is one tile, so the loader takes its column.
+     * All connectors share one output column so they never shift each other east; a plan with fluid
+     * drains anchors them on the west edge of the drain marker block. A cheat sink is one tile, so
+     * the loader takes its column.
      */
     fun placeTargetOutput(rows: List<Row>) {
         val sinkBelts = SinkCollector(placer, plan, failures, rows).collect()
         if (sinkBelts.isEmpty()) return
         val drainEast =
             placer.drainColumnWest(imports.drainOutlets.mapTo(mutableSetOf()) { it.material })
-        val east =
+        val anchorColumn =
             maxOf(
                 drainEast
                     ?: run {
@@ -193,10 +184,10 @@ internal class DeliveryRouter(
                         ) column++
                         column
                     },
-                sinkInserterEast(sinkBelts),
+                sinkInserterEastColumn(sinkBelts),
             )
-        val connectorEnd = east + connector.width
-        for (sink in sinkBelts) connectSink(sink, east, connectorEnd)
+        val connectorEnd = anchorColumn + connector.width
+        for (sink in sinkBelts) connectSink(sink, anchorColumn, connectorEnd)
     }
 
     /**
@@ -204,7 +195,7 @@ internal class DeliveryRouter(
      * drain column back into the factory's last column, and the connector strip must not replace
      * the belt tile an output inserter drops onto.
      */
-    private fun sinkInserterEast(sinkBelts: List<SinkBelt>): Int {
+    private fun sinkInserterEastColumn(sinkBelts: List<SinkBelt>): Int {
         val rows = sinkBelts.mapTo(mutableSetOf()) { it.rowY }
         return placer.placed
             .filterIsInstance<InserterEntity>()
@@ -220,8 +211,8 @@ internal class DeliveryRouter(
             .maxOfOrNull { it.x + 1 } ?: Int.MIN_VALUE
     }
 
-    private fun connectSink(sink: SinkBelt, east: Int, connectorEnd: Int) {
-        val beltEnd = trimProductBelt(placer, sink, east, connectorEnd, sink.endBelt)
+    private fun connectSink(sink: SinkBelt, anchorColumn: Int, connectorEnd: Int) {
+        val beltEnd = trimProductBelt(placer, sink, anchorColumn, connectorEnd)
         connector.placeSolidConnector(
             sink.material,
             connectorEnd,
@@ -230,16 +221,16 @@ internal class DeliveryRouter(
             load = beltEnd.load,
         )
         val start = beltEnd.area.endX
-        // a loader at [east] takes directly from the belt at [east] - 1; only the tiles before its
-        // feed tile need a route
-        if (start < east) {
+        // a loader at [anchorColumn] takes directly from the belt at [anchorColumn] - 1; only the
+        // tiles before its feed tile need a route
+        if (start < anchorColumn) {
             deliver(
                 sink.material,
                 Coordinate(start, sink.rowY),
                 EAST,
                 Sink(
-                    Coordinate(east, sink.rowY),
-                    Coordinate(east - 1, sink.rowY),
+                    Coordinate(anchorColumn, sink.rowY),
+                    Coordinate(anchorColumn - 1, sink.rowY),
                     EAST,
                 ),
                 load = beltEnd.load,
@@ -254,7 +245,7 @@ internal class DeliveryRouter(
     }
 }
 
-/** One solid sink's placed output belt; [rowY] is where its connector goes. */
+/** One solid sink's placed output belt and the row its connector goes on. */
 private data class SinkBelt(val material: Material, val endBelt: BeltEntity, val rowY: Int)
 
 /** Finds the placed output belt of every solid sink, one per row that exports a by-product. */
@@ -314,19 +305,18 @@ private class SinkCollector(
 private fun trimProductBelt(
     placer: LayoutPlacer,
     sink: SinkBelt,
-    east: Int,
+    anchorColumn: Int,
     connectorEnd: Int,
-    endBelt: BeltEntity,
 ): BeltEntity {
     val onConnector =
         placer.placed.filterIsInstance<BeltEntity>().filter {
             it.material == sink.material &&
                 it.area.y == sink.rowY &&
-                it.area.x in east until connectorEnd
+                it.area.x in anchorColumn until connectorEnd
         }
     for (belt in onConnector) placer.removeAt(belt.area.topLeft)
     return placer.placed
         .filterIsInstance<BeltEntity>()
         .filter { it.material == sink.material && it.area.y == sink.rowY }
-        .maxByOrNull { it.area.endX } ?: endBelt
+        .maxByOrNull { it.area.endX } ?: sink.endBelt
 }

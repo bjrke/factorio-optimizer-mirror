@@ -43,8 +43,8 @@ internal class Sink(
 
 /**
  * One belt or pipe route: fill [sink] from [start], leaving in [direction]. A produced material's
- * first delivery carries the other sinks as [followUps]; they split off its belt once it is laid. A
- * [split] delivery starts on an existing belt of its material.
+ * first delivery carries the other sinks as [followUps]; a [splitsFromTrunk] delivery starts on an
+ * existing belt of its material.
  */
 internal class Delivery(
     val material: Material,
@@ -54,22 +54,21 @@ internal class Delivery(
     /** The producer's lane load, or null for an import that fills both lanes. */
     val load: LaneLoad? = null,
     val followUps: List<Sink> = emptyList(),
-    val split: Boolean = false,
+    val splitsFromTrunk: Boolean = false,
 ) {
     val distance
         get() = start.manhattanDist(sink.feed)
 }
 
-/**
- * The prepared solid routes, split by priority: [imports] feed inputs the plan does not produce and
- * are routed before the [produced] trunks.
- */
+/** The prepared solid routes, imports before produced trunks, because imports route first. */
 internal class SolidDeliveries(val imports: List<Delivery>, val produced: List<Delivery>)
 
+/** A sink of one solid input, with the material it carries. */
+private data class SolidSink(val material: Material, val sink: Sink)
+
 /**
- * Prepares the solid deliveries: the sink of every row input and the source that feeds it. Every
- * source is placed up front, so a long early route cannot occupy a marker or producer outlet that a
- * later delivery needs. Routing the prepared deliveries belongs to [DeliveryRouter].
+ * Prepares the solid deliveries: places every source up front, so a long early route cannot occupy
+ * a marker or producer outlet that a later delivery needs. [DeliveryRouter] routes them.
  */
 internal class DeliveryPreparation(
     private val placer: LayoutPlacer,
@@ -81,14 +80,10 @@ internal class DeliveryPreparation(
 
     private val turnFeeds = MixedTurnFeeds(placer)
 
-    /**
-     * Places every solid source up front and returns the deliveries to route, imports first. The
-     * sinks' feeds are reserved first, then the sources are placed, so a long early route cannot
-     * occupy a marker or producer outlet that a later delivery needs.
-     */
+    /** Places every solid source up front, reserving sink feeds first, and returns the routes. */
     fun prepareDeliveries(rows: List<Row>): SolidDeliveries {
         val sinks = allSolidSinks(rows)
-        for ((material, _, sink) in sinks) {
+        for ((material, sink) in sinks) {
             reserve(sink.feed, material)
             // the feed takes its items from behind, so no other material's route may sit there
             sink.heading?.let { placer.reserve(sink.feed - it.step, material, approach = true) }
@@ -110,17 +105,17 @@ internal class DeliveryPreparation(
      * does it keep the side feed.
      *
      * The head-on choice is deduplicated only against an identical head-on tile. Two U-turns whose
-     * turns sit directly next to each other (a factory one or two tiles high) would instead each
-     * pick the other's turn tile, which this check cannot see; no such row exists today, and one
-     * would report a side-load from `validateLayout` rather than lose the feed silently.
+     * turns sit directly next to each other would each pick the other's turn tile, which this check
+     * cannot see; one would report a side-load from `validateLayout` rather than lose the feed
+     * silently.
      */
     private fun sinksOf(
         row: Row,
         belt: RowBelt,
         uniqueHeadOn: Set<Coordinate>,
         sideLoadFeed: Coordinate?,
-    ): List<Pair<Material, Sink>> {
-        val merge = belt.merge ?: return listOf(belt.material to sinkOf(row, belt))
+    ): List<SolidSink> {
+        val merge = belt.merge ?: return listOf(SolidSink(belt.material, sinkOf(row, belt)))
         val mergeRow = merge.mergeRow(belt.y)
         val straightFeed =
             if (belt.direction == EAST) Coordinate(merge.column - 1, mergeRow)
@@ -129,8 +124,14 @@ internal class DeliveryPreparation(
         val straightDirection = if (belt.direction == EAST) EAST else WEST
         if (sideLoadFeed != null) {
             return listOf(
-                merge.straightMaterial to Sink(straightTarget, straightFeed, straightDirection),
-                merge.turnMaterial to Sink(straightTarget, sideLoadFeed, merge.approachDirection),
+                SolidSink(
+                    merge.straightMaterial,
+                    Sink(straightTarget, straightFeed, straightDirection),
+                ),
+                SolidSink(
+                    merge.turnMaterial,
+                    Sink(straightTarget, sideLoadFeed, merge.approachDirection),
+                ),
             )
         }
         val turnRow = merge.turnRow(belt.y)
@@ -142,40 +143,47 @@ internal class DeliveryPreparation(
         val turnHeading = if (headOnFeed) merge.mergeDirection else straightDirection
         val turnTarget = Coordinate(merge.turnColumn, turnRow)
         return listOf(
-            merge.straightMaterial to Sink(straightTarget, straightFeed, straightDirection),
-            merge.turnMaterial to Sink(turnTarget, turnFeed, turnHeading),
+            SolidSink(
+                merge.straightMaterial,
+                Sink(straightTarget, straightFeed, straightDirection),
+            ),
+            SolidSink(merge.turnMaterial, Sink(turnTarget, turnFeed, turnHeading)),
         )
     }
 
-    private fun allSolidSinks(rows: List<Row>): List<Triple<Material, Row, Sink>> {
+    private fun allSolidSinks(rows: List<Row>): List<SolidSink> {
         val inputBelts = rows.flatMap { row ->
             row.belts.filter { it.io == Io.INPUT }.map { row to it }
         }
         val sideLoadFeeds = turnFeeds.sideLoadFeeds(inputBelts)
         val uniqueHeadOn = turnFeeds.uniqueHeadOn(inputBelts, sideLoadFeeds)
-        return inputBelts.flatMapIndexed { index, (row, belt) ->
-            val merge = belt.merge
-            val sideLoad = sideLoadFeeds[index]
-            if (merge != null && sideLoad == null && belt.sideLoadsTurn) {
-                // the row plan left the U-turn tiles out, so without an upstream tile there is no
-                // feed. Keep the straight half and report the lost turn material.
-                failures +=
-                    Coordinate(merge.column, belt.y)
-                        .issue(
-                            "${merge.turnMaterial.name} has no free side-load tile on the mixed belt " +
-                                "at (${merge.column}, ${belt.y})",
-                        )
-                return@flatMapIndexed sinksOf(row, belt, uniqueHeadOn, sideLoadFeed = null)
-                    .filter { (material, _) -> material != merge.turnMaterial }
-                    .map { (material, sink) -> Triple(material, row, sink) }
+        return buildList {
+            inputBelts.forEachIndexed { index, (row, belt) ->
+                val merge = belt.merge
+                val sideLoadFeed = sideLoadFeeds[index]
+                if (merge != null && sideLoadFeed == null && belt.sideLoadsTurn) {
+                    // the row plan left the U-turn tiles out, so without an upstream tile there is
+                    // no feed. Keep the straight half and report the lost turn material.
+                    failures +=
+                        Coordinate(merge.column, belt.y)
+                            .issue(
+                                "${merge.turnMaterial.name} has no free side-load tile on the mixed belt " +
+                                    "at (${merge.column}, ${belt.y})",
+                            )
+                    addAll(
+                        sinksOf(row, belt, uniqueHeadOn, sideLoadFeed = null).filter {
+                            it.material != merge.turnMaterial
+                        },
+                    )
+                    return@forEachIndexed
+                }
+                val sinks = sinksOf(row, belt, uniqueHeadOn, sideLoadFeed)
+                if (merge != null && sideLoadFeed == null) {
+                    val turnFeed = sinks.first { it.material == merge.turnMaterial }.sink.feed
+                    pinMerge(imports, belt, turnFeed)
+                }
+                addAll(sinks)
             }
-            val sinks = sinksOf(row, belt, uniqueHeadOn, sideLoad)
-            if (merge != null && sideLoad == null) {
-                val turnFeed =
-                    sinks.first { (material, _) -> material == merge.turnMaterial }.second
-                pinMerge(imports, belt, turnFeed.feed)
-            }
-            sinks.map { (material, sink) -> Triple(material, row, sink) }
         }
     }
 
@@ -186,11 +194,8 @@ internal class DeliveryPreparation(
      * consumers split off that belt later. An import gets one belt connector per sink, so unrelated
      * consumers are not tied to one long shared belt.
      */
-    private fun prepareSolidDeliveries(
-        rows: List<Row>,
-        sinks: List<Triple<Material, Row, Sink>>,
-    ): SolidDeliveries {
-        val grouped = sinks.groupBy { it.first }.entries.sortedBy { it.key.name }
+    private fun prepareSolidDeliveries(rows: List<Row>, sinks: List<SolidSink>): SolidDeliveries {
+        val grouped = sinks.groupBy { it.material }.entries.sortedBy { it.key.name }
         // use the plan's own source list, so the layout and the reported plan cannot disagree
         val imports = grouped.filter { it.key in plan.sourceMaterials }
         val produced = grouped.filter { it.key !in plan.sourceMaterials }
@@ -198,23 +203,21 @@ internal class DeliveryPreparation(
     }
 
     private fun importDeliveries(
-        imports: List<Map.Entry<Material, List<Triple<Material, Row, Sink>>>>,
-    ) = imports.flatMap { (material, list) ->
-        list.map { (_, _, sink) ->
-            Delivery(material, importSource(material, sink), EAST, sink)
-        }
+        imports: List<Map.Entry<Material, List<SolidSink>>>,
+    ) = imports.flatMap { (material, sinks) ->
+        sinks.map { sink -> Delivery(material, importSource(material, sink.sink), EAST, sink.sink) }
     }
 
     private fun producedDeliveries(
         rows: List<Row>,
-        produced: List<Map.Entry<Material, List<Triple<Material, Row, Sink>>>>,
-    ) = produced.flatMap { (material, list) ->
+        produced: List<Map.Entry<Material, List<SolidSink>>>,
+    ) = produced.flatMap { (material, sinks) ->
         val producerRow = rows.producerRow(plan, material)
         if (producerRow == null) {
             failures +=
-                list
+                sinks
                     .first()
-                    .third
+                    .sink
                     .target
                     .issue(
                         "${material.name} has no producer row",
@@ -231,7 +234,7 @@ internal class DeliveryPreparation(
 
         val source = outputStart(outputBelt, producerRow, material) ?: return@flatMap emptyList()
 
-        val distinctSinks = list.map { it.third }.distinctBy { it.feed }
+        val distinctSinks = sinks.map { it.sink }.distinctBy { it.feed }
         // the trunk reaches the farthest consumer, so it passes the nearer ones on the way
         val sorted = distinctSinks.sortedByDescending { source.start.manhattanDist(it.feed) }
         listOf(

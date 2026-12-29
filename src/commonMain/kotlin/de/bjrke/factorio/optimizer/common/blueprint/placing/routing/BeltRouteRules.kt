@@ -17,59 +17,57 @@ import de.bjrke.factorio.optimizer.common.core.model.neighbors
 
 /**
  * What a belt route may do: stay off foreign belts, leave another feed's approach tile clear, avoid
- * [blocked] tiles (the splitter and the exit a branch starts from must not be routed over), and not
- * take a tile another belt already pours into. A route's belt faces the next route tile, which is
- * free by [routable], so a tile it may use never side-loads a foreign belt; judging that by the
- * arrival direction wrongly rejected corners
+ * [blockedTiles] and not take a tile another belt already pours into. A route's belt faces the next
+ * route tile, so a tile it may use never side-loads a foreign belt; judging that by the arrival
+ * direction wrongly rejected corners
  * (`LayoutRouterTest.aCornerMayTurnOverAForeignBeltItDoesNotFeed`).
  *
- * A buried entrance dives instead of feeding the tile it faces, so it is not a side-load either;
- * `LayoutValidation*` uses the same rule. Its output end does surface and pour onto the next tile,
- * so only an input end is exempt.
+ * A buried entrance dives instead of feeding the tile it faces, so only an output end is exempt;
+ * `LayoutValidation*` uses the same rule.
  */
 internal class BeltRouteRules(private val placer: LayoutPlacer) {
 
     fun allowed(
         material: Material,
         sink: Sink,
-        blocked: Set<Coordinate> = emptySet(),
+        blockedTiles: Set<Coordinate> = emptySet(),
     ): (Coordinate, Direction) -> Boolean = { coordinate, heading ->
         val goal = coordinate == sink.feed
         val facing = if (goal) sink.heading ?: heading else heading
         // the feed may side-load its target (a fourth input does), but no earlier tile may
         (routable(coordinate, material) || goal) &&
-            coordinate !in blocked &&
+            coordinate !in blockedTiles &&
             !sideLoaded(coordinate) &&
             !facesReservedFeed(coordinate, facing, sink.feed, material)
     }
 
     /**
-     * True when a belt of another material next to [coordinate] pours into it. A splitter branch
-     * starts on its own exit tile, which the search never checks itself, so the split router asks
-     * this before accepting a candidate; [ignored] are the splitter's own tiles.
+     * Whether a belt next to [coordinate] pours a foreign material into it; [ignoredTiles] are the
+     * asking splitter's own tiles. The split router checks its exit before routing, since the
+     * search never judges the start tile itself.
      */
     fun sideLoadedByForeign(
         coordinate: Coordinate,
         material: Material,
-        ignored: Set<Coordinate> = emptySet(),
-    ): Boolean = poursInto(coordinate, material, ignored)
+        ignoredTiles: Set<Coordinate> = emptySet(),
+    ): Boolean = poursInto(coordinate, material, ignoredTiles)
 
-    /** True when a surface belt next to [coordinate] pours its load into that tile. */
+    /** Whether a surface belt next to [coordinate] pours its load into that tile. */
     private fun sideLoaded(coordinate: Coordinate): Boolean =
-        poursInto(coordinate, material = null, ignored = emptySet())
+        poursInto(coordinate, material = null, ignoredTiles = emptySet())
 
     /**
      * Whether a surface belt next to [coordinate] pours into it. A buried entrance does not feed
-     * the tile above its run. With a [material], only a foreign belt counts; [ignored] tiles (a
-     * splitter's own area) are skipped.
+     * the tile above its run. With a [material], only a foreign belt counts; [ignoredTiles] are
+     * skipped.
      */
     private fun poursInto(
         coordinate: Coordinate,
         material: Material?,
-        ignored: Set<Coordinate>,
+        ignoredTiles: Set<Coordinate>,
     ): Boolean =
         coordinate.neighbors.any { neighbor ->
-            if (neighbor in ignored) return@any false
+            if (neighbor in ignoredTiles) return@any false
             val belt = placer.entityAt(neighbor) as? ConveyorEntity ?: return@any false
             if (belt is UndergroundBeltEntity && belt.io == Io.INPUT) return@any false
             belt.direction == directionBetween(neighbor, coordinate) &&
@@ -78,11 +76,9 @@ internal class BeltRouteRules(private val placer: LayoutPlacer) {
         }
 
     /**
-     * True when a belt at [coordinate] leaving in [direction] would run straight at a reserved feed
-     * tile or at another feed's approach tile. That feed would later be entered from there, so the
-     * belt would either block it or side-load a foreign material into the lane. Unlike the
-     * side-load rule above this check keeps reading the arrival direction; the reported
-     * advanced-circuit layout relies on that to tunnel its circuit feed
+     * Whether a belt at [coordinate] leaving in [direction] would run straight at a reserved feed
+     * or another feed's approach tile, blocking it or side-loading its lane. The reported
+     * advanced-circuit layout relies on this check reading the arrival direction
      * (`advancedCircuitUrlOnlyTunnelsForItsBandedFeeds`).
      */
     private fun facesReservedFeed(

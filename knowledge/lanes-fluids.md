@@ -92,13 +92,13 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   port's edge** (`portEdge`: north for a north port, south for a south or side port). The pass runs
   after rows are placed. Side-port chaining and the full column contract are traps below.
 - `blueprint/placing/routing/ImportTrimmer.kt` — moves every import marker to one common column and
-  removes the straight belt prefix (`lastStraightEast`). Only a straight run decides the column; a
-  mixed feed that turns before its merge stays inline. `blockedColumns` derives import ownership
+  removes the straight belt prefix (`lastStraightEastColumn`). Only a straight run decides the column; a
+  mixed feed that turns before its merge stays inline. `westmostBlockingColumn` derives import ownership
   from feeds: connector labels west of `IMPORT_FEED`, a fluid feed's source block, and an eastward
   belt on an `importFeeds` row carrying that material; everything else is foreign (underground
   entries count as entities, blocking a tunnel's other rows). The shared column is the feed tile
   just east of the marker strip — the anchor `BeltEndConnector.placeSolidConnector` takes — so the
-  strip occupies `column - width until column` and is capped at `blocked`; with no tile east of
+  strip occupies `column - width until column` and is capped at `westmostBlockingColumn`; with no tile east of
   `IMPORT_FEED` the trim falls back to the inline marker. Every import marker ends one tile before
   `IMPORT_FEED`, so its size only changes how far west it reaches. A **fluid** source block sits on
   that column before routing, sharing the solid marker's east edge; `FluidFeedLinker.kt` moves it
@@ -140,9 +140,9 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   or an inner lane U-turns.** `RowBelt.sideLoadsTurn` records the decision. The merge tile stays
   the straight belt fed from both sides.
 - **A mixed feed that turns before its merge must not set the import column.** `ImportTrimmer`
-  returns `null` from `lastStraightEast` for it.
+  returns `null` from `lastStraightEastColumn` for it.
 - **The trimmed import marker strip must stay left of every foreign entity.** The shared column
-  is capped at `blockedColumns`. Only the straight prefix counts as import-owned. Underground
+  is capped at `westmostBlockingColumn`. Only the straight prefix counts as import-owned. Underground
   entries count as entities.
 - **The target product row is a routing wall from the placed output belt east, but the
   connector itself must not exist while the other feeds route.** The connector is placed after

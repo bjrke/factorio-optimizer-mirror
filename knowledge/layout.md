@@ -45,7 +45,7 @@ filters and traces it for flow curves. Shared underground pairing (`findUndergro
 The layout is a private mutable kernel plus stages: `LayoutPlacer(bounds, logistics)` is the one
 surface a stage holds — tile queries, write primitives, entity vocabulary — so no stage reaches
 the grid or keeps a second copy. Machine rows are plain data passed to the method that needs them
-(`placeImports(rows)`, `prepareDeliveries(rows)`, `reserveTargetOutput(rows)`), so no stage holds
+(`placeImports(rows)`, `prepareDeliveries(rows)`, `reserveSinkOutputRows(rows)`), so no stage holds
 the row plan. `rowLayout` only builds and returns a `LayoutResult`. Belt-row and fluid-lane stages
 are in `lanes-fluids.md`.
 
@@ -144,7 +144,7 @@ are in `lanes-fluids.md`.
 - `blueprint/placing/routing/DeliveryRouter.kt` — routes solid imports first, produced deliveries
   afterwards, and places an output connector for every solid sink (`BlueprintPlan.solidSinks`: the
   solid target plus every unconsumed solid belt material, each row's output belt if several rows
-  export the same by-product; a sink without a product belt is reported). `reserveTargetOutput`
+  export the same by-product; a sink without a product belt is reported). `reserveSinkOutputRows`
   reserves each sink's product row east of its placed belt before any route, and a drain lane
   reserves its row east of the tail, so feeds go around a row's west side but tunnel to cross.
   `placeTargetOutput` runs after compaction, joins the fluid drain column found from the block's

@@ -64,7 +64,7 @@ internal fun rowLayout(
     val importTrimmer = ImportTrimmer(placer, connector, beltEnd, imports)
     val compactionPass = CompactionPass(placer, beltEnd, imports)
     val deliveryRouter = DeliveryRouter(placer, plan, router, connector, imports, failures)
-    deliveryRouter.reserveTargetOutput(rows)
+    deliveryRouter.reserveSinkOutputRows(rows)
     // prepare every source before routing anything, so a long early route cannot occupy a
     // marker or producer outlet that a later delivery needs
     val deliveries = deliveryRouter.prepareDeliveries(rows)

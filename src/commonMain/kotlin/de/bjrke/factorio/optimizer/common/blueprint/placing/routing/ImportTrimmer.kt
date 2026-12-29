@@ -19,20 +19,15 @@ import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
 
 /**
- * Moves every import marker to one common column and removes the straight belt prefix in front of
- * it. The routing already happened, so the router saw the old, wide west corridor and did not have
- * to route around the markers; only the unused prefix disappears. The common column is the furthest
- * east every feed has a straight eastward run, so the import bus stays straight.
+ * Moves every import marker to one common column and trims the straight belt prefix in front of it.
+ * Routing already ran against the wide west corridor, so only the unused prefix disappears; the
+ * common column is the furthest east every straight feed can share. [FluidFeedLinker] puts the
+ * fluid markers on the same column and joins each to its lane head, so placing the blueprint needs
+ * one column.
  *
- * The fluid lane markers join that same column: [FluidFeedLinker] keeps their source blocks on the
- * shared import column and joins each one to its lane head with a pipe-to-ground run along the lane
- * row, so the west corridor stays walkable and the player only has to connect one column when
- * placing the blueprint. A fluid marker is a label, so it shares the solid marker's east edge and
- * reaches less far west than a chest marker.
- *
- * The shared column is the feed tile just east of the marker strip, the same anchor
- * [BeltEndConnector.placeSolidConnector] takes, so one column also means one strip: the strip
- * occupies `column - connector.width until column`.
+ * The column is the feed tile east of the marker strip, the same anchor
+ * [BeltEndConnector.placeSolidConnector] takes, so the strip occupies `column - connector.width
+ * until column`.
  */
 internal class ImportTrimmer(
     private val placer: LayoutPlacer,
@@ -46,14 +41,14 @@ internal class ImportTrimmer(
     fun trim() {
         // a mixed feed that turns before its lane cannot be trimmed; it must not drag the common
         // column west for the straight imports, so only the straight runs decide the column
-        val straight =
+        val straightEnds =
             imports.importFeeds.mapNotNull { feed ->
-                lastStraightEast(feed)?.let { end -> feed to end }
+                lastStraightEastColumn(feed)?.let { end -> feed to end }
             }
 
-        val trimmable = straight.map { (feed, _) -> feed }
+        val trimmable = straightEnds.map { (feed, _) -> feed }
         val before = snapshot()
-        val trimmedColumn = trimTogether(trimmable, wantedColumn(straight), before)
+        val trimmedColumn = trimTogether(trimmable, candidateColumn(straightEnds), before)
         val column =
             if (trimmedColumn != null) trimmedColumn
             else {
@@ -76,13 +71,13 @@ internal class ImportTrimmer(
      * entity and by every lane head: a block sits three tiles west of its head so its connection
      * run still has two ends.
      */
-    private fun wantedColumn(straight: List<Pair<ImportFeed, Int>>): Int? =
+    private fun candidateColumn(straightEnds: List<Pair<ImportFeed, Int>>): Int? =
         listOfNotNull(
-                straight.minOfOrNull { (_, end) -> end },
+                straightEnds.minOfOrNull { (_, end) -> end },
                 imports.fluidFeeds.minOfOrNull { it.head.x - 2 },
             )
             .minOrNull()
-            ?.let { start -> blockedColumns()?.let { start.coerceAtMost(it) } ?: start }
+            ?.let { start -> westmostBlockingColumn()?.let { start.coerceAtMost(it) } ?: start }
             ?.takeIf { it > IMPORT_FEED }
 
     /**
@@ -131,19 +126,19 @@ internal class ImportTrimmer(
     }
 
     /**
-     * Moves the [feeds] connectors to [common], or restores the board and returns false when the
-     * moved column breaks the layout.
+     * Moves the [feeds] connectors to [commonColumn], or restores the board and returns false when
+     * the moved column breaks the layout.
      */
-    private fun trimSolid(feeds: List<ImportFeed>, common: Int): Boolean {
+    private fun trimSolid(feeds: List<ImportFeed>, commonColumn: Int): Boolean {
         val width = connector.width
         val saved = placer.snapshot
         for (feed in feeds) {
             val (sx, sy) = feed.start
-            for (x in (sx - width) until common) {
+            for (x in (sx - width) until commonColumn) {
                 placer.removeAt(Coordinate(x, sy))
             }
-            connector.placeSolidConnector(feed.material, common, sy, input = true)
-            placer.reserve(Coordinate(common, sy), feed.material)
+            connector.placeSolidConnector(feed.material, commonColumn, sy, input = true)
+            placer.reserve(Coordinate(commonColumn, sy), feed.material)
         }
         if (validateLayout(placer.placed).isEmpty()) return true
         placer.restore(saved)
@@ -151,13 +146,12 @@ internal class ImportTrimmer(
     }
 
     /**
-     * The westmost column a factory entity occupies. The connector and its labels lie west of
-     * [IMPORT_FEED], a fluid feed owns its source block, and the straight prefix is the eastward
-     * belt run on an import row, so none of them blocks the trim. An underground entry is an entity
-     * too, so a tunnel is seen through the entries on its other rows even though its span has no
-     * entity.
+     * The westmost column a factory entity occupies. Connector labels lie west of [IMPORT_FEED], a
+     * fluid feed owns its source block and link, and the straight prefix is the eastward belt run
+     * on an import row, so none of them blocks the trim. An underground entry is an entity too, so
+     * a tunnel is seen through the entries on its other rows.
      */
-    private fun blockedColumns(): Int? {
+    private fun westmostBlockingColumn(): Int? {
         val materialsByRow = imports.importFeeds.groupBy({ it.start.y }, { it.material })
         // a fluid feed owns its source block and the connection run from it to the lane head, so
         // the whole link may stay west of the trimmed column
@@ -189,7 +183,7 @@ internal class ImportTrimmer(
      * column, or the west edge of the fluid marker column when the plan has no solid imports.
      */
     private fun fallbackColumn() =
-        if (imports.importFeeds.isEmpty()) imports.fluidMarkerEast?.plus(1) ?: (IMPORT_FEED)
+        if (imports.importFeeds.isEmpty()) imports.fluidMarkerEast?.plus(1) ?: IMPORT_FEED
         else IMPORT_FEED
 
     /**
@@ -225,9 +219,9 @@ internal class ImportTrimmer(
      * The last column of the straight eastward belt run from [feed]'s source to its lane. The lane
      * itself starts behind [ImportFeed.feed] and is never part of the trim. A U-turn feed enters
      * the merge head-on from its own row, so its last belt may turn into the merge; the run behind
-     * it is still straight and the marker can sit on the shared column.
+     * it is still straight.
      */
-    private fun lastStraightEast(feed: ImportFeed): Int? {
+    private fun lastStraightEastColumn(feed: ImportFeed): Int? {
         if (feed.feed.y != feed.start.y || feed.feed.x < feed.start.x) return null
         var end = feed.feed.x
         var straight = true

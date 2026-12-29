@@ -29,17 +29,17 @@ import de.bjrke.factorio.optimizer.common.core.model.adjacent
 import de.bjrke.factorio.optimizer.common.core.model.manhattanDist
 
 /**
- * How many of the nearest split points are routed before the cheapest one is chosen. The belt is
- * usually split near the sink, so this bounds the routing cost of the common case.
+ * How many of the nearest split points are tried before searching farther ones. The belt is usually
+ * split near the sink, so this bounds the routing cost of the common case.
  */
-private const val SPLIT_CANDIDATES = 12
+private const val NEAREST_SPLIT_CANDIDATES = 12
 
 /** Extra cost of an underground run when comparing two split points, so surface wins when close. */
-private const val SPLIT_TUNNEL_PENALTY = 12
+private const val UNDERGROUND_EXTRA_COST = 12
 
 /**
  * Feeds one more consumer by inserting a splitter into a produced material's existing belt. Both
- * sides of the belt are tried, and the routable split with the best surface-biased score wins.
+ * sides of the belt are tried, and the routable split with the best surface-biased cost wins.
  */
 internal class SplitDeliveryRouter(
     private val placer: LayoutPlacer,
@@ -49,33 +49,37 @@ internal class SplitDeliveryRouter(
     private val failures: MutableList<LayoutIssue>,
 ) {
 
-    /** A place where a splitter can be inserted into a produced material's belt. */
     private class SplitCandidate(
-        val belt: Coordinate,
-        val side: Coordinate,
+        val trunkTile: Coordinate,
+        val sideTile: Coordinate,
         /** The splitter's free output, where the branch belt starts. */
-        val exit: Coordinate,
+        val exitTile: Coordinate,
         val direction: Direction,
         /** The trunk's lanes, which the splitter and both of its outputs keep. */
         val load: LaneLoad,
     )
 
+    private data class ChosenSplit(
+        val candidate: SplitCandidate,
+        val segment: List<Coordinate>,
+    )
+
     fun deliver(material: Material, sink: Sink): Boolean {
-        val candidates = splitCandidates(material).sortedBy { it.exit.manhattanDist(sink.feed) }
+        val candidates = splitCandidates(material).sortedBy { it.exitTile.manhattanDist(sink.feed) }
         // The belt is split near the sink when that works. The nearest points can all be walled off
         // by the rows between them and the sink while a farther one still reaches it, so a failed
         // first batch searches the rest instead of reporting the feed lost.
-        val (candidate, segment) =
-            bestSplit(candidates.take(SPLIT_CANDIDATES), material, sink)
-                ?: bestSplit(candidates.drop(SPLIT_CANDIDATES), material, sink)
+        val chosen =
+            bestSplit(candidates.take(NEAREST_SPLIT_CANDIDATES), material, sink)
+                ?: bestSplit(candidates.drop(NEAREST_SPLIT_CANDIDATES), material, sink)
                 ?: run {
                     failures += sink.feed.issue("${material.name} to ${sink.feed} (no split)")
                     return false
                 }
 
-        split(candidate, material)
-        val nodes = listOf(candidate.exit) + segment
-        placer.placePath(material, nodes, sink.heading, candidate.load)
+        split(chosen.candidate, material)
+        val nodes = listOf(chosen.candidate.exitTile) + chosen.segment
+        placer.placePath(material, nodes, sink.heading, chosen.candidate.load)
         networks.record(material, nodes, sink)
         return true
     }
@@ -87,41 +91,43 @@ internal class SplitDeliveryRouter(
         candidates: List<SplitCandidate>,
         material: Material,
         sink: Sink,
-    ): Pair<SplitCandidate, List<Coordinate>>? {
-        var best: Pair<SplitCandidate, List<Coordinate>>? = null
-        var bestScore = Int.MAX_VALUE
+    ): ChosenSplit? {
+        var bestChoice: ChosenSplit? = null
+        var bestCost = Int.MAX_VALUE
         for (candidate in candidates) {
-            val splitterTiles = setOf(candidate.belt, candidate.side)
+            val splitterTiles = setOf(candidate.trunkTile, candidate.sideTile)
             // the branch starts on the splitter's exit, which the search itself never judges; a
             // foreign belt pouring into it would side-load the branch
-            if (rules.sideLoadedByForeign(candidate.exit, material, splitterTiles)) continue
+            if (rules.sideLoadedByForeign(candidate.exitTile, material, splitterTiles)) {
+                continue
+            }
             val segment =
                 router.findRoute(
-                    candidate.exit,
+                    candidate.exitTile,
                     candidate.direction,
                     sink.feed,
                     // the branch may not come back onto its own exit: that would leave a dead end
-                    rules.allowed(material, sink, splitterTiles + candidate.exit),
+                    rules.allowed(material, sink, splitterTiles + candidate.exitTile),
                 ) ?: continue
             // a branch that reuses one of its own belt tiles would lose the belt it already placed
-            val nodes = listOf(candidate.exit) + segment
+            val nodes = listOf(candidate.exitTile) + segment
             if (pathConflicts(material, nodes).isNotEmpty()) continue
-            val score = routeScore(nodes)
-            if (score < bestScore) {
-                bestScore = score
-                best = candidate to segment
+            val cost = routeCost(nodes)
+            if (cost < bestCost) {
+                bestCost = cost
+                bestChoice = ChosenSplit(candidate, segment)
             }
         }
-        return best
+        return bestChoice
     }
 
     /**
      * How good a split route is: its traveled length plus a penalty for every underground run. A
      * slightly longer surface route beats a shorter one that dives under the trunk.
      */
-    private fun routeScore(nodes: List<Coordinate>): Int =
+    private fun routeCost(nodes: List<Coordinate>): Int =
         nodes.zipWithNext().sumOf { (from, to) ->
-            if (from.adjacent(to)) 1 else from.manhattanDist(to) + SPLIT_TUNNEL_PENALTY
+            if (from.adjacent(to)) 1 else from.manhattanDist(to) + UNDERGROUND_EXTRA_COST
         }
 
     /**
@@ -135,8 +141,12 @@ internal class SplitDeliveryRouter(
             val belt = placer.entityAt(tile) as? BeltEntity ?: return@flatMap emptyList()
             if (!belt.isSingleMaterial(material)) return@flatMap emptyList()
             val direction = belt.direction
-            val next = placer.entityAt(tile + direction.step) as? BeltEntity
-            if (next == null || !next.isSingleMaterial(material) || next.direction != direction) {
+            val aheadBelt = placer.entityAt(tile + direction.step) as? BeltEntity
+            if (
+                aheadBelt == null ||
+                    !aheadBelt.isSingleMaterial(material) ||
+                    aheadBelt.direction != direction
+            ) {
                 return@flatMap emptyList()
             }
             // a splitter takes items on its back only: on a turn the trunk would feed its side and
@@ -161,10 +171,7 @@ internal class SplitDeliveryRouter(
         }
     }
 
-    /**
-     * A side or exit tile a splitter may take: free, not a reserved feed and not a foreign
-     * approach.
-     */
+    /** A side or exit tile a splitter may take: free, not reserved and not a foreign approach. */
     private fun freeForSplit(tile: Coordinate, material: Material) =
         placer.isFree(tile) &&
             !placer.isReserved(tile) &&
@@ -207,9 +214,9 @@ internal class SplitDeliveryRouter(
 
     /** Replaces the trunk belt at [candidate] with a splitter; its continuations stay in place. */
     private fun split(candidate: SplitCandidate, material: Material) {
-        placer.removeAt(candidate.belt)
+        placer.removeAt(candidate.trunkTile)
         placer.placeSplitter(
-            splitterArea(candidate.belt, candidate.side, candidate.direction),
+            splitterArea(candidate.trunkTile, candidate.sideTile, candidate.direction),
             material,
             candidate.direction,
             candidate.load,
