@@ -32,31 +32,34 @@ fun blueprintString(json: String): String =
  * is a legal (if trivial) DEFLATE stream.
  */
 internal fun zlibStored(data: ByteArray): ByteArray {
-    val out = ArrayList<Byte>(data.size + 16)
-    out += ZLIB_CMF.toByte()
-    out += ZLIB_FLG.toByte()
+    val blocks = maxOf(1, (data.size + MAX_STORED_BLOCK - 1) / MAX_STORED_BLOCK)
+    val out = ByteArray(data.size + 5 * blocks + 6)
+    out[0] = ZLIB_CMF.toByte()
+    out[1] = ZLIB_FLG.toByte()
+    var write = 2
 
     var offset = 0
     do {
         val size = minOf(MAX_STORED_BLOCK, data.size - offset)
         val final = offset + size >= data.size
-        out += (if (final) 1 else 0).toByte()
+        out[write++] = (if (final) 1 else 0).toByte()
         // LEN followed by its one's complement, both little-endian
-        out += (size and 0xFF).toByte()
-        out += ((size shr 8) and 0xFF).toByte()
+        out[write++] = (size and 0xFF).toByte()
+        out[write++] = ((size shr 8) and 0xFF).toByte()
         val nlen = size.inv() and 0xFFFF
-        out += (nlen and 0xFF).toByte()
-        out += ((nlen shr 8) and 0xFF).toByte()
-        for (index in offset until offset + size) out += data[index]
+        out[write++] = (nlen and 0xFF).toByte()
+        out[write++] = ((nlen shr 8) and 0xFF).toByte()
+        data.copyInto(out, destinationOffset = write, startIndex = offset, endIndex = offset + size)
+        write += size
         offset += size
     } while (offset < data.size)
 
     val adler = adler32(data)
-    out += ((adler shr 24) and 0xFF).toByte()
-    out += ((adler shr 16) and 0xFF).toByte()
-    out += ((adler shr 8) and 0xFF).toByte()
-    out += (adler and 0xFF).toByte()
-    return out.toByteArray()
+    out[write++] = ((adler shr 24) and 0xFF).toByte()
+    out[write++] = ((adler shr 16) and 0xFF).toByte()
+    out[write++] = ((adler shr 8) and 0xFF).toByte()
+    out[write] = (adler and 0xFF).toByte()
+    return out
 }
 
 /** The Adler-32 checksum zlib appends to its stream. */
