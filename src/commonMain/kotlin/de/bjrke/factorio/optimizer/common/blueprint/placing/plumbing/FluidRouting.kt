@@ -12,10 +12,7 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction.NORTH
 import de.bjrke.factorio.optimizer.common.core.model.Direction.SOUTH
 import de.bjrke.factorio.optimizer.common.core.model.Material
 
-/**
- * Whether a routed pipe of [fluid] may use [coordinate]: the tile can take a pipe of that fluid and
- * no other route has reserved it.
- */
+/** Whether a routed pipe of [fluid] may use [coordinate]: it fits and no route has reserved it. */
 internal fun LayoutPlacer.pipeAllowed(coordinate: Coordinate, fluid: Material) =
     canPlacePipes(coordinate, fluid) && !isReserved(coordinate)
 
@@ -39,21 +36,21 @@ internal fun LayoutPlacer.fluidRoute(
     )
 
 /** The free sides of an existing drain [outlet] a link may leave from, direct side first. */
-internal fun LayoutPlacer.outletStarts(outlet: Coordinate, material: Material) =
+internal fun LayoutPlacer.outletStartDirections(outlet: Coordinate, material: Material) =
     listOf(EAST, NORTH, SOUTH).filter { pipeAllowed(outlet + it.step, material) }
 
 /**
- * Routes a link from [outlet] to [target] on one of its [starts], or null when no route exists. The
- * outlet is prepended, so the first step may already dive, a tunnel entrance keeps its mouth on the
- * outlet's side, and the path placer places the outlet when it is free.
+ * Routes a link from [outlet] to [target] on one of its [startDirections], or null when no route
+ * exists. The outlet is prepended so the first step may already dive, keeping a tunnel entrance's
+ * mouth on the outlet's side; `placePath` places the outlet when it is free.
  */
 internal fun LayoutPlacer.routeFrom(
     router: LayoutRouter,
     outlet: Coordinate,
-    starts: List<Direction>,
+    startDirections: List<Direction>,
     target: Coordinate,
     material: Material,
-): List<Coordinate>? = starts.firstNotNullOfOrNull { startDirection ->
+): List<Coordinate>? = startDirections.firstNotNullOfOrNull { startDirection ->
     val start = outlet + startDirection.step
     fluidRoute(router, start, startDirection, target, material)?.let {
         listOf(outlet, start) + it

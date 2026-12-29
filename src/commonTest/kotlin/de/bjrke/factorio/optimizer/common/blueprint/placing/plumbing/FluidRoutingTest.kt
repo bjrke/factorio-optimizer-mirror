@@ -37,7 +37,7 @@ class FluidRoutingTest : BaseGameCtxTest() {
     }
 
     @Test
-    fun outletStartsKeepOnlyTheFreeDirectSides() {
+    fun outletStartDirectionsKeepOnlyTheFreeDirectSides() {
         val placer = testPlacer()
         val outlet = tile(5, 5)
         placer.placePipe(outlet + EAST.step, water)
@@ -47,10 +47,10 @@ class FluidRoutingTest : BaseGameCtxTest() {
             {
                 assertEquals(
                     listOf(EAST, NORTH, SOUTH),
-                    testPlacer().outletStarts(outlet, water),
+                    testPlacer().outletStartDirections(outlet, water),
                 )
             },
-            { assertEquals(listOf(SOUTH), placer.outletStarts(outlet, water)) },
+            { assertEquals(listOf(SOUTH), placer.outletStartDirections(outlet, water)) },
         )
     }
 

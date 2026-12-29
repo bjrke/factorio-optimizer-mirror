@@ -22,14 +22,9 @@ import de.bjrke.factorio.optimizer.common.core.model.east
 
 /**
  * Places every fluid drain on the shared output column east of the factory, the mirror of the
- * import column where the product belt's connector and every unreused drain's marker stand. The
- * feed column is the first column at or after the layout's last tile that is free on every drain
- * row; only those rows matter, because the feed is a pipe end there, while the marker block starts
- * east of it. The markers go in before compaction, so a seam moves the whole column together.
- *
- * A drain whose straight run would surface on a taken tile is routed around it, starting on a free
- * side beside its outlet; a side port that would touch another fluid, and a drain that finds no
- * side or no route, are reported.
+ * import column. The feed column is the first column at or after the layout's last tile that is
+ * free on every drain row. Markers go in before compaction so a seam moves the column together; a
+ * blocked straight run is routed around, and a failed drain is reported.
  */
 internal class FluidOutputColumn(
     private val placer: LayoutPlacer,
@@ -98,7 +93,6 @@ internal class FluidOutputColumn(
         }
     }
 
-    /** Reports every drain that cannot fit its feed and complete marker block on the board. */
     private fun reportNoColumn() {
         for (outlet in imports.drainOutlets) {
             failures +=
@@ -109,50 +103,39 @@ internal class FluidOutputColumn(
         }
     }
 
-    /**
-     * Joins a drain's outlet tile — an existing lane tail or a free side port — to the shared
-     * output column [target] with a routed run, starting on a free side beside the outlet. The
-     * route's first tile is the outlet, so `placePath` places it as a plain pipe when it is free.
-     * Reports the failure and returns false when no side is free or no route exists.
-     */
     private fun connect(
         outlet: Coordinate,
         target: Coordinate,
         material: Material,
-    ): Boolean {
-        val starts = placer.outletStarts(outlet, material)
+    ) {
+        val starts = placer.outletStartDirections(outlet, material)
         if (starts.isEmpty()) {
             failures +=
                 outlet.area().grow(1).issue("${material.name} from its drain (output is blocked)")
-            return false
+            return
         }
         val path = placer.routeFrom(router, outlet, starts, target, material)
         if (path == null) {
             failures +=
                 outlet.area().grow(1).issue("${material.name} from its drain (no pipe route)")
-            return false
+            return
         }
         placer.placePath(material, path)
-        return true
     }
 }
 
 /**
  * The west edge of the shared drain marker block, or null when the plan placed no drain marker. The
- * block is found by its own fluid markers — a label's marker or the cheat sink — not by the
- * layout's east edge, so an entity east of the column cannot move the product connector off it.
- * Compaction may shift the block west, so the connector reads this after compaction, not a column
- * recorded when the markers went in.
+ * block is found by its own fluid markers, not by the layout's east edge, so an entity east of the
+ * column cannot move the product connector; compaction may shift the block, so read this after
+ * compaction rather than recording a column when the markers went in.
  */
 internal fun LayoutPlacer.drainColumnWest(drainMaterials: Set<Material>): Int? {
     if (drainMaterials.isEmpty()) return null
     return placed.mapNotNull { it.drainMarkerWest(drainMaterials) }.maxOrNull()
 }
 
-/**
- * Where [this] entity is the west edge of a drain marker block, or null when it is not one. A label
- * block's marker sits one tile east of that edge; a cheat sink is the one-tile block.
- */
+/** [this] entity's west edge when it is a drain marker for [drainMaterials], else null. */
 private fun LayoutEntity.drainMarkerWest(drainMaterials: Set<Material>): Int? =
     when (this) {
         is MarkerEntity ->
