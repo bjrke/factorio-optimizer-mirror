@@ -32,6 +32,9 @@ data class BeltEntity(
 fun ConveyorEntity.isSingleMaterial(material: Material): Boolean =
     !load.isMixed && load.has(material)
 
+/** Reach of a hand-built underground belt; placement supplies the selected prototype's reach. */
+private const val DEFAULT_UNDERGROUND_BELT_RANGE = 5
+
 data class UndergroundBeltEntity(
     override val area: Area,
     override val name: String,
@@ -40,6 +43,7 @@ data class UndergroundBeltEntity(
     override val io: Io,
     /** The two lanes the run carries; a tunnel keeps both. */
     override val load: LaneLoad = LaneLoad.full(material),
+    override val undergroundRange: Int = DEFAULT_UNDERGROUND_BELT_RANGE,
 ) : BeltLikeEntity, UndergroundEntity {
 
     init {

@@ -45,6 +45,7 @@ internal fun LayoutPlacer.placeEnd(
                 direction,
                 io,
                 load ?: LaneLoad.full(material),
+                logistics.undergroundRange,
             ),
     )
 }

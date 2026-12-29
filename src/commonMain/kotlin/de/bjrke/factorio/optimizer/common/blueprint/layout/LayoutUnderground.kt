@@ -1,6 +1,7 @@
 package de.bjrke.factorio.optimizer.common.blueprint.layout
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PIPE_UNDERGROUND_RANGE
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundEntity
@@ -11,9 +12,9 @@ import de.bjrke.factorio.optimizer.common.core.model.adjacent
 import de.bjrke.factorio.optimizer.common.core.model.chebyshevLen
 import de.bjrke.factorio.optimizer.common.core.model.direction
 
-/** The output end of the underground run [input] feeds, within the material's reach, if any. */
+/** The output end of the underground run [input] feeds, within its reach, if any. */
 internal fun LayoutPlacer.undergroundOutputOf(input: UndergroundEntity): UndergroundEntity? =
-    pairedUndergroundOutput(input, rangeOf(input.material)) { entityAt(it) }
+    pairedUndergroundOutput(input) { entityAt(it) }
 
 /**
  * The output [input] pairs with, using one rule for the placer and validation. Pipe ends may be
@@ -21,12 +22,11 @@ internal fun LayoutPlacer.undergroundOutputOf(input: UndergroundEntity): Undergr
  */
 internal fun pairedUndergroundOutput(
     input: UndergroundEntity,
-    reach: Int,
     entityAt: (Coordinate) -> LayoutEntity?,
 ): UndergroundEntity? {
     val step = input.direction.step
     val nearest = if (input is PipeToGroundEntity) 1 else 2
-    for (distance in nearest..reach) {
+    for (distance in nearest..input.undergroundRange) {
         val candidate = entityAt(input.area.topLeft + step * distance) as? UndergroundEntity
         if (candidate != null && input.pairsWith(candidate)) return candidate
     }
@@ -52,20 +52,7 @@ internal fun LayoutPlacer.rangeOf(material: Material) =
 internal fun findUndergroundOutput(
     index: LayoutIndex,
     input: UndergroundEntity,
-): UndergroundEntity? = pairedUndergroundOutput(input, undergroundReach(input)) { index.at(it) }
-
-/**
- * How far an underground run reaches: pipes-to-ground span ten tiles, and among underground belts
- * the tier decides it (the faster the belt, the longer the run).
- */
-internal fun undergroundReach(input: UndergroundEntity): Int =
-    when {
-        input is PipeToGroundEntity -> PIPE_UNDERGROUND_RANGE
-        input.name.contains("turbo") -> 11
-        input.name.contains("express") -> 9
-        input.name.contains("fast") -> 7
-        else -> 5
-    }
+): UndergroundEntity? = pairedUndergroundOutput(input) { index.at(it) }
 
 /** Re-marks every underground run after the grid was rebuilt. */
 internal fun LayoutPlacer.rebuildTunnels() {

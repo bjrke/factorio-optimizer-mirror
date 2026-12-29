@@ -107,6 +107,9 @@ sealed interface Plumbing : TransportEntity {
     override fun hasMaterial(material: Material) = this.material == material
 }
 
+/** Pipe-to-ground reach; the dump does not carry the pipe prototype's own max distance. */
+internal const val PIPE_UNDERGROUND_RANGE = 10
+
 /** One end of an underground run (an underground belt or a pipe-to-ground). */
 sealed interface UndergroundEntity : TransportEntity {
     val direction: Direction
@@ -114,4 +117,7 @@ sealed interface UndergroundEntity : TransportEntity {
 
     /** The material the run carries; an underground belt's primary material when mixed. */
     val material: Material
+
+    /** The run's reach: the selected belt prototype's or the shared pipe-to-ground constant. */
+    val undergroundRange: Int
 }

@@ -2,7 +2,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.placing.route
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
-import de.bjrke.factorio.optimizer.common.blueprint.layout.PIPE_UNDERGROUND_RANGE
+import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PIPE_UNDERGROUND_RANGE
 import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
 import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
 import de.bjrke.factorio.optimizer.common.core.model.Area

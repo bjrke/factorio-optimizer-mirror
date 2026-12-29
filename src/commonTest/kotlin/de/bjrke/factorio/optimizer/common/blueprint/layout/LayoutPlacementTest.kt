@@ -380,6 +380,39 @@ class LayoutPlacementTest : BaseGameCtxTest() {
     }
 
     @Test
+    fun aTunnelUsesThePrototypesReachNotItsName() {
+        val placer = testPlacer(undergroundRange = 6)
+        placer.placeBelt(Coordinate(0, 0), gear, Direction.EAST)
+        placer.placeTunnel(gear, Coordinate(1, 0), Coordinate(7, 0), Direction.EAST)
+        placer.placeBelt(Coordinate(8, 0), gear, Direction.EAST)
+        val input = placer.entityAt(Coordinate(1, 0)) as UndergroundBeltEntity
+        val output = placer.entityAt(Coordinate(7, 0)) as UndergroundBeltEntity
+
+        assertAll(
+            { assertEquals(output, placer.undergroundOutputOf(input)) },
+            { assertEquals(output, findUndergroundOutput(LayoutIndex(placer.placed), input)) },
+            { assertEquals(emptyList(), validateLayout(placer.placed)) },
+        )
+    }
+
+    @Test
+    fun aTunnelBeyondThePrototypesReachIsUnpaired() {
+        val placer = testPlacer(undergroundRange = 4)
+        placer.placeBelt(Coordinate(0, 0), gear, Direction.EAST)
+        placer.placeTunnel(gear, Coordinate(1, 0), Coordinate(6, 0), Direction.EAST)
+        placer.placeBelt(Coordinate(7, 0), gear, Direction.EAST)
+        val input = placer.entityAt(Coordinate(1, 0)) as UndergroundBeltEntity
+        val errors = validateLayout(placer.placed)
+
+        assertAll(
+            { assertNull(placer.undergroundOutputOf(input)) },
+            { assertNull(findUndergroundOutput(LayoutIndex(placer.placed), input)) },
+            { assertEquals(1, errors.size, errors.joinToString { it.message }) },
+            { assertContains(errors.single().message, "unpaired") },
+        )
+    }
+
+    @Test
     fun aLinkOffTheRowOrColumnIsRejected() {
         val placer = testPlacer()
 

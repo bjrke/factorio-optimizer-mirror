@@ -85,6 +85,9 @@ data class PipeToGroundEntity(
      */
     override val io: Io,
 ) : Plumbing, UndergroundEntity {
+    override val undergroundRange: Int
+        get() = PIPE_UNDERGROUND_RANGE
+
     override fun withArea(area: Area) = copy(area = area)
 
     /**

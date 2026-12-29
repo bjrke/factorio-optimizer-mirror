@@ -64,9 +64,12 @@ are in `lanes-fluids.md`.
   feed the next input directly). `Tunnels.kt` holds the dense `ByteArray` tunnel index (four
   axis/kind bits per tile) with placer `hasTunnel`/`markTunnel`/`markTunnels`/`clearTunnels` and
   `LayoutUnderground.kt` for lookup, reach and `rebuildTunnels`; marking takes a `pipe` boolean,
-  never a prototype name. `LayoutPipes.kt` holds `canPlacePipes` (free tile, no adjacent pipe
-  carrying another fluid — touching pipes merge) with `touchesForeign` and
-  `Plumbing.joinsAt` (`PipeToGroundEntity.mouth`). `FluidSourcePlacement.kt` owns the marker block
+  never a prototype name. Each `UndergroundEntity` carries the `undergroundRange` its placement
+  read from the selected belt prototype, so pairing, validation and flow use the dump instead of
+  the entity name; pipes share `PIPE_UNDERGROUND_RANGE`. `LayoutPipes.kt` holds `canPlacePipes`
+  (free tile, no adjacent pipe carrying another fluid — touching pipes merge) with
+  `touchesForeign` and `Plumbing.joinsAt` (`PipeToGroundEntity.mouth`).
+  `FluidSourcePlacement.kt` owns the marker block
   (`fluidSourceTiles`, `placeFluidSource`); a reserved tile is not a pipe yet, and
   `LayoutPlacer.pipeAllowed` (`FluidRouting.kt`) rejects reserved tiles. `reserve(…, approach =
   true)` marks the tile a solid feed's belt takes from for that feed's material without blocking
@@ -260,7 +263,8 @@ trusting this paragraph. The `./gradlew check` gate is described in
   corridor, so the corner is always at the corridor's edge.
 - **Underground pairing has one rule for placement, validation and flow.** Pipe ends
   allow adjacency; belt ends keep one buried tile and must match material and exact
-  `LaneLoad`. Run growth checks the candidate new end for an existing same-axis tunnel.
+  `LaneLoad`. The reach comes from the entity (`UndergroundEntity.undergroundRange`), never
+  from parsing its name. Run growth checks the candidate new end for an existing same-axis tunnel.
 - **A grown underground run must leave a belt or splitter of its own material beyond the
   tile it swallows.** Require a same-material full belt facing into the run (`continues`).
   A splitter counts for the run's **exit** only, never for a moved entrance.

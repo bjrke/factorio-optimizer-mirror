@@ -19,9 +19,6 @@ import de.bjrke.factorio.optimizer.common.core.model.west
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.util.connectedComponents
 
-/** How far a pipe-to-ground reaches; its buried partner may surface within this many tiles. */
-private const val PIPE_REACH = 10
-
 /**
  * Every fluid's pipe tiles must be reachable from a source, a producer or a drain. A pipe-to-ground
  * only joins on the side its surface pipe attaches on (plus its buried partner), so a run that
@@ -144,7 +141,7 @@ private fun groundPipeLinks(
             (neighbor is PipeToGroundEntity && mouthOf(neighbor) == mouth.opposite())
     if (connects) add(front)
     // a pipe-to-ground may surface in the next tile; the buried tile is the walkway
-    for (distance in 1..PIPE_REACH) {
+    for (distance in 1..pipe.undergroundRange) {
         val toward = if (pipe.io == Io.INPUT) pipe.direction.step else pipe.direction.step * -1
         val other = plumbing[pipe.area.topLeft + toward * distance]
         if (other !is PipeToGroundEntity) continue
