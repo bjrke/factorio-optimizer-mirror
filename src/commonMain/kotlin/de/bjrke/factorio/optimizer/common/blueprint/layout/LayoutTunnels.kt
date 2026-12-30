@@ -176,7 +176,3 @@ internal fun LayoutPlacer.placeTunnelPlan(plan: TunnelPlan) {
     for (tile in plan.surface) placeSurface(plan.material, tile, plan.direction)
     for ((from, to) in plan.runs) placeTunnel(plan.material, from, to, plan.direction)
 }
-
-internal fun LayoutPlacer.placeTunnels(material: Material, from: Coordinate, to: Coordinate) {
-    placeTunnelPlan(tunnelPlan(material, from, to))
-}

@@ -313,7 +313,7 @@ class LayoutPlacementTest : BaseGameCtxTest() {
     fun aSolidLinkIsLaidAsBeltsAndUndergroundBelts() {
         val placer = testPlacer()
 
-        placer.placeTunnels(gear, Coordinate(0, 0), Coordinate(6, 0))
+        placer.placeTunnelPlan(placer.tunnelPlan(gear, Coordinate(0, 0), Coordinate(6, 0)))
 
         val input1 = placer.entityAt(Coordinate(0, 0)) as UndergroundBeltEntity
         val output1 = placer.entityAt(Coordinate(3, 0)) as UndergroundBeltEntity
@@ -344,7 +344,7 @@ class LayoutPlacementTest : BaseGameCtxTest() {
         val placer = testPlacer()
         // the first and last run still need a surface belt to feed and to empty onto
         placer.placeBelt(Coordinate(0, 0), gear, Direction.EAST)
-        placer.placeTunnels(gear, Coordinate(1, 0), Coordinate(7, 0))
+        placer.placeTunnelPlan(placer.tunnelPlan(gear, Coordinate(1, 0), Coordinate(7, 0)))
         placer.placeBelt(Coordinate(8, 0), gear, Direction.EAST)
 
         assertEquals(emptyList(), validateLayout(placer.placed))
