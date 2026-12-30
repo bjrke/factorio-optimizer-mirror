@@ -10,6 +10,10 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
 import emotion.react.css
 import js.promise.Promise
 import js.promise.await
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import react.ChildrenBuilder
 import react.FC
@@ -66,8 +70,15 @@ internal fun useFlowColors(
     val (iconColors, setIconColors) = useState<Map<String, String?>>(emptyMap())
     useEffect(key) {
         setIconColors(emptyMap())
-        val loaded = materials.associate { material ->
-            material.name to loadColor(material.prototypeName).await()
+        val loaded = coroutineScope {
+            materials
+                .map { material ->
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        material.name to loadColor(material.prototypeName).await()
+                    }
+                }
+                .awaitAll()
+                .toMap()
         }
         coroutineContext.ensureActive()
         setIconColors(loaded)

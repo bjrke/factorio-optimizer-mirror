@@ -482,6 +482,39 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
     }
 
     @Test
+    fun flowColorsStartEveryIconLoadBeforeAwaitingAny(): dynamic {
+        val resolvers = mutableMapOf<String, PromiseResolve<String?>>()
+        val loader: (String) -> Promise<String?> = { name ->
+            Promise<String?> { resolve -> resolvers[name] = resolve }
+        }
+        val flow =
+            materialFlow(
+                listOf(
+                    BeltEntity(areaTile(0, 0), "transport-belt", ironPlate, EAST),
+                    BeltEntity(areaTile(1, 0), "transport-belt", copperPlate, EAST),
+                ),
+            )
+
+        return Promise.resolve(Unit)
+            .then {
+                render(
+                    flowColorHarness.create {
+                        this.flow = flow
+                        this.loadColor = loader
+                    },
+                )
+                Promise.resolve(Unit)
+            }
+            .then {
+                assertAll(
+                    { assertNotNull(resolvers[ironPlate.prototypeName]) },
+                    { assertNotNull(resolvers[copperPlate.prototypeName]) },
+                )
+                null
+            }
+    }
+
+    @Test
     fun aStaleIconLoadCannotReplaceTheCurrentPalette(): dynamic {
         val resolvers = mutableMapOf<String, PromiseResolve<String?>>()
         val loader: (String) -> Promise<String?> = { name ->
