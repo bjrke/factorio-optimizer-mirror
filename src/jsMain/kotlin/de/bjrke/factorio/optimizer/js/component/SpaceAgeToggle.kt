@@ -3,6 +3,7 @@
 
 package de.bjrke.factorio.optimizer.js.component
 
+import de.bjrke.factorio.optimizer.common.game.prototype.FactoryConfig
 import de.bjrke.factorio.optimizer.js.FactorioOptimizerProps
 import react.ChildrenBuilder
 import react.FC
@@ -32,6 +33,15 @@ internal val spaceAgeToggle =
 fun ChildrenBuilder.urlSpaceAgeToggle(props: FactorioOptimizerProps) {
     spaceAgeToggle {
         enabled = props.spaceAgeEnabled
-        toggle = { enabled -> props.changeUrl { spaceAgeEnabled = enabled } }
+        toggle = { enabled ->
+            props.changeUrl {
+                if (enabled && !spaceAgeCaptured) {
+                    storedFactories =
+                        FactoryConfig(true, storedSurface).addDefaultSingles(storedFactories)
+                }
+                spaceAgeEnabled = enabled
+                spaceAgeCaptured = spaceAgeCaptured || enabled
+            }
+        }
     }
 }

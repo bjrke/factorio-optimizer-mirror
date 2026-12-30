@@ -405,42 +405,91 @@ class FactoryConfig(val spaceAge: Boolean = true, val surface: Surface = Surface
     fun add(current: Set<Factory>, factory: Factory) = remove(current, factory) + factory
 
     fun remove(current: Set<Factory>, factory: Factory) =
-        when (factory) {
-            in smelters -> current - smelters
-            in assemblers -> current - assemblers
-            in miners -> current - miners
-            in steam -> current - steam
-            else -> current - factory
-        } + alwaysEnabled
+        (canonicalGroupOf(factory)?.let { current - it } ?: (current - factory)) + alwaysEnabled
 
     /**
-     * Decodes the `selection` URL parameter. An absent or empty parameter means the full default
-     * set, including the machines toggled on by default (biochamber, foundry, ...). A present
-     * parameter omits the default of every group and turns off every independently toggled machine
-     * whose code is missing.
+     * Applies a click on [factory] to a stored selection, toggling singles and replacing groups.
      */
-    fun fromUrl(selection: String?): Set<Factory> {
-        if (selection.isNullOrEmpty()) return defaults
-        val decoded =
-            selection.mapNotNull { Factory.factoriesByCode[it] }.filter { it in available }
-        var result = decoded.fold(alwaysEnabled, ::add)
-        for (group in groups) {
-            if (group.none { it in result }) {
-                result = add(result, group.first { it in defaults })
-            }
+    fun toggle(current: Set<Factory>, factory: Factory) =
+        if (factory in singles && factory in current) remove(current, factory)
+        else add(current, factory)
+
+    /** Adds the independently toggled machines that are on by default for this config. */
+    fun addDefaultSingles(current: Set<Factory>) = current + singles.filter { it in defaults }
+
+    /**
+     * The machines this config can actually run, resolved from a stored selection: an unavailable
+     * group choice falls back to this config's group default (big mining drill to electric, boiler
+     * to heat exchanger in space), and unavailable independent machines are left out. Hidden stored
+     * choices stay in the selection for when they become available again.
+     */
+    fun resolveStored(factories: Set<Factory>): Set<Factory> {
+        val resolvedGroups = groups.map { group ->
+            group.sorted().firstOrNull { it in factories } ?: group.first { it in defaults }
         }
-        return result
+        val resolved =
+            factories.filter { canonicalGroupOf(it) == null && it in available } +
+                resolvedGroups +
+                alwaysEnabled
+        return resolved.toSet()
     }
 
     /**
-     * Encodes the machines for the `selection` URL parameter. The default of every group (and every
-     * machine without a code) is left out; [fromUrl] restores it.
+     * Decodes the `selection` URL parameter without filtering by this config. An absent parameter
+     * means the Space Age default set and an empty or code-less one the base-game group defaults; a
+     * present parameter restores the Space Age singles whose codes appear.
      */
-    fun toUrlParam(factories: Set<Factory>) =
-        (factories - groupDefaults).mapNotNull { it.code }.sorted().joinToString("")
+    fun fromUrl(selection: String?) = resolveStored(decodeStored(selection, spaceAge))
 
     companion object {
         private val steamFactories = setOf(Factory.BOILER, Factory.HEAT_EXCHANGER)
+        private val minerFactories =
+            setOf(
+                Factory.BURNER_MINING_DRILL,
+                Factory.ELECTRIC_MINING_DRILL,
+                Factory.BIG_MINING_DRILL,
+            )
+        private val smelterGroup =
+            Factory.entries.filter { it.categories == smelterCategories }.toSet()
+        private val assemblerGroup =
+            Factory.entries.filter { it.categories.contains(Category.CRAFTING) }.toSet()
+        private val canonicalGroups =
+            setOf(smelterGroup, assemblerGroup, minerFactories, steamFactories)
+        private val canonicalGroupDefaults =
+            setOf(
+                Factory.ASSEMBLING_MACHINE_3,
+                Factory.ELECTRIC_FURNACE,
+                Factory.BIG_MINING_DRILL,
+                Factory.BOILER,
+            )
+
+        private fun canonicalGroupOf(factory: Factory) = canonicalGroups.firstOrNull {
+            factory in it
+        }
+
+        /** The stored selection a default URL represents for [spaceAge]. */
+        fun storedDefaults(spaceAge: Boolean) =
+            canonicalGroupDefaults +
+                if (spaceAge) FactoryConfig(true, Surface.NAUVIS).singles else emptySet()
+
+        /**
+         * Decodes a stored selection from a `selection` parameter. Absent or empty parameters carry
+         * the defaults, otherwise group choices start at the canonical Space Age defaults and
+         * independently toggled machines are present only through their codes.
+         */
+        fun decodeStored(selection: String?, spaceAge: Boolean): Set<Factory> {
+            if (selection.isNullOrEmpty()) return storedDefaults(spaceAge)
+            return selection
+                .mapNotNull { Factory.factoriesByCode[it] }
+                .fold(canonicalGroupDefaults) { current, factory ->
+                    val group = canonicalGroupOf(factory)
+                    if (group == null) current + factory else (current - group) + factory
+                }
+        }
+
+        /** Encodes a stored selection; codes are emitted regardless of the current config. */
+        fun encodeStored(factories: Set<Factory>) =
+            (factories - canonicalGroupDefaults).mapNotNull { it.code }.sorted().joinToString("")
 
         /**
          * The steam machines [surface] can place: no burner in space, no steam machines on
@@ -461,12 +510,6 @@ class FactoryConfig(val spaceAge: Boolean = true, val surface: Surface = Surface
                 else -> Factory.BOILER
             }
 
-        private val minerFactories =
-            setOf(
-                Factory.BURNER_MINING_DRILL,
-                Factory.ELECTRIC_MINING_DRILL,
-                Factory.BIG_MINING_DRILL,
-            )
         private val alwaysEnabledFactories =
             setOf(
                 Factory.NO_FACTORY,

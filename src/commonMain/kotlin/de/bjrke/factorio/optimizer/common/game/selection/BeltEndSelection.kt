@@ -9,8 +9,13 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Surface
  * The infinity chest stays selectable there, like the label.
  */
 fun beltEndFromSelection(selection: String?, surface: Surface): BeltEnd =
-    selection?.firstNotNullOfOrNull { BeltEnd.byCode[it] }?.takeIf { it.allowedOn(surface) }
+    beltEndChoiceFromSelection(selection)?.takeIf { it.allowedOn(surface) }
         ?: BeltEnd.CONSTANT_COMBINATOR
+
+/** The stored belt end a code names, before surface availability clamps it. */
+fun beltEndChoiceFromSelection(selection: String?) = selection?.firstNotNullOfOrNull {
+    BeltEnd.byCode[it]
+}
 
 /**
  * Resolves a CLI value strictly: a full [BeltEnd.identifier] or exactly one selection code. Returns

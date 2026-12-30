@@ -150,11 +150,15 @@ fun ChildrenBuilder.urlLogisticsSelector(props: FactorioOptimizerProps) {
         beltStack = props.beltStack
         inserterStack = props.inserterStack
         beltEnd = props.beltEnd
-        selectBelt = { props.changeUrl { belt = it } }
-        selectInserter = { props.changeUrl { inserter = it } }
-        selectBeltLanes = { props.changeUrl { beltLanes = it } }
-        selectBeltStack = { props.changeUrl(replace = true) { beltStack = it } }
-        selectInserterStack = { props.changeUrl(replace = true) { inserterStack = it } }
-        selectBeltEnd = { props.changeUrl { beltEnd = it } }
+        selectBelt = { tier -> props.changeUrl { storedBelt = tier } }
+        selectInserter = { tier -> props.changeUrl { storedInserter = tier } }
+        selectBeltLanes = { lanes -> props.changeUrl { beltLanes = lanes } }
+        selectBeltStack = { stack ->
+            props.changeUrl(replace = true) { storedBeltStack = stack }
+        }
+        selectInserterStack = { stack ->
+            props.changeUrl(replace = true) { storedInserterStack = stack }
+        }
+        selectBeltEnd = { end -> props.changeUrl { storedBeltEnd = end } }
     }
 }

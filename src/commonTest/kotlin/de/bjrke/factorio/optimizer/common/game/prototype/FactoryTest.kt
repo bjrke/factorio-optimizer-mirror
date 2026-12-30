@@ -96,10 +96,16 @@ class FactoryTest {
         assertEquals(emptyList(), removed.filter { it in miners })
     }
 
+    private fun defaultUrl(spaceAge: Boolean) =
+        FactoryConfig.encodeStored(FactoryConfig.storedDefaults(spaceAge))
+
     @Test
     fun urlRoundTrip() =
         assertTable(listOf(base, spaceAge)) { config ->
-            assertEquals(config.defaults, config.fromUrl(config.toUrlParam(config.defaults)))
+            assertEquals(
+                config.defaults,
+                config.fromUrl(defaultUrl(config.spaceAge)),
+            )
         }
 
     @Test
@@ -107,13 +113,13 @@ class FactoryTest {
         assertTable(listOf(base, spaceAge)) { config ->
             assertEquals(
                 config.defaults,
-                config.fromUrl(config.toUrlParam(config.defaults) + "opteySL"),
+                config.fromUrl(defaultUrl(config.spaceAge) + "opteySL"),
             )
         }
 
     @Test
     fun urlRoundTripKeepsAlwaysEnabledFactories() {
-        val decoded = base.fromUrl(base.toUrlParam(base.defaults))
+        val decoded = base.fromUrl(defaultUrl(spaceAge = false))
         assertTableOf(Factory.PUMPJACK, Factory.OFFSHORE_PUMP) { factory ->
             assertContains(decoded, factory)
         }
@@ -124,12 +130,12 @@ class FactoryTest {
         assertAll(
             // the assembler-3, electric furnace and electric mining drill hold no codes, so the
             // base-game defaults encode to the empty string
-            { assertEquals("", base.toUrlParam(base.defaults)) },
+            { assertEquals("", defaultUrl(spaceAge = false)) },
             // with Space Age only the independently toggled machines remain in the parameter
             {
                 assertEquals(
                     spaceAge.singles.mapNotNull { it.code }.sorted().joinToString(""),
-                    spaceAge.toUrlParam(spaceAge.defaults),
+                    defaultUrl(spaceAge = true),
                 )
             },
         )
@@ -223,12 +229,17 @@ class FactoryTest {
     @Test
     fun theHeatExchangerSelectionRoundTripsOnAPlanet() {
         val selected = spaceAge.add(spaceAge.defaults, Factory.HEAT_EXCHANGER)
-        val encoded = spaceAge.toUrlParam(selected)
+        val encoded = FactoryConfig.encodeStored(selected)
 
         assertAll(
             { assertContains(encoded, "h") },
             { assertEquals(selected, spaceAge.fromUrl(encoded)) },
-            { assertEquals(space.defaults, space.fromUrl(space.toUrlParam(space.defaults))) },
+            {
+                assertEquals(
+                    space.defaults,
+                    space.fromUrl(FactoryConfig.encodeStored(FactoryConfig.storedDefaults(true))),
+                )
+            },
         )
     }
 
@@ -406,4 +417,36 @@ class FactoryTest {
                 "$factory",
             )
         }
+
+    @Test
+    fun enablingSpaceAgeAddsDefaultSinglesWithoutReplacingBaseGroupChoices() {
+        val baseChoice =
+            FactoryConfig.storedDefaults(false) - Factory.BIG_MINING_DRILL +
+                Factory.ELECTRIC_MINING_DRILL
+        val enabled = FactoryConfig(true).addDefaultSingles(baseChoice)
+
+        assertAll(
+            { assertContains(enabled, Factory.ELECTRIC_MINING_DRILL) },
+            { assertContainsNot(enabled, Factory.BIG_MINING_DRILL) },
+            { assertContains(enabled, Factory.RECYCLER) },
+            {
+                assertEquals(
+                    FactoryConfig.storedDefaults(true),
+                    FactoryConfig(true).addDefaultSingles(FactoryConfig.storedDefaults(false)),
+                )
+            },
+        )
+    }
+
+    @Test
+    fun choosingAnAvailableMinerInBaseReplacesTheStoredBigMiningDrill() {
+        val stored = FactoryConfig.storedDefaults(false)
+        val chosen = base.add(stored, Factory.BURNER_MINING_DRILL)
+
+        assertAll(
+            { assertContains(chosen, Factory.BURNER_MINING_DRILL) },
+            { assertContainsNot(chosen, Factory.BIG_MINING_DRILL) },
+            { assertContains(spaceAge.resolveStored(chosen), Factory.BURNER_MINING_DRILL) },
+        )
+    }
 }

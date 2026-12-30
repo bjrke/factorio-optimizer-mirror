@@ -44,11 +44,15 @@ CLI (JVM) from one shared core.
     optimizer's explicit recipe exclusions, `unplannedRecipes`, and the non-mutating
     `burnerFuel`/`nutrients` lookups).
   - `game/selection` — the URL/CLI codecs: `Selection.kt`
-    (`Selection`, `SelectionFlag`, `selectionString`, `spaceAgeIn`,
-    `fullBeltIn`), `BeltEndSelection.kt` (`beltEndFromSelection/-Identifier`),
+    (`Selection`, `SelectionFlag`, `selectionString`, `selectionFromUrl`,
+    `spaceAgeIn`, `fullBeltIn`), `BeltEndSelection.kt`
+    (`beltEndChoiceFromSelection/-FromSelection/-Identifier`),
     `SurfaceSelection.kt` (`surfaceFromUrl/-Planet`) and `ExcludedSelection.kt`
     (`excludedMaterialsFromUrl/-ToUrl`, the material exclusions). Only the entry
-    points (UI, CLI) and the tests use it; the layout never sees a URL.
+    points (UI, CLI) and the tests use it; the layout never sees a URL. A stored
+    selection keeps choices that the active game version/surface cannot use, and
+    `FactoryConfig.resolveStored` derives the effective set with fallbacks; UI
+    actions update the stored choice so toggling Space Age or planet restores it.
   - `game/production` — reads the prototype dump: `recipeParser.kt` orchestrates
     it, `RecipeLoader` (the production cache: the per-mods parse and the
     `forSurface(spaceAge, surface)` view, plus an uncached `parse` into a

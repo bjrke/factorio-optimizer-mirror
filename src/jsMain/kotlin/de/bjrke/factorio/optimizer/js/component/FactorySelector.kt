@@ -16,7 +16,7 @@ external interface FactorySelectorStateProps : Props {
 }
 
 external interface FactorySelectorDispatchProps : Props {
-    var selectFactory: (Set<Factory>) -> Unit
+    var selectFactory: (Factory) -> Unit
 }
 
 external interface FactorySelectorProps : FactorySelectorStateProps, FactorySelectorDispatchProps
@@ -32,9 +32,7 @@ internal val factorySelector =
                         selected = props.selectedFactories.contains(factory),
                         inputType = InputType.radio,
                         groupName = groupName,
-                        onChange = {
-                            props.selectFactory(props.config.add(props.selectedFactories, factory))
-                        },
+                        onChange = { props.selectFactory(factory) },
                     )
                 }
             }
@@ -47,15 +45,7 @@ internal val factorySelector =
                         name = factory.identifier,
                         selected = enabled,
                         inputType = InputType.checkbox,
-                        onChange = {
-                            props.selectFactory(
-                                if (enabled) {
-                                    props.config.remove(props.selectedFactories, factory)
-                                } else {
-                                    props.config.add(props.selectedFactories, factory)
-                                },
-                            )
-                        },
+                        onChange = { props.selectFactory(factory) },
                     )
                 }
             }
@@ -66,6 +56,8 @@ fun ChildrenBuilder.urlFactorySelector(props: FactorioOptimizerProps) {
     factorySelector {
         config = props.factoryConfig
         selectedFactories = props.factories
-        selectFactory = { props.changeUrl { factories = it } }
+        selectFactory = { factory ->
+            props.changeUrl { storedFactories = factoryConfig.toggle(storedFactories, factory) }
+        }
     }
 }

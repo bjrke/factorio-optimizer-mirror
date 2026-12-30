@@ -41,6 +41,6 @@ fun ChildrenBuilder.urlPlanetSelector(props: FactorioOptimizerProps) {
         availableSurfaces = Surface.entries
         selectedSurface = props.surface
         enabled = props.spaceAgeEnabled
-        selectSurface = { props.changeUrl { surface = it } }
+        selectSurface = { surface -> props.changeUrl { storedSurface = surface } }
     }
 }

@@ -11,13 +11,14 @@ import de.bjrke.test.render
 import de.bjrke.test.screen
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import react.create
 import web.dom.Element
 import web.html.HTMLInputElement
 
 class FactorySelectorTest : ComponentTest() {
     private val factoryConfig = FactoryConfig(spaceAge = true)
-    private val selections = mutableListOf<Set<Factory>>()
+    private val selections = mutableListOf<Factory>()
 
     private fun renderSelector(selected: Set<Factory> = factoryConfig.defaults) =
         render(
@@ -50,11 +51,7 @@ class FactorySelectorTest : ComponentTest() {
 
         fireEvent.click(option("assembling-machine-1"))
 
-        val selected = selections.single()
-        assertAll(
-            { assertContains(selected, Factory.ASSEMBLING_MACHINE_1) },
-            { assertContainsNot(selected, Factory.ASSEMBLING_MACHINE_3) },
-        )
+        assertEquals(Factory.ASSEMBLING_MACHINE_1, selections.single())
     }
 
     @Test
@@ -64,6 +61,6 @@ class FactorySelectorTest : ComponentTest() {
 
         fireEvent.click(screen.getByRole("checkbox", named(single.identifier)))
 
-        assertContains(selections.single(), single)
+        assertEquals(single, selections.single())
     }
 }

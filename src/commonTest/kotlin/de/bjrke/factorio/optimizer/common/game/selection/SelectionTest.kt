@@ -1,6 +1,7 @@
 package de.bjrke.factorio.optimizer.common.game.selection
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
+import de.bjrke.factorio.optimizer.common.fixtures.testLogisticsConfig
 import de.bjrke.factorio.optimizer.common.game.prototype.BeltTier
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.FactoryConfig
@@ -33,7 +34,7 @@ class SelectionTest {
     private fun defaultSelection(spaceAge: Boolean, surface: Surface = Surface.NAUVIS) =
         selectionString(
             Selection(
-                FactoryConfig(spaceAge, surface).defaults,
+                FactoryConfig.storedDefaults(spaceAge),
                 spaceAge,
                 surface,
                 fullBelt = false,
@@ -110,7 +111,7 @@ class SelectionTest {
         val selection =
             selectionString(
                 Selection(
-                    FactoryConfig(false).defaults,
+                    FactoryConfig.storedDefaults(false),
                     spaceAge = false,
                     Surface.VULCANUS,
                     fullBelt = true,
@@ -161,7 +162,7 @@ class SelectionTest {
     private fun beltEndSelection(spaceAge: Boolean, surface: Surface, beltEnd: BeltEnd) =
         selectionString(
             Selection(
-                FactoryConfig(spaceAge).defaults,
+                FactoryConfig.storedDefaults(spaceAge),
                 spaceAge,
                 surface,
                 fullBelt = false,
@@ -207,4 +208,78 @@ class SelectionTest {
     @Test
     fun theOldCheatCodeStillSelectsTheInfinityChest() =
         assertEquals(BeltEnd.INFINITY_CHEST, beltEndFromSelection("X", Surface.NAUVIS))
+
+    @Test
+    fun hiddenChoicesSurviveCrossingSpaceAgeAndSurface() {
+        val selected =
+            Selection(
+                FactoryConfig.storedDefaults(true),
+                spaceAge = true,
+                Surface.FULGORA,
+                fullBelt = true,
+                BeltTier.TURBO_TRANSPORT_BELT,
+                InserterTier.STACK_INSERTER,
+                BeltEnd.STORAGE_CHEST,
+            )
+        val decoded = selectionFromUrl(selectionString(selected))
+        val base = selectionFromUrl(selectionString(decoded.copy(spaceAge = false)))
+        val baseLogistics = testLogisticsConfig.copy(spaceAge = false)
+        val baseUrl = selectionString(base)
+
+        assertAll(
+            { assertEquals(selected.factories, decoded.factories) },
+            { assertEquals(selected.factories, base.factories) },
+            { assertEquals(Surface.FULGORA, base.surface) },
+            { assertEquals(BeltTier.TURBO_TRANSPORT_BELT, base.belt) },
+            { assertEquals(InserterTier.STACK_INSERTER, base.inserter) },
+            { assertEquals(BeltEnd.STORAGE_CHEST, base.beltEnd) },
+            { assertTrue(base.spaceAgeCaptured) },
+            {
+                assertEquals(
+                    FactoryConfig(false).defaults,
+                    FactoryConfig(false).resolveStored(base.factories),
+                )
+            },
+            {
+                assertEquals(
+                    FactoryConfig(true, Surface.FULGORA).defaults,
+                    FactoryConfig(true, Surface.FULGORA).resolveStored(base.factories),
+                )
+            },
+            { assertEquals(baseLogistics.defaultBelt, baseLogistics.belt(baseUrl)) },
+            { assertEquals(baseLogistics.defaultInserter, baseLogistics.inserter(baseUrl)) },
+        )
+    }
+
+    @Test
+    fun anAllOffSpaceAgeSelectionStaysCapturedWhenSpaceAgeTurnsOff() {
+        val allOffSingles = FactoryConfig.storedDefaults(true) - FactoryConfig(true).singles
+        val encoded = FactoryConfig.encodeStored(allOffSingles) + SelectionFlag.SPACE_AGE.code
+        val base =
+            selectionFromUrl(
+                selectionString(selectionFromUrl(encoded).copy(spaceAge = false)),
+            )
+
+        assertAll(
+            { assertEquals("S", encoded) },
+            { assertFalse(base.spaceAge) },
+            { assertTrue(base.spaceAgeCaptured) },
+            { assertEquals(allOffSingles, base.factories) },
+        )
+    }
+
+    @Test
+    fun aFreshBaseSelectionIsNotCapturedAndSeedsSpaceAgeDefaultsWhenEnabled() {
+        val fresh = selectionFromUrl(EMPTY_SELECTION)
+
+        assertAll(
+            { assertFalse(fresh.spaceAgeCaptured) },
+            {
+                assertEquals(
+                    FactoryConfig.storedDefaults(true),
+                    FactoryConfig(true).addDefaultSingles(fresh.factories),
+                )
+            },
+        )
+    }
 }

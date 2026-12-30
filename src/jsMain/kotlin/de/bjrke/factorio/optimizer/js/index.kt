@@ -20,13 +20,10 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.factorio.optimizer.common.game.prototype.validIntermediateLimit
 import de.bjrke.factorio.optimizer.common.game.selection.EMPTY_SELECTION
 import de.bjrke.factorio.optimizer.common.game.selection.Selection
-import de.bjrke.factorio.optimizer.common.game.selection.beltEndFromSelection
 import de.bjrke.factorio.optimizer.common.game.selection.excludedMaterialsFromUrl
 import de.bjrke.factorio.optimizer.common.game.selection.excludedMaterialsToUrl
-import de.bjrke.factorio.optimizer.common.game.selection.fullBeltIn
+import de.bjrke.factorio.optimizer.common.game.selection.selectionFromUrl
 import de.bjrke.factorio.optimizer.common.game.selection.selectionString
-import de.bjrke.factorio.optimizer.common.game.selection.spaceAgeIn
-import de.bjrke.factorio.optimizer.common.game.selection.surfaceFromUrl
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
 import de.bjrke.factorio.optimizer.common.optimize.Optimizer
 import de.bjrke.factorio.optimizer.js.component.appFooter
@@ -95,11 +92,14 @@ class FactorioOptimizerProps {
 
     var normalizeTarget = normalizeTargetFromUrl(params[ParamName("normalizeTarget")])
     private val selection = params[ParamName("selection")]
-    var spaceAgeEnabled = spaceAgeIn(selection)
-    var surface =
-        if (spaceAgeEnabled) surfaceFromUrl(selection) ?: Surface.NAUVIS else Surface.NAUVIS
+    private val stored = selectionFromUrl(selection)
+    var spaceAgeEnabled = stored.spaceAge
+    var spaceAgeCaptured = stored.spaceAgeCaptured
+    var storedSurface = stored.surface
+    val surface = if (spaceAgeEnabled) storedSurface else Surface.NAUVIS
     val factoryConfig = FactoryConfig(spaceAgeEnabled, surface)
-    var factories = factoryConfig.fromUrl(selection)
+    var storedFactories = stored.factories
+    val factories = factoryConfig.resolveStored(storedFactories)
     var intermediateLimit = validIntermediateLimit(params[ParamName("intermediates")])
 
     val parsedRecipes = RecipeLoader.forSurface(spaceAgeEnabled, surface)
@@ -126,12 +126,20 @@ class FactorioOptimizerProps {
     val optimizationResult: OptimizationResult = optimizer[target]
 
     val logisticsConfig = LogisticsConfig(parsedRecipes.logistics, spaceAgeEnabled)
-    var belt = logisticsConfig.belt(selection)
-    var inserter = logisticsConfig.inserter(selection)
-    var beltLanes = logisticsConfig.beltLanes(fullBeltIn(selection))
-    var beltEnd = beltEndFromSelection(selection, surface)
-    var beltStack = logisticsConfig.beltStack(params[ParamName("beltStack")], inserter)
-    var inserterStack = logisticsConfig.inserterStack(params[ParamName("inserterStack")], inserter)
+    var storedBelt = stored.belt ?: logisticsConfig.defaultBelt
+    val belt =
+        storedBelt.takeIf { it in logisticsConfig.availableBelts } ?: logisticsConfig.defaultBelt
+    var storedInserter = stored.inserter ?: logisticsConfig.defaultInserter
+    val inserter =
+        storedInserter.takeIf { it in logisticsConfig.availableInserters }
+            ?: logisticsConfig.defaultInserter
+    var beltLanes = logisticsConfig.beltLanes(stored.fullBelt)
+    var storedBeltEnd = stored.beltEnd
+    val beltEnd = storedBeltEnd.takeIf { it.allowedOn(surface) } ?: BeltEnd.CONSTANT_COMBINATOR
+    var storedBeltStack = params[ParamName("beltStack")]?.toIntOrNull()
+    val beltStack = logisticsConfig.beltStack(storedBeltStack?.toString(), inserter)
+    var storedInserterStack = params[ParamName("inserterStack")]?.toIntOrNull()
+    val inserterStack = logisticsConfig.inserterStack(storedInserterStack?.toString(), inserter)
     val logistics =
         LogisticsCalculator(
             parsedRecipes.logistics,
@@ -152,21 +160,23 @@ class FactorioOptimizerProps {
         val encodedSelection =
             selectionString(
                 Selection(
-                    factories,
+                    storedFactories,
                     spaceAgeEnabled,
-                    surface,
+                    storedSurface,
                     fullBelt = beltLanes == BeltTier.MAX_LANES,
-                    belt,
-                    inserter,
-                    // a real chest marker needs ground; keep the space-platform URL honest
-                    beltEnd =
-                        beltEnd.takeIf { it.allowedOn(surface) } ?: BeltEnd.CONSTANT_COMBINATOR,
+                    storedBelt,
+                    storedInserter,
+                    storedBeltEnd,
+                    spaceAgeCaptured,
                 ),
             )
         // the segment is never empty so the route always matches; '-' marks the all-defaults choice
         val selectionSegment = encodedSelection.ifEmpty { EMPTY_SELECTION }
+        val selectedBeltStack = storedBeltStack ?: beltStack
+        val selectedInserterStack = storedInserterStack ?: inserterStack
         return "/${normalizeTargetToUrl(normalizeTarget)}/${target.name}/$selectionSegment" +
-            "/$beltStack/$inserterStack/$intermediateLimit/${excludedMaterialsToUrl(excludedMaterials)}"
+            "/$selectedBeltStack/$selectedInserterStack/$intermediateLimit/" +
+            excludedMaterialsToUrl(excludedMaterials)
     }
 
     /**
