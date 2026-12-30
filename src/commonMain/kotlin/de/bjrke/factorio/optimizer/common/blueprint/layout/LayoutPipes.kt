@@ -3,6 +3,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.layout
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
+import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.core.model.neighbors
 
@@ -20,10 +21,17 @@ internal fun Plumbing.joinsAt(tile: Coordinate): Boolean =
  * (`LayoutPlacer.pipeAllowed` in `blueprint/placing/plumbing/FluidRouting.kt` checks `isReserved`).
  */
 internal fun LayoutPlacer.touchesForeign(tile: Coordinate, material: Material): Boolean =
-    tile.neighbors.any { neighbor ->
-        val plumbing = entityAt(neighbor) as? Plumbing ?: return@any false
-        plumbing.material != material && plumbing.joinsAt(tile)
-    }
+    tile.neighbors.any { neighbor -> touchesForeignAt(tile, neighbor, material) }
+
+/** Whether a foreign plumbing at [side] joins [tile]. */
+internal fun LayoutPlacer.touchesForeignAt(
+    tile: Coordinate,
+    side: Coordinate,
+    material: Material,
+): Boolean {
+    val plumbing = entityAt(side) as? Plumbing ?: return false
+    return plumbing.material != material && plumbing.joinsAt(tile)
+}
 
 /**
  * Whether a pipe of [fluid] may sit at [coordinate]: the tile is free and no pipe beside it carries
@@ -33,3 +41,10 @@ internal fun LayoutPlacer.touchesForeign(tile: Coordinate, material: Material): 
  */
 internal fun LayoutPlacer.canPlacePipes(coordinate: Coordinate, fluid: Material) =
     isFree(coordinate) && !touchesForeign(coordinate, fluid)
+
+/** Whether a pipe-to-ground end with [mouth] may sit at [coordinate] carrying [fluid]. */
+internal fun LayoutPlacer.canPlacePipeEnd(
+    coordinate: Coordinate,
+    fluid: Material,
+    mouth: Direction,
+) = isFree(coordinate) && !touchesForeignAt(coordinate, coordinate + mouth.step, fluid)

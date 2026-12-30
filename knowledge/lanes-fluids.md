@@ -170,6 +170,9 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   run's travel direction.** The wire direction flips only the input end (`Io.INPUT`). The internal
   convention is "store both ends with the run's travel direction". Check the encoded JSON
   (`--json`: `0` N, `4` E, `8` S, `12` W).
+- **An adjacent link is a pair of pipe-to-ground ends, not a plain pipe.** `tunnelPlan` makes a
+  zero-length link a single surface tile and a distance-1 link a one-step run; only a plain pipe
+  joins on every side. A run-end guard checks its mouth side, never its closed sides.
 - **There is no free row between the input belts and the machines.** The lane belongs two rows
   beyond the outermost belt, with a junction pipe above every port joined by horizontal
   pipe-to-ground runs. Do not replace those runs with surface pipes.

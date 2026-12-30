@@ -86,7 +86,8 @@ internal class TunnelPlan(
 /**
  * Plans a link between [from] and [to] with the longest runs [material]'s tier allows. Neighbouring
  * runs meet end to end: a pipe-to-ground may surface into the next entrance, and so may an
- * underground belt as long as the output faces the input. A one-tile link is a single surface tile.
+ * underground belt as long as the output faces the input. A zero-length link is a single surface
+ * tile; adjacent ends are a one-step run.
  *
  * Both tiles must share a row or a column, and [to] must lie in the travel direction from [from]; a
  * further tile is unresolvable because the runs only step along one axis.

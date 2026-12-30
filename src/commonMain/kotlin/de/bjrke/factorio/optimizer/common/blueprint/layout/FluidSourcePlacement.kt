@@ -40,9 +40,9 @@ internal fun LayoutPlacer.removeFluidSource(beltEnd: BeltEnd, end: Coordinate) {
 /**
  * Places a drain's straight underground run from [start] to the shared output column at
  * [feedColumn], and its marker block one tile east of the column, so the block starts on the column
- * the solid connector's strip starts on. Returns false without placing anything when one of the
- * run's surface ends is taken, or when a one-tile link's plain pipe would touch another fluid; the
- * caller then routes the drain around the obstacle.
+ * the solid connector's strip starts on. Returns false without placing anything when a run end is
+ * taken, when a run end's mouth would touch another fluid, or when a zero-length link's plain pipe
+ * would touch another fluid; the caller then routes the drain around the obstacle.
  *
  * A side port's [start] is the port itself: the tunnel's first end sits on the machine's pipe
  * connection with its mouth toward the machine, like a lane shaft's bottom end, so the row beside
@@ -59,10 +59,16 @@ internal fun LayoutPlacer.placeFluidOutlet(
     val feed = Coordinate(feedColumn, start.y)
     val plan = tunnelPlan(fluid, start, feed)
     // a pipe-to-ground end only joins on its mouth, so a foreign pipe beside its closed side is
-    // fine; the run ends need only a free tile
-    if (!plan.runs.all { (from, to) -> isFree(from) && isFree(to) }) return false
-    // a one-tile link is a plain pipe, which joins on every side, so it also needs the
-    // foreign-fluid check
+    // fine, but the mouth side must not touch another fluid
+    if (
+        !plan.runs.all { (from, to) ->
+            canPlacePipeEnd(from, fluid, plan.direction.opposite()) &&
+                canPlacePipeEnd(to, fluid, plan.direction)
+        }
+    ) {
+        return false
+    }
+    // a zero-length link is a plain pipe, which joins on every side
     if (!plan.surface.all { canPlacePipes(it, fluid) }) return false
     placeTunnelPlan(plan)
     placeFluidSource(beltEnd, feed.east(beltEnd.fluidMarkerWidth), fluid, Io.OUTPUT)

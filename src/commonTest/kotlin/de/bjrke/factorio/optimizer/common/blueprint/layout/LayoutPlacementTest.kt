@@ -136,6 +136,61 @@ class LayoutPlacementTest : BaseGameCtxTest() {
         assertNull(placer.entityAt(Coordinate(4, 0)))
     }
 
+    /**
+     * An adjacent outlet link is a pair of pipe-to-ground ends; each end joins only on its mouth,
+     * so a foreign fluid at either mouth would merge and must make placement fail without placing.
+     */
+    @Test
+    fun anAdjacentOutletRunDoesNotMergeAForeignFluidAtEitherEnd() =
+        assertTableOf(
+            Triple(Coordinate(3, 0), Direction.EAST, "input"),
+            Triple(Coordinate(6, 0), Direction.WEST, "output"),
+        ) { (foreignTile, foreignDirection, end) ->
+            val placer = testPlacer()
+            placer.placeEnd(heavyOil, foreignTile, foreignDirection, Io.OUTPUT)
+
+            val placed =
+                placer.placeFluidOutlet(
+                    Coordinate(4, 0),
+                    5,
+                    BeltEnd.CONSTANT_COMBINATOR,
+                    water,
+                )
+
+            assertAll(
+                { assertFalse(placed, "the $end mouth merged with the foreign fluid") },
+                { assertNull(placer.entityAt(Coordinate(4, 0))) },
+                { assertNull(placer.entityAt(Coordinate(5, 0))) },
+                { assertNull(placer.entityAt(Coordinate(7, 0))) },
+            )
+        }
+
+    /**
+     * A pipe-to-ground end only joins on its mouth, so a foreign pipe beside its closed side is
+     * fine even on an adjacent outlet link.
+     */
+    @Test
+    fun anAdjacentOutletRunMayStandBesideAForeignClosedSide() {
+        val placer = testPlacer()
+        placer.placeInfinityPipeSink(Coordinate(3, 1), heavyOil)
+        placer.placePipe(Coordinate(4, 1), heavyOil)
+        placer.placePipe(Coordinate(5, 1), heavyOil)
+
+        assertAll(
+            {
+                assertTrue(
+                    placer.placeFluidOutlet(
+                        Coordinate(4, 0),
+                        5,
+                        BeltEnd.CONSTANT_COMBINATOR,
+                        water,
+                    ),
+                )
+            },
+            { assertEquals(emptyList(), validateLayout(placer.placed)) },
+        )
+    }
+
     @Test
     fun aRealFluidSourceBuildsWestFromItsEnd() {
         val placer = testPlacer()
