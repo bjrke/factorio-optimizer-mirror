@@ -70,8 +70,10 @@ dumps, icons and preview sprites. The sprites run after the dumps they read.
   run `./gradlew dumpPrototypes` first when the dumps are missing. 2.1.25 resolves
   64 entities into 237 variants (382 PNGs) of about 8 MB in a couple of minutes,
   because a machine with direction art bakes all four facings and their mirrors.
-  An entity or variant the bake cannot read is warned about and skipped, and the
-  preview keeps that entity's icon. Do not hand-edit the PNGs or `catalog.json`.
+  An entity or variant the bake cannot read is warned about and skipped; the
+  preview draws no picture for a missing placement, and `SpriteCatalogCoverageTest`
+  fails when the committed catalog does not cover every entity the layout emits.
+  Do not hand-edit the PNGs or `catalog.json`.
 
 ## Profiling
 

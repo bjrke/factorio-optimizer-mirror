@@ -14,6 +14,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Signal
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
+import de.bjrke.factorio.optimizer.common.blueprint.preview.SpriteCatalog
 import de.bjrke.factorio.optimizer.common.blueprint.printing.model.Blueprint
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Coordinate
@@ -73,7 +74,7 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
             blueprintView.create {
                 blueprint = Blueprint("test", entities = entities.toList())
                 issues = emptyList()
-                catalog = null
+                catalog = SpriteCatalog(emptyMap())
                 this.flowVisible = flowVisible
             },
         )

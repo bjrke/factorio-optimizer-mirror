@@ -5,31 +5,25 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.BeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.ChestEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InfinityChestEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InfinityPipeEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InfinitySettings
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InserterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LaneLoad
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LoaderEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MachineEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MarkerEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PipeToGroundEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PoleEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.RequestFilter
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Signal
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlanResult
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedRow
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.PlannedSource
+import de.bjrke.factorio.optimizer.common.blueprint.preview.SpriteCatalog
 import de.bjrke.factorio.optimizer.common.blueprint.printing.model.Blueprint
 import de.bjrke.factorio.optimizer.common.blueprint.rowLayout
 import de.bjrke.factorio.optimizer.common.core.model.Area
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
-import de.bjrke.factorio.optimizer.common.core.model.Io.INPUT
-import de.bjrke.factorio.optimizer.common.core.model.Io.OUTPUT
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.factorio.optimizer.common.fixtures.GameCtxTestMixin
 import de.bjrke.factorio.optimizer.common.fixtures.calculator
@@ -39,7 +33,6 @@ import de.bjrke.factorio.optimizer.common.fixtures.ironGearWheelRecipe
 import de.bjrke.factorio.optimizer.common.fixtures.ironPlate
 import de.bjrke.factorio.optimizer.common.fixtures.optimizationResult
 import de.bjrke.factorio.optimizer.common.fixtures.production
-import de.bjrke.factorio.optimizer.common.fixtures.water
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.test.ComponentTest
 import de.bjrke.test.RenderResult
@@ -104,12 +97,15 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
             blueprintView.create {
                 blueprint = Blueprint("test", entities = entities.toList())
                 issues = layoutIssues
+                catalog = SpriteCatalog(emptyMap())
             },
         )
 
-    /** The image of [name]; its title is the entity's hover text, so it is queried by `alt`. */
     private fun RenderResult.image(name: String): Element? =
         container.querySelector("img[alt=\"$name\"]")
+
+    private fun RenderResult.entityTitle(entity: LayoutEntity): String? =
+        container.querySelector("div[title^=\"#1 ${entity.name}\"]")?.getAttribute("title")
 
     /** The red layout-issue boxes drawn over the tiles, in render order. */
     private fun RenderResult.issues(): List<Element> {
@@ -117,9 +113,6 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
         val nodes = container.querySelectorAll("div[title]:not([title^=\"#\"])")
         return (0 until nodes.length).mapNotNull { nodes.item(it) }
     }
-
-    private fun computedTransform(element: Element?) =
-        js("(function (el) { return getComputedStyle(el).transform; })")(element)
 
     private fun computedLeft(element: Element?) =
         js("(function (el) { return getComputedStyle(el).left; })")(element)
@@ -132,116 +125,6 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
 
     private fun computedBackground(element: Element?) =
         js("(function (el) { return getComputedStyle(el).backgroundColor; })")(element)
-
-    @Test
-    fun displayRotationTurnsEachDirectionalIconToItsBlueprintDirection() =
-        assertTableOf(
-            LoaderEntity(Area(0, 0, 2, 1), "fast-loader", ironPlate, OUTPUT, EAST) to 90,
-            SplitterEntity(Area(0, 0, 1, 2), "fast-splitter", ironPlate, EAST) to 180,
-            UndergroundBeltEntity(
-                Area(0, 0, 1, 1),
-                "fast-underground-belt",
-                ironPlate,
-                EAST,
-                INPUT,
-            ) to 0,
-            UndergroundBeltEntity(
-                Area(0, 0, 1, 1),
-                "fast-underground-belt",
-                ironPlate,
-                EAST,
-                OUTPUT,
-            ) to 180,
-            BeltEntity(Area(0, 0, 1, 1), "express-transport-belt", ironPlate, Direction.NORTH) to
-                270,
-            PipeToGroundEntity(Area(0, 0, 1, 1), "pipe-to-ground", water, EAST, INPUT) to 180,
-            PipeToGroundEntity(Area(0, 0, 1, 1), "pipe-to-ground", water, EAST, OUTPUT) to 0,
-        ) { (entity, expected) ->
-            assertEquals(expected, blueprintDisplayRotation(entity))
-        }
-
-    @Test
-    fun aNonDirectionalEntityKeepsItsIconUpright() =
-        assertTableOf(
-            ChestEntity(Area(0, 0, 1, 1), "steel-chest"),
-            PoleEntity(Area(0, 0, 1, 1), "medium-electric-pole"),
-            MarkerEntity(Area(0, 0, 1, 1), "constant-combinator", Signal(ironPlate)),
-            InfinityChestEntity(
-                Area(0, 0, 1, 1),
-                "infinity-chest",
-                InfinitySettings(item = ironPlate),
-            ),
-        ) { entity ->
-            assertEquals("none", computedTransform(renderView(entity).image(entity.name)))
-        }
-
-    /** An infinity pipe has no icon asset, so pin its rotation without rendering it. */
-    @Test
-    fun anInfinityPipeKeepsItsIconUpright() =
-        assertEquals(
-            0,
-            blueprintDisplayRotation(
-                InfinityPipeEntity(Area(0, 0, 1, 1), "infinity-pipe", water),
-            ),
-        )
-
-    @Test
-    fun aLoaderIsRotatedClockwiseAndStretchedToItsFootprint() {
-        val result =
-            renderView(LoaderEntity(Area(0, 0, 2, 1), "fast-loader", ironPlate, OUTPUT, EAST))
-
-        val loader = assertNotNull(result.image("fast-loader"))
-        assertAll(
-            { assertEquals("matrix(0, 1, -1, 0, 0, 0)", computedTransform(loader)) },
-            // the quarter turn swaps the box, so the rotated icon still fills the 2x1 area
-            { assertEquals("24", loader.getAttribute("width")) },
-            { assertEquals("48", loader.getAttribute("height")) },
-        )
-    }
-
-    @Test
-    fun aSplitterPointsOppositeAndFillsItsFootprint() {
-        val result = renderView(SplitterEntity(Area(0, 0, 1, 2), "fast-splitter", ironPlate, EAST))
-        val splitter = assertNotNull(result.image("fast-splitter"))
-        assertAll(
-            { assertEquals("matrix(-1, 0, 0, -1, 0, 0)", computedTransform(splitter)) },
-            { assertEquals("24", splitter.getAttribute("width")) },
-            { assertEquals("48", splitter.getAttribute("height")) },
-        )
-    }
-
-    @Test
-    fun undergroundBeltExitsPointOppositeWhereInputsDoNot() =
-        assertTableOf(
-            INPUT to "none",
-            OUTPUT to "matrix(-1, 0, 0, -1, 0, 0)",
-        ) { (io, expected) ->
-            val result =
-                renderView(
-                    UndergroundBeltEntity(
-                        Area(0, 0, 1, 1),
-                        "fast-underground-belt",
-                        ironPlate,
-                        EAST,
-                        io,
-                    ),
-                )
-            assertEquals(expected, computedTransform(result.image("fast-underground-belt")))
-        }
-
-    @Test
-    fun aNonSquareMachineStretchesToItsFootprint() {
-        val result =
-            renderView(
-                MachineEntity(Factory.RECYCLER, Area(0, 0, 4, 2), "iron-gear-wheel"),
-            )
-
-        val recycler = assertNotNull(result.image("recycler"))
-        assertAll(
-            { assertEquals("96", recycler.getAttribute("width")) },
-            { assertEquals("48", recycler.getAttribute("height")) },
-        )
-    }
 
     @Test
     fun recipesAndMaterialsAreShownCentredOnTheirEntity() {
@@ -345,7 +228,7 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
         ) { (entity, expected) ->
             assertEquals(
                 expected.joinToString("\n"),
-                renderView(entity).image(entity.name)?.getAttribute("title"),
+                renderView(entity).entityTitle(entity),
             )
         }
 
@@ -387,7 +270,7 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
         ) { (entity, expected) ->
             assertEquals(
                 expected.joinToString("\n"),
-                renderView(entity).image(entity.name)?.getAttribute("title"),
+                renderView(entity).entityTitle(entity),
             )
         }
 

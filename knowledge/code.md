@@ -177,8 +177,8 @@ CLI (JVM) from one shared core.
   because `Icon` falls back to its own label and an icon that covers the tile
   shadows any title on its container. `BlueprintExport.kt` draws the baked sprites
   from `src/jsMain/resources/sprites/` (`SpriteAssets.kt` imports `catalog.json` as
-  an `asset/source` string) and keeps the icon path for every entity the bake
-  skipped.
+  an `asset/source` string); an entity without a baked placement draws no picture,
+  and `SpriteCatalogCoverageTest` guards that the catalog covers every layout entity.
 - `src/jvmMain` — CLI entry `jvm/CliOptimizer.kt`, argument parsing
   `jvm/CliArgsParser.kt`/`CliOptionValues.kt`/`CliArguments.kt`/`CliUsageException.kt`;
   `jvm/common/game/production/loadRecipe.kt` loads recipes from a classpath

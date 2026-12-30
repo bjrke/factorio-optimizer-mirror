@@ -60,9 +60,9 @@ The bake reads this repo's own prototype dumps and the same Steam install, so th
 frame metadata always matches the art.
 
 **Guardrail.** The variant keys in `blueprint/preview` are the only contract between the bake
-and the view: a new entity kind or art shape gets a bake entry, otherwise it falls back to its
-icon. Never hand-write a sprite, never guess at a sheet at runtime, and never bake a
-`draw_as_shadow` layer into the entity's picture.
+and the view: a new entity kind or art shape gets a bake entry; the preview draws no picture
+without one, and the catalog-coverage test fails. Never hand-write a sprite, never guess at a
+sheet at runtime, and never bake a `draw_as_shadow` layer into the entity's picture.
 
 **See.** `blueprint/preview/SpriteVariant.kt`, `blueprint/preview/SpritePlacement.kt`,
 `buildSrc/.../spriteResolver.kt`, `updateSprites`.

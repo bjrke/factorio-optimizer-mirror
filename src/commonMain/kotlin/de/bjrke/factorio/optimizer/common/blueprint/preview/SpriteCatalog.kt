@@ -42,14 +42,4 @@ class SpriteCatalog(private val entities: Map<String, Map<String, SpriteEntry>>)
 
     /** The entry baked for exactly this [name] and [variant], or null when the bake has none. */
     fun entry(name: String, variant: String): SpriteEntry? = entities[name]?.get(variant)
-
-    /**
-     * Whether the bake produced no sprite at all, which only happens before a catalog is loaded.
-     */
-    fun isEmpty() = entities.isEmpty()
-
-    companion object {
-
-        val EMPTY = SpriteCatalog(emptyMap())
-    }
 }

@@ -14,7 +14,8 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 fun parseSpriteCatalog(json: String): SpriteCatalog {
     val entities =
-        Json.parseToJsonElement(json).jsonObject[ENTITIES]?.jsonObject ?: return SpriteCatalog.EMPTY
+        Json.parseToJsonElement(json).jsonObject[ENTITIES]?.jsonObject
+            ?: return SpriteCatalog(emptyMap())
     return SpriteCatalog(
         entities.mapValues { (_, variants) ->
             variants.jsonObject.mapValues { (_, entry) -> entry.jsonObject.toEntry() }

@@ -22,7 +22,8 @@ import de.bjrke.factorio.optimizer.common.core.model.Io
  * The catalog variant that draws this entity with its [neighbours].
  *
  * The keys are the contract between the preview and the bake:
- * - `default` is one picture with no connections: a chest, a pole, a combinator, an icon fallback.
+ * - `default` is one picture with no connections: a chest, a pole, a combinator, an undirected
+ *   machine.
  * - `<direction>` is art that faces that way, and a mirrored machine or inserter adds `-m`. The
  *   bake may keep only the `n` pose; [placement] then rotates it.
  * - `n-in`, `n-out` and so on is an underground belt's or loader's end, which the game draws

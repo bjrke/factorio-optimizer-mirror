@@ -32,7 +32,7 @@ import web.dom.Element
 /** The preview's baked-sprite path: placement, rotation fallback and the shadow pass. */
 class BlueprintSpriteTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest() {
 
-    private fun renderView(vararg entities: LayoutEntity, catalog: SpriteCatalog?) =
+    private fun renderView(vararg entities: LayoutEntity, catalog: SpriteCatalog) =
         render(
             blueprintView.create {
                 blueprint = Blueprint("test", entities = entities.toList())
@@ -83,6 +83,20 @@ class BlueprintSpriteTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
 
     private fun catalogOf(name: String, vararg variants: Pair<String, SpriteEntry>) =
         SpriteCatalog(mapOf(name to variants.toMap()))
+
+    @Test
+    fun anEntityWithoutABakedPictureDrawsNoIconFallback() {
+        val result =
+            renderView(
+                ChestEntity(areaTile(0, 0), "wooden-chest"),
+                catalog = SpriteCatalog(emptyMap()),
+            )
+
+        assertAll(
+            { assertNull(result.image("wooden-chest")) },
+            { assertNotNull(result.footprint("#1 wooden-chest")) },
+        )
+    }
 
     @Test
     fun aBakedSpriteReplacesTheEntityIcon() {

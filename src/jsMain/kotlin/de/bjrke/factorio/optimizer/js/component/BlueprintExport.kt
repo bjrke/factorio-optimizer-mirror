@@ -10,12 +10,8 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PowerPole
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.InfinityChestEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LoaderEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MachineEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MarkerEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
-import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.facingDirection
 import de.bjrke.factorio.optimizer.common.blueprint.planning.blueprintPlan
 import de.bjrke.factorio.optimizer.common.blueprint.planning.plan.BlueprintPlanResult
 import de.bjrke.factorio.optimizer.common.blueprint.preview.SpriteCatalog
@@ -29,8 +25,6 @@ import de.bjrke.factorio.optimizer.common.blueprint.printing.model.Blueprint
 import de.bjrke.factorio.optimizer.common.blueprint.printing.output.blueprintString
 import de.bjrke.factorio.optimizer.common.blueprint.rowLayout
 import de.bjrke.factorio.optimizer.common.core.model.Area
-import de.bjrke.factorio.optimizer.common.core.model.Direction
-import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.boundingBox
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
@@ -63,33 +57,6 @@ import web.html.InputType
 import web.html.checkbox
 
 private const val TILE = 24.0
-
-/** Turns an entity's direction into the clockwise rotation its icon needs; icons face east. */
-private fun rotationDegrees(direction: Direction) =
-    when (direction) {
-        Direction.NORTH -> 270
-        Direction.EAST -> 0
-        Direction.SOUTH -> 90
-        Direction.WEST -> 180
-    }
-
-/**
- * The clockwise rotation the entity's icon needs on screen. Most icons face east, but a loader's
- * arrow points north and a splitter's arrows point west; an underground exit opens the other way
- * than the belt it feeds. The blueprint itself is never changed, only the preview.
- */
-internal fun blueprintDisplayRotation(entity: LayoutEntity): Int {
-    if (entity is MachineEntity) return 0
-    val direction = entity.facingDirection ?: return 0
-    val extra =
-        when (entity) {
-            is LoaderEntity -> 90
-            is SplitterEntity -> 180
-            is UndergroundBeltEntity -> if (entity.io == Io.OUTPUT) 180 else 0
-            else -> 0
-        }
-    return (rotationDegrees(direction) + extra) % 360
-}
 
 /** The recipe or material signal an entity displays, or null when it shows nothing. */
 internal fun blueprintOverlay(entity: LayoutEntity): String? =
@@ -131,11 +98,8 @@ external interface BlueprintViewProps : Props {
     var blueprint: Blueprint
     var issues: List<LayoutIssue>
 
-    /**
-     * The baked pictures to draw, or null to draw the entity icons. The panel passes the loaded
-     * catalog; the tests and a build that has not run `updateSprites` yet leave it null.
-     */
-    var catalog: SpriteCatalog?
+    /** The baked pictures to draw; an entity without a placement draws no picture. */
+    var catalog: SpriteCatalog
 
     /** Null keeps the default-on overlay for callers that do not expose the panel's toggle. */
     var flowVisible: Boolean?
@@ -188,11 +152,11 @@ private fun ChildrenBuilder.spriteImage(
  * Renders the blueprint as the game's own art inside an SVG, so the whole plan scales down to
  * whatever space the dialog offers. Each entity draws the picture the baked catalog has for it: the
  * exact variant when the layout's neighbours select one, an upright pose rotated to its facing
- * otherwise, and its icon when the bake has nothing. A recipe or material signal still sits centred
- * on top, and hovering an entity (or its signal) shows its [blueprintTitle], which is a native
- * tooltip because the picture covers the tile and the SVG scale would shrink any text drawn inside
- * it. Baked pictures ignore pointer events, so a transparent footprint box over the entity's area
- * carries the title and an overhanging sprite cannot steal a neighbour's hover.
+ * otherwise, and no picture when the bake has nothing. A recipe or material signal still sits
+ * centred on top, and hovering an entity (or its signal) shows its [blueprintTitle], which is a
+ * native tooltip because the picture covers the tile and the SVG scale would shrink any text drawn
+ * inside it. Baked pictures ignore pointer events, so a transparent footprint box over the entity's
+ * area carries the title and an overhanging sprite cannot steal a neighbour's hover.
  *
  * Shadows are drawn before every picture, not with the entity that casts them: a shadow belongs
  * under the neighbouring machine it falls on, and the bake keeps it as a separate image for that.
@@ -218,7 +182,7 @@ internal val blueprintView =
     FC<BlueprintViewProps>("blueprintView") { props ->
         val entities = props.blueprint.entities
         val issues = props.issues
-        val catalog = props.catalog ?: SpriteCatalog.EMPTY
+        val catalog = props.catalog
         val neighbours = entities.spriteNeighbours()
         val placements = entities.map { catalog.placement(it, neighbours) }
         val flow =
@@ -296,8 +260,7 @@ internal val blueprintView =
                         val cellWidth = cell.width * TILE
                         val cellHeight = cell.height * TILE
                         val entityTitle = blueprintTitle(index, entity)
-                        val placement = placements[index]
-                        if (placement != null) {
+                        placements[index]?.let { placement ->
                             spriteImage(
                                 entity = entity,
                                 ref = placement.entry.image,
@@ -307,48 +270,16 @@ internal val blueprintView =
                                 domKey = "sprite-$index",
                                 alt = entity.name,
                             )
-                            div {
-                                key = Key("footprint-$index")
-                                title = entityTitle
-                                css {
-                                    position = Position.absolute
-                                    left = ((cell.x - minX) * TILE).px
-                                    top = ((cell.y - minY) * TILE).px
-                                    width = cellWidth.px
-                                    height = cellHeight.px
-                                }
-                            }
-                            continue
                         }
-                        val iconRotation = blueprintDisplayRotation(entity)
-                        // a quarter turn swaps the icon's box, so the rotated icon still fills the
-                        // cell
-                        val quarterTurn = iconRotation % 180 != 0
-                        val iconWidth = if (quarterTurn) cellHeight else cellWidth
-                        val iconHeight = if (quarterTurn) cellWidth else cellHeight
                         div {
-                            key = Key(index.toString())
+                            key = Key("footprint-$index")
+                            title = entityTitle
                             css {
                                 position = Position.absolute
                                 left = ((cell.x - minX) * TILE).px
                                 top = ((cell.y - minY) * TILE).px
                                 width = cellWidth.px
                                 height = cellHeight.px
-                            }
-                            div {
-                                css {
-                                    position = Position.absolute
-                                    left = ((cellWidth - iconWidth) / 2).px
-                                    top = ((cellHeight - iconHeight) / 2).px
-                                    width = iconWidth.px
-                                    height = iconHeight.px
-                                }
-                                icon(entity.name) {
-                                    width = iconWidth
-                                    height = iconHeight
-                                    if (iconRotation != 0) rotation = iconRotation
-                                    title = entityTitle
-                                }
                             }
                         }
                     }

@@ -1,10 +1,8 @@
 package de.bjrke.factorio.optimizer.common.blueprint.preview
 
-import de.bjrke.test.assertAll
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class SpriteCatalogTest {
 
@@ -29,13 +27,6 @@ class SpriteCatalogTest {
     @Test
     fun aNameTheBakeSkippedHasNoEntry() =
         assertNull(catalog.entry("assembling-machine-3", DEFAULT_SPRITE_VARIANT))
-
-    @Test
-    fun anEmptyCatalogHasNoEntry() =
-        assertAll(
-            { assertTrue(SpriteCatalog.EMPTY.isEmpty()) },
-            { assertNull(SpriteCatalog.EMPTY.entry("pipe", "m5")) },
-        )
 
     @Test
     fun theBakedCatalogParsesItsImagesAndShadows() {
@@ -67,9 +58,9 @@ class SpriteCatalogTest {
     }
 
     @Test
-    fun aCatalogWithoutEntitiesIsEmpty() {
+    fun aCatalogWithoutEntitiesHasNoEntry() {
         val parsed = parseSpriteCatalog("""{"version": 1, "pixelsPerTile": 64}""")
 
-        assertTrue(parsed.isEmpty())
+        assertNull(parsed.entry("pipe", "m5"))
     }
 }
