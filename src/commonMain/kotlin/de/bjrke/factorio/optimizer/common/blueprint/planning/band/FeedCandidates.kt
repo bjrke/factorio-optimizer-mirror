@@ -3,9 +3,6 @@ package de.bjrke.factorio.optimizer.common.blueprint.planning.band
 import de.bjrke.factorio.optimizer.common.model.IndexSet
 import de.bjrke.factorio.optimizer.common.util.MinHeap
 
-// Maximal grouping for direct feed: a group keeps growing while an arrangement exists, merging
-// groups that meet and staying inside the machine budget.
-
 /**
  * Grows groups maximally and returns the best arrangement of every finished group. A seed grows by
  * adding the best adjacent link that still arranges, retries links after every growth and tries a
@@ -13,7 +10,7 @@ import de.bjrke.factorio.optimizer.common.util.MinHeap
  * too many belts, because adding a producer can internalize an ingredient and bring the row back
  * under the limit; only the finished group is filtered. A seed whose group never fits is dropped
  * and its links return to the pool, so another seed can still use them. Groups that meet later are
- * merged when the merged group arranges and fits.
+ * merged when the merged group arranges and fits. A production belongs to exactly one band.
  *
  * A link of a material in [BandPolicy.forcedMaterials] sorts ahead of the score order, so an output
  * whose belt lane is too small is direct-fed first. Forcing only changes the seed order: a forced
@@ -129,9 +126,9 @@ private tailrec fun DirectFeedContext.growGroup(
             .drainAll()
 
     for (candidate in adjacent) {
-        // a production belongs to exactly one row: never grow into a group another seed assigned
-        if (candidate.productions().any { it.index in assigned && it.index !in groupNodes })
-            continue
+        val assignedToAnotherBand =
+            candidate.productions().any { it.index in assigned && it.index !in groupNodes }
+        if (assignedToAnotherBand) continue
         if (!mayGrow(group, candidate)) continue
         if (arranged(group + candidate) != null) {
             group += candidate

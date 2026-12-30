@@ -151,11 +151,13 @@ private fun buildBands(bandPlans: List<BandPlan>) = bandPlans.map { plan ->
     )
 }
 
-// machines a band builds whose products still leave it over a belt, i.e. the band's output as
-// opposed to a link that is inserted machine to machine; those already supply the belted
-// consumers. Each solid result has its own belt unless the band links that material, so a
-// multi-solid producer can internalize one product while another leaves on a belt. A material a
-// band links cannot be exported by its row; the belted row must still cover the outside consumers.
+/**
+ * Machines a band builds whose products still leave it over a belt, i.e. the band's output as
+ * opposed to a link that is inserted machine to machine; those already supply the belted consumers.
+ * Each solid result has its own belt unless the band links that material, so a multi-solid producer
+ * can internalize one product while another leaves on a belt. A material a band links cannot be
+ * exported by its row; the belted row must still cover the outside consumers.
+ */
 private fun onBeltOf(bandPlans: List<BandPlan>) =
     buildMap<Pair<RecipeIndex, Material>, Int> {
         for (plan in bandPlans) {

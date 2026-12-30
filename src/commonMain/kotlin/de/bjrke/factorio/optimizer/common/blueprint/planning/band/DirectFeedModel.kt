@@ -19,11 +19,6 @@ import de.bjrke.factorio.optimizer.common.model.SparseProductionMap
 import de.bjrke.factorio.optimizer.common.util.EPSILON
 import kotlin.math.max
 
-// The machine-rate arithmetic that decides how attractive a feed link is, and the band model the
-// search builds on. Actual feasibility is decided by the window's plan-rate flow, not by a fixed
-// per-machine ratio: overfeed is allowed, underfeed is not, and a worse ratio may still work when a
-// repeated window builds more copies.
-
 /** Upper bound on the machines of one direct-feed band, so a band cannot run away. */
 const val GROUP_MAX_MACHINES = 10
 
@@ -49,14 +44,20 @@ internal const val UNDERFEED_PENALTY = 3.0
 /** How much an overfed pattern costs against an exact ratio; overfeed is allowed. */
 internal const val OVERFEED_PENALTY = 0.5
 
+/** The producer-to-consumer machine ratio `producer:consumer` of one scoring cycle. */
+internal data class CycleRatio(val producer: Int, val consumer: Int)
+
+/** A preferred small cycle for a link ratio and the score [penalty] of using it. */
+internal data class CycleFit(val machines: CycleRatio?, val penalty: Double)
+
 /**
  * The preferred small cycle `p:q` (producer machines per consumer machine) for [ratio], and the
  * cost of using it. A ratio below the pattern is underfed and costs more than an overfed one, but
  * neither is a hard rejection: the window's plan-rate flow decides whether it can be built.
  */
-internal fun cycleFit(ratio: Double): Pair<Pair<Int, Int>?, Double> {
-    if (ratio <= 0.0) return null to Double.MAX_VALUE
-    var best: Pair<Int, Int>? = null
+internal fun cycleFit(ratio: Double): CycleFit {
+    if (ratio <= 0.0) return CycleFit(null, Double.MAX_VALUE)
+    var best: CycleRatio? = null
     var bestPenalty = Double.MAX_VALUE
     for (sum in 2..MAX_RATIO_MACHINES) {
         for (p in 1 until sum) {
@@ -66,19 +67,19 @@ internal fun cycleFit(ratio: Double): Pair<Pair<Int, Int>?, Double> {
             val over = max(0.0, value - ratio) / ratio
             val penalty = under * UNDERFEED_PENALTY + over * OVERFEED_PENALTY
             if (penalty < bestPenalty - FEED_EPSILON) {
-                best = p to q
+                best = CycleRatio(p, q)
                 bestPenalty = penalty
             }
         }
     }
-    return best to bestPenalty
+    return CycleFit(best, bestPenalty)
 }
 
 /** The preferred small cycle for [ratio], or null when the ratio is not positive. */
-internal fun cycleRatio(ratio: Double) = cycleFit(ratio).first
+internal fun cycleRatio(ratio: Double) = cycleFit(ratio).machines
 
 /** The cost of the preferred small cycle for [ratio]. */
-internal fun cyclePenalty(ratio: Double) = cycleFit(ratio).second
+internal fun cyclePenalty(ratio: Double) = cycleFit(ratio).penalty
 
 /** The belt rows [links] need, ignoring lane capacity: the quick pre-filter for growth. */
 internal fun bandBeltRows(links: List<FeedLink>): Int {

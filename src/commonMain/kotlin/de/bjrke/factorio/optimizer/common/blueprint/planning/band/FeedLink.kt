@@ -4,9 +4,6 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.beltStackFor
 import kotlin.math.max
 
-// Candidate ranking for direct feed. A walk only discovers links; the score decides which links are
-// worth trying first, independently of traversal order.
-
 private const val BELT_SCORE_WEIGHT = 100.0
 private const val BELT_REQUIREMENT_WEIGHT = 20.0
 private const val BULK_SCORE_WEIGHT = 10.0
@@ -40,11 +37,11 @@ internal data class FeedLink(
     override fun toString() = material.name
 
     /**
-     * How much a link is worth direct-feeding: belt volume saved, bulk gain when a recipe makes
-     * more than it takes, a bonus for two machines that are only partly used, and penalties for the
-     * belt lanes the pair would still need, extra solid ingredients and a worse ratio. A pair that
-     * already needs many lanes scores below one that can internalize more, so grouping starts from
-     * the pair that has room to grow.
+     * How much a link is worth direct-feeding, which ranks links independently of traversal order:
+     * belt volume saved, bulk gain when a recipe makes more than it takes, a bonus for two machines
+     * that are only partly used, and penalties for the belt lanes the pair would still need, extra
+     * solid ingredients and a worse ratio. A pair that already needs many lanes scores below one
+     * that can internalize more, so grouping starts from the pair that has room to grow.
      */
     internal val candidateScore by lazy {
         val ctx = producer.ctx

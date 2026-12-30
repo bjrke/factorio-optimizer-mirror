@@ -46,17 +46,15 @@ internal fun DirectFeedContext.arrange(
 internal fun DirectFeedContext.mixesElectromagneticPlants(
     needs: Map<RecipeIndex, Double>,
 ): Boolean {
-    val emPlants = needs.mapNotNull { (recipeIndex, need) ->
+    val electromagneticPlants = needs.mapNotNull { (recipeIndex, need) ->
         val production = factories.getValue(recipeIndex)
         if (production.factory == Factory.ELECTROMAGNETIC_PLANT) production to need else null
     }
-
-    // a single em-plant is allowed (and not mixed)
-    if (emPlants.sumOf { (_, need) -> ceil(max(1.0, need) - FEED_EPSILON).toInt() } < 2)
-        return false
-    // em-plants and non em-plants mixed or different em-plants: only a problem if any of the em
-    // plants has fluids
-    return needs.size > 1 && emPlants.any { (production, _) -> production.usesFluid() }
+    val plantMachines = electromagneticPlants.sumOf { (_, need) ->
+        ceil(max(1.0, need) - FEED_EPSILON).toInt()
+    }
+    if (plantMachines < 2) return false
+    return needs.size > 1 && electromagneticPlants.any { (production, _) -> production.usesFluid() }
 }
 
 /**
@@ -151,9 +149,7 @@ private class BandCycleSearch(
 
         private var maxLength = maxBandMachines(links.size)
 
-        // one recipe position per machine slot, in built order; the first is fixed, the DFS
-        // fills the rest
-        val recipeCycle = IntArray(counts.values.sum())
+        val machineRecipes = IntArray(counts.values.sum())
 
         init {
             for (recipeIndex in recipeIndices) {
@@ -172,14 +168,14 @@ private class BandCycleSearch(
         fun bestPlan() = best
 
         private fun search(position: Int) {
-            val previousPos = recipeCycle[position - 1]
+            val previousPos = machineRecipes[position - 1]
             for ((nextPos, nextIndex) in recipeIndices.withIndex()) {
                 if (remaining[nextIndex] == 0) continue
-                recipeCycle[position] = nextPos
+                machineRecipes[position] = nextPos
                 remaining[nextIndex] -= 1
                 val key = pairKey(previousPos, nextPos)
                 cover(key, 1)
-                if (position + 1 == recipeCycle.size) {
+                if (position + 1 == machineRecipes.size) {
                     finish()
                 } else if (linksStillReachable(nextIndex)) {
                     search(position + 1)
@@ -191,7 +187,7 @@ private class BandCycleSearch(
         }
 
         private fun finish() {
-            val key = pairKey(recipeCycle.last(), 0)
+            val key = pairKey(machineRecipes.last(), 0)
             cover(key, 1)
             if (linkPairKeys.all { covered[it] > 0 }) {
                 window()
@@ -208,7 +204,7 @@ private class BandCycleSearch(
         }
 
         /**
-         * The band built from cycling [recipeCycle]: the pattern repeated often enough to cover
+         * The band built from cycling [machineRecipes]: the pattern repeated often enough to cover
          * every recipe's plan machine need, cut to the shortest window at which no consumer is
          * underfed and no producer is left without a consumer next to it. Null when even
          * [maxBandMachines] machines cannot do it.
@@ -219,15 +215,15 @@ private class BandCycleSearch(
                     if (count <= FEED_EPSILON) 0
                     else ceil(count / counts.getValue(recipeIndex) - FEED_EPSILON).toInt()
                 } ?: 0
-            val start = repetitions.coerceAtLeast(1) * recipeCycle.size
+            val start = repetitions.coerceAtLeast(1) * machineRecipes.size
             for (length in start..maxLength) {
 
                 val extendedCycle = IntArray(length)
 
-                for (offset in recipeCycle.indices) {
+                for (offset in machineRecipes.indices) {
                     for (position in 0 until length) {
                         extendedCycle[position] =
-                            recipeCycle[(offset + position) % recipeCycle.size]
+                            machineRecipes[(offset + position) % machineRecipes.size]
                     }
 
                     return FeedWindow(extendedCycle).plan(requireComplete) ?: continue
@@ -238,20 +234,18 @@ private class BandCycleSearch(
     }
 
     /** How far the window's per-recipe machine counts are from the links' per-machine rates */
-    private fun ratioPenalty(extendedCycleIndices: IntArray): Double {
-        // counts per group recipe, addressed by its position in [recipeIndices] rather than by
-        // its recipe index
-        val machinesPerRecipe = IntArray(recipeIndices.size)
-        for (cycleIndex in extendedCycleIndices) {
-            machinesPerRecipe[cycleIndex] += 1
+    private fun ratioPenalty(cyclePositions: IntArray): Double {
+        val machinesPerRecipePosition = IntArray(recipeIndices.size)
+        for (cyclePosition in cyclePositions) {
+            machinesPerRecipePosition[cyclePosition] += 1
         }
-        return links.sumOf { linkPenalty(machinesPerRecipe, it) }
+        return links.sumOf { linkPenalty(machinesPerRecipePosition, it) }
     }
 
-    private fun linkPenalty(machinesPerRecipe: IntArray, link: FeedLink): Double {
+    private fun linkPenalty(machinesPerRecipePosition: IntArray, link: FeedLink): Double {
         val wanted = link.ioRatio
-        val p = machinesPerRecipe[recipePositions[link.producer.index]]
-        val c = machinesPerRecipe[recipePositions[link.consumer.index]]
+        val p = machinesPerRecipePosition[recipePositions[link.producer.index]]
+        val c = machinesPerRecipePosition[recipePositions[link.consumer.index]]
 
         val diff = 1.0 - p / (c * wanted)
         return diff * if (diff < 0.0) -OVERFEED_PENALTY else UNDERFEED_PENALTY
@@ -458,9 +452,9 @@ private fun compareMachineIndices(planA: BandPlan, planB: BandPlan) =
         .firstOrNull { it != 0 } ?: 0
 
 /**
- * The whole machines each recipe of the group needs. Only a recipe that exports a solid result
- * starts from the plan's own machine need; a recipe whose solid results all leave the group through
- * links is propagated from its consumers. A multi-solid recipe groups its outgoing links by
+ * The whole machines each recipe of the group needs. A recipe starts from the plan's own machine
+ * need when it has no solid result or exports one; a recipe whose solid results all leave the group
+ * through links is propagated from its consumers. A multi-solid recipe groups its outgoing links by
  * material: the machines for one material sum its links, and the recipe needs the maximum across
  * its materials, because one machine makes every result at once. Needs are fractional: a recipe the
  * plan uses only partly still needs one machine, not a whole consumer machine at a different rate.
@@ -473,11 +467,9 @@ internal fun DirectFeedContext.groupNeeds(links: List<FeedLink>): Map<RecipeInde
             val outgoingLinks = outgoing[node.production].orEmpty()
             val internalized = outgoingLinks.mapTo(mutableSetOf()) { link -> link.material }
             val solids = node.production.recipe.result.keys.filterNot { it.isFluid }
-            // a fluid-only production still needs its machine, just as before; a solid producer
-            // needs its plan amount unless every solid result is internalized
-            val exportsSolid =
+            val usesPlanMachineNeed =
                 solids.isEmpty() || solids.any { material -> material !in internalized }
-            node.index to if (exportsSolid) max(0.0, node.production.amount * scale) else 0.0
+            node.index to if (usesPlanMachineNeed) max(0.0, node.production.amount * scale) else 0.0
         }
 
     var changed = true

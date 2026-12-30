@@ -70,19 +70,19 @@ class DirectFeedTest : BaseGameCtxTest() {
     @Test
     fun aPreferredCycleAllowsOverfeedAndPenalizesUnderfeed() =
         assertTable(
-            listOf<Pair<Double, Pair<Int, Int>?>>(
+            listOf<Pair<Double, CycleRatio?>>(
                 // overfeed is allowed; an underfed pattern loses to an exact or overfed one but is
                 // not rejected here. Actual feasibility is decided by the plan-rate window.
-                0.8 to (1 to 1),
-                1.0 to (1 to 1),
-                1.05 to (1 to 1),
-                1.1 to (3 to 2),
-                1.5 to (3 to 2),
-                2.0 to (2 to 1),
-                0.5 to (1 to 2),
-                20.0 to (5 to 1),
-                0.05 to (1 to 5),
-                0.66 to (2 to 3),
+                0.8 to CycleRatio(1, 1),
+                1.0 to CycleRatio(1, 1),
+                1.05 to CycleRatio(1, 1),
+                1.1 to CycleRatio(3, 2),
+                1.5 to CycleRatio(3, 2),
+                2.0 to CycleRatio(2, 1),
+                0.5 to CycleRatio(1, 2),
+                20.0 to CycleRatio(5, 1),
+                0.05 to CycleRatio(1, 5),
+                0.66 to CycleRatio(2, 3),
             ),
         ) { (ratio, expected) ->
             assertEquals(expected, cycleRatio(ratio))
