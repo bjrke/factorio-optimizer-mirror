@@ -217,9 +217,8 @@ private fun resolve(
 
 /**
  * Appends the requested blueprint outputs. Returns false when the plan cannot be built or the
- * layout has failures; the reasons go to [sinks]' error stream, and JSON/blueprint artifacts are
- * suppressed so a failed generation cannot pass as usable output. The text layout stays available
- * for diagnosis.
+ * layout has failures; an unavailable plan prints no artifacts, while layout failures still print
+ * every requested output for debugging alongside their reasons on [sinks]' error stream.
  */
 private fun MutableList<() -> Unit>.addBlueprintSections(
     outcome: BlueprintPlanResult?,
@@ -245,14 +244,9 @@ private fun MutableList<() -> Unit>.addBlueprintSections(
                     sinks.out,
                 )
             val failures = context.layout.issues
-            if (failures.isNotEmpty()) {
-                failures.forEach { sinks.err("Layout issue: ${it.message}") }
-                if (Output.LAYOUT in outputs) add { emitBlueprint(Output.LAYOUT, context) }
-                false
-            } else {
-                for (output in outputs) add { emitBlueprint(output, context) }
-                true
-            }
+            failures.forEach { sinks.err("Layout issue: ${it.message}") }
+            for (output in outputs) add { emitBlueprint(output, context) }
+            failures.isEmpty()
         }
     }
 

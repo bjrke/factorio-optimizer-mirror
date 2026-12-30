@@ -1,5 +1,6 @@
 package de.bjrke.factorio.optimizer.jvm
 
+import de.bjrke.factorio.optimizer.common.blueprint.printing.output.blueprintString
 import de.bjrke.factorio.optimizer.common.fixtures.BaseGameCtxTest
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
@@ -64,7 +65,7 @@ class CliBlueprintFailureTest : BaseGameCtxTest() {
     }
 
     @Test
-    fun aLayoutFailureFailsAndSuppressesJsonAndBlueprintArtifacts() =
+    fun aLayoutFailureStillPrintsRequestedJsonAndBlueprintArtifacts() =
         assertTableOf(
             "json" to arrayOf("spidertron", "--base-game", "--json"),
             "blueprint" to arrayOf("spidertron", "--base-game", "--blueprint"),
@@ -74,10 +75,11 @@ class CliBlueprintFailureTest : BaseGameCtxTest() {
             val errors = mutableListOf<String>()
 
             val code = runCli(args, out = { output += it }, err = { errors += it })
+            val expectedOutputs = args.count { it == "--json" || it == "--blueprint" }
 
             assertAll(
                 { assertEquals(1, code, case) },
-                { assertEquals(emptyList(), output, "$case printed an artifact") },
+                { assertEquals(expectedOutputs, output.size, "$case artifacts: $output") },
                 {
                     assertContains(
                         errors,
@@ -85,11 +87,16 @@ class CliBlueprintFailureTest : BaseGameCtxTest() {
                         message = errors.toString(),
                     )
                 },
+                {
+                    if (expectedOutputs == 2) {
+                        assertEquals(blueprintString(output[0]), output[1], case)
+                    }
+                },
             )
         }
 
     @Test
-    fun aLayoutFailureStillPrintsTheTextLayoutForDiagnosis() {
+    fun aLayoutFailureStillPrintsTheTextLayoutAndOtherRequestedArtifacts() {
         val output = mutableListOf<String>()
         val errors = mutableListOf<String>()
 
@@ -102,11 +109,11 @@ class CliBlueprintFailureTest : BaseGameCtxTest() {
 
         assertAll(
             { assertEquals(1, code) },
-            { assertEquals(1, output.size) },
-            { assertContains(output.single(), "failures (", message = output.toString()) },
+            { assertEquals(2, output.size, output.toString()) },
+            { assertContains(output[0], "failures (", message = output.toString()) },
             {
                 assertContains(
-                    output.single(),
+                    output[0],
                     "spidertron has no output belt",
                     message = output.toString(),
                 )
