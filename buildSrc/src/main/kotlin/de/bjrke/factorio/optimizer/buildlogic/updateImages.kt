@@ -41,18 +41,22 @@ fun updateImages(iconsDir: File, sources: ConfigurableFileTree) {
         return
     }
 
-    val files = changedNames.joinToString(" ") { "'$it'" }
-    val script =
-        """
-            mogrify -crop 64x64+0+0 $files
-            chmod 664 $files
-            pngquant --strip --speed 1 --ext=.png --force --skip-if-larger $files
-            optipng -o7 -zm1-9 $files
-            """
-            .trimIndent()
-    val exitCode =
-        ProcessBuilder("sh", "-c", script).directory(iconsDir).inheritIO().start().waitFor()
-    check(exitCode == 0) { "icon optimization failed (exit $exitCode)" }
+    val commands =
+        listOf(
+            listOf("mogrify", "-crop", "64x64+0+0") + changedNames,
+            listOf("chmod", "664") + changedNames,
+            listOf(
+                "pngquant",
+                "--strip",
+                "--speed",
+                "1",
+                "--ext=.png",
+                "--force",
+                "--skip-if-larger",
+            ) + changedNames,
+            listOf("optipng", "-o7", "-zm1-9") + changedNames,
+        )
+    commands.forEach { runTool(it, iconsDir) }
 }
 
 private fun significantlyChanged(img: BufferedImage, target: File): Boolean {

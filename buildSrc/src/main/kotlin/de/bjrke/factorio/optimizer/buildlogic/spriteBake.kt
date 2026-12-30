@@ -211,21 +211,23 @@ private fun optimizeSprites(outputDir: File) {
             .walkTopDown()
             .filter { it.isFile && it.extension == "png" }
             .sortedBy { it.path }
-            .joinToString(" ") { "'${it.relativeTo(outputDir).invariantSeparatorsPath}'" }
+            .map { it.relativeTo(outputDir).invariantSeparatorsPath }
+            .toList()
     if (names.isEmpty()) return
     // pngquant exits 98 for an already-palettised image and 99 when --skip-if-larger kept the
     // original; both are fine. One call for the whole list: per-file launches cost minutes.
-    val script =
-        """
-        pngquant --strip --speed 1 --ext=.png --force --skip-if-larger $names
-        code=${'$'}?
-        if [ ${'$'}code -ne 0 ] && [ ${'$'}code -ne 98 ] && [ ${'$'}code -ne 99 ]; then exit ${'$'}code; fi
-        optipng -o2 -zm1-9 $names
-        """
-            .trimIndent()
-    val exitCode =
-        ProcessBuilder("sh", "-c", script).directory(outputDir).inheritIO().start().waitFor()
-    check(exitCode == 0) { "sprite optimization failed (exit $exitCode)" }
+    val pngquant =
+        listOf(
+            "pngquant",
+            "--strip",
+            "--speed",
+            "1",
+            "--ext=.png",
+            "--force",
+            "--skip-if-larger",
+        ) + names
+    runTool(pngquant, outputDir, acceptedExitCodes = setOf(0, 98, 99))
+    runTool(listOf("optipng", "-o2", "-zm1-9") + names, outputDir)
 }
 
 /** Deletes every generated child of [outputDir] but keeps the directory itself. */

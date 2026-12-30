@@ -163,6 +163,10 @@ opt-out; the traps below record the failures that layout causes when it drifts.
 
 ## Traps
 
+- **Pass tool arguments as argv lists, never through `sh -c`.** `updateImages` and
+  `updateSprites` run `mogrify`, `chmod`, `pngquant` and `optipng` through
+  `runTool`; a filename containing `'` breaks shell quoting and can inject shell
+  syntax.
 - **An underground belt's or loader's `structure.direction_out` frame is authored
   facing into the tunnel, and the frame carries its own shadow.** Turning that
   layer a half turn moves the hood behind the exit but drags the shadow to the
