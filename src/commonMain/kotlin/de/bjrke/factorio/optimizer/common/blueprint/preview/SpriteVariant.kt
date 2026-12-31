@@ -19,7 +19,7 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Io
 
 /**
- * The catalog variant that draws this entity with its [neighbours].
+ * The catalog variant that draws this entity with its [neighbors].
  *
  * The keys are the contract between the preview and the bake:
  * - `default` is one picture with no connections: a chest, a pole, a combinator, an undirected
@@ -34,16 +34,16 @@ import de.bjrke.factorio.optimizer.common.core.model.Io
  * - `<direction>-s`, `<direction>-l` and `<direction>-r` is a belt: straight, bent by a feed from
  *   the left of its facing, or bent by a feed from the right.
  */
-fun LayoutEntity.spriteVariant(neighbours: NeighbourLookup): String =
+fun LayoutEntity.spriteVariant(neighbors: NeighborLookup): String =
     when (this) {
         is MachineEntity -> direction.variantName + if (mirror) "-m" else ""
-        is BeltEntity -> beltVariant(neighbours)
+        is BeltEntity -> beltVariant(neighbors)
         is UndergroundBeltEntity -> "${direction.variantName}-${io.variantName}"
         is SplitterEntity -> direction.variantName
         is InserterEntity -> direction.variantName + if (mirror) "-m" else ""
         is LoaderEntity -> "${direction.variantName}-${io.variantName}"
-        is PipeEntity -> pipeVariant(neighbours)
-        is InfinityPipeEntity -> pipeVariant(neighbours)
+        is PipeEntity -> pipeVariant(neighbors)
+        is InfinityPipeEntity -> pipeVariant(neighbors)
         is PipeToGroundEntity -> mouth.variantName
         is ChestEntity,
         is InfinityChestEntity,
@@ -55,13 +55,13 @@ fun LayoutEntity.spriteVariant(neighbours: NeighbourLookup): String =
  * A belt's art row depends on where it is fed from, not on where it points alone: a feed from the
  * left or right with nothing behind bends the belt, while a feed from behind keeps it straight and
  * a side feed on top of that is a merge, which the game draws with the same straight art. A
- * neighbour that does not face into this tile is no feed, so two belts placed nose to nose or back
+ * neighbor that does not face into this tile is no feed, so two belts placed nose to nose or back
  * to back stay straight runs.
  */
-private fun BeltEntity.beltVariant(neighbours: NeighbourLookup): String {
-    val fromLeft = feeds(neighbours, direction.left)
-    val fromRight = feeds(neighbours, direction.right)
-    val fromBehind = feeds(neighbours, direction.opposite())
+private fun BeltEntity.beltVariant(neighbors: NeighborLookup): String {
+    val fromLeft = feeds(neighbors, direction.left)
+    val fromRight = feeds(neighbors, direction.right)
+    val fromBehind = feeds(neighbors, direction.opposite())
     val shape =
         when {
             fromLeft && !fromRight && !fromBehind -> "l"
@@ -71,10 +71,10 @@ private fun BeltEntity.beltVariant(neighbours: NeighbourLookup): String {
     return "${direction.variantName}-$shape"
 }
 
-/** Whether the neighbour on [side] of this entity is a belt-like entity that feeds into it. */
-private fun LayoutEntity.feeds(neighbours: NeighbourLookup, side: Direction): Boolean {
-    val neighbour = neighbours.entityAt(area.topLeft + side.step) ?: return false
-    return neighbour.canFeed() && neighbour.conveyorDirection == side.opposite()
+/** Whether the neighbor on [side] of this entity is a belt-like entity that feeds into it. */
+private fun LayoutEntity.feeds(neighbors: NeighborLookup, side: Direction): Boolean {
+    val neighbor = neighbors.entityAt(area.topLeft + side.step) ?: return false
+    return neighbor.canFeed() && neighbor.conveyorDirection == side.opposite()
 }
 
 /** The direction a belt-like entity moves material in; null for every other entity. */
@@ -109,16 +109,16 @@ private const val SOUTH_BIT = 4
 private const val WEST_BIT = 8
 
 /**
- * A pipe's connection mask: every side with a pipe-like neighbour that opens onto this tile. A
+ * A pipe's connection mask: every side with a pipe-like neighbor that opens onto this tile. A
  * pipe-to-ground opens only on its [PipeToGroundEntity.mouth] side, while a pipe and an infinity
  * pipe open on all four. A machine's fluid box is deliberately not consulted, so a pipe next to a
  * machine ends with plain pipe art instead of the machine's own port stub.
  */
-private fun Plumbing.pipeVariant(neighbours: NeighbourLookup): String {
+private fun Plumbing.pipeVariant(neighbors: NeighborLookup): String {
     val mask =
         Direction.entries.fold(0) { mask, side ->
-            val neighbour = neighbours.entityAt(area.topLeft + side.step)
-            if (neighbour != null && neighbour.opensOnto(side.opposite())) mask or side.pipeBit
+            val neighbor = neighbors.entityAt(area.topLeft + side.step)
+            if (neighbor != null && neighbor.opensOnto(side.opposite())) mask or side.pipeBit
             else mask
         }
     return "m$mask"

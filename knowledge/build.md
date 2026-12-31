@@ -63,7 +63,7 @@ dumps, icons and preview sprites. The sprites run after the dumps they read.
   by hand.
 - `src/jsMain/resources/sprites/` holds the blueprint preview's baked entity art:
   one PNG per entity and variant plus `catalog.json` with the variant keys and
-  centre-relative boxes (`blueprint/preview`). `./gradlew updateSprites`
+  center-relative boxes (`blueprint/preview`). `./gradlew updateSprites`
   composites it from the raw dumps in `build/prototype-dump/` and the entity art
   of the same Steam install (`__base__`/`__space-age__` paths under its `data/`),
   then palettises the PNGs with `pngquant`/`optipng` (needs both, like the icons);

@@ -77,7 +77,7 @@ class SpriteVariantTest : BaseGameCtxTest() {
                 if (mask and bit != 0) add(pipeAt(1 + side.step.x, 1 + side.step.y))
             }
         }
-        return entities.first().spriteVariant(entities.spriteNeighbours())
+        return entities.first().spriteVariant(entities.spriteNeighbors())
     }
 
     @Test
@@ -89,21 +89,21 @@ class SpriteVariantTest : BaseGameCtxTest() {
             Direction.WEST to "w-s",
         ) { (direction, variant) ->
             val belt = beltAt(1, 1, direction)
-            assertEquals(variant, belt.spriteVariant(NeighbourLookup.EMPTY))
+            assertEquals(variant, belt.spriteVariant(NeighborLookup.EMPTY))
         }
 
     @Test
     fun aBeltFedFromTheLeftBendsLeft() {
         val centre = beltAt(1, 1, Direction.EAST)
         val layout = listOf(centre, beltAt(1, 0, Direction.SOUTH))
-        assertEquals("e-l", centre.spriteVariant(layout.spriteNeighbours()))
+        assertEquals("e-l", centre.spriteVariant(layout.spriteNeighbors()))
     }
 
     @Test
     fun aBeltFedFromTheRightBendsRight() {
         val centre = beltAt(1, 1, Direction.EAST)
         val layout = listOf(centre, beltAt(1, 2, Direction.NORTH))
-        assertEquals("e-r", centre.spriteVariant(layout.spriteNeighbours()))
+        assertEquals("e-r", centre.spriteVariant(layout.spriteNeighbors()))
     }
 
     @Test
@@ -115,7 +115,7 @@ class SpriteVariantTest : BaseGameCtxTest() {
                 beltAt(0, 1, Direction.EAST),
                 beltAt(1, 0, Direction.SOUTH),
             )
-        assertEquals("e-s", centre.spriteVariant(layout.spriteNeighbours()))
+        assertEquals("e-s", centre.spriteVariant(layout.spriteNeighbors()))
     }
 
     @Test
@@ -127,21 +127,21 @@ class SpriteVariantTest : BaseGameCtxTest() {
                 beltAt(1, 0, Direction.SOUTH),
                 beltAt(1, 2, Direction.NORTH),
             )
-        assertEquals("e-s", centre.spriteVariant(layout.spriteNeighbours()))
+        assertEquals("e-s", centre.spriteVariant(layout.spriteNeighbors()))
     }
 
     @Test
     fun aBeltBehindThatFacesAwayIsNoFeed() {
         val centre = beltAt(1, 1, Direction.EAST)
         val layout = listOf(centre, beltAt(0, 1, Direction.WEST))
-        assertEquals("e-s", centre.spriteVariant(layout.spriteNeighbours()))
+        assertEquals("e-s", centre.spriteVariant(layout.spriteNeighbors()))
     }
 
     @Test
     fun aBeltAheadNeverBendsTheBelt() {
         val centre = beltAt(1, 1, Direction.EAST)
         val layout = listOf(centre, beltAt(2, 1, Direction.WEST))
-        assertEquals("e-s", centre.spriteVariant(layout.spriteNeighbours()))
+        assertEquals("e-s", centre.spriteVariant(layout.spriteNeighbors()))
     }
 
     @Test
@@ -152,7 +152,7 @@ class SpriteVariantTest : BaseGameCtxTest() {
         ) { (io, variant) ->
             val centre = beltAt(1, 1, Direction.EAST)
             val layout = listOf(centre, undergroundAt(1, 0, Direction.SOUTH, io))
-            assertEquals(variant, centre.spriteVariant(layout.spriteNeighbours()))
+            assertEquals(variant, centre.spriteVariant(layout.spriteNeighbors()))
         }
 
     @Test
@@ -163,14 +163,14 @@ class SpriteVariantTest : BaseGameCtxTest() {
         ) { (io, variant) ->
             val centre = beltAt(1, 1, Direction.EAST)
             val layout = listOf(centre, loaderAt(0, 0, io, Direction.SOUTH))
-            assertEquals(variant, centre.spriteVariant(layout.spriteNeighbours()))
+            assertEquals(variant, centre.spriteVariant(layout.spriteNeighbors()))
         }
 
     @Test
     fun aSplitterFeedsLikeABelt() {
         val centre = beltAt(1, 1, Direction.EAST)
         val layout = listOf(centre, splitterAt(0, 0, Direction.SOUTH))
-        assertEquals("e-l", centre.spriteVariant(layout.spriteNeighbours()))
+        assertEquals("e-l", centre.spriteVariant(layout.spriteNeighbors()))
     }
 
     @Test
@@ -186,14 +186,14 @@ class SpriteVariantTest : BaseGameCtxTest() {
         ) { (direction, io, variant) ->
             val centre = pipeAt(1, 1)
             val layout = listOf(centre, pipeToGroundAt(2, 1, direction, io))
-            assertEquals(variant, centre.spriteVariant(layout.spriteNeighbours()))
+            assertEquals(variant, centre.spriteVariant(layout.spriteNeighbors()))
         }
 
     @Test
     fun anInfinityPipeCountsPipesLikeAPipe() {
         val infinity = InfinityPipeEntity(areaTile(1, 1), "infinity-pipe", water)
         val layout = listOf(infinity, pipeAt(2, 1))
-        assertEquals("m2", infinity.spriteVariant(layout.spriteNeighbours()))
+        assertEquals("m2", infinity.spriteVariant(layout.spriteNeighbors()))
     }
 
     @Test
@@ -204,14 +204,14 @@ class SpriteVariantTest : BaseGameCtxTest() {
             Direction.SOUTH to "s",
             Direction.WEST to "w",
         ) { (direction, variant) ->
-            assertEquals(variant, inserterAt(1, 1, direction).spriteVariant(NeighbourLookup.EMPTY))
+            assertEquals(variant, inserterAt(1, 1, direction).spriteVariant(NeighborLookup.EMPTY))
         }
 
     @Test
     fun aMirroredInserterAsksForMirroredArt() =
         assertEquals(
             "e-m",
-            inserterAt(1, 1, Direction.EAST, mirror = true).spriteVariant(NeighbourLookup.EMPTY),
+            inserterAt(1, 1, Direction.EAST, mirror = true).spriteVariant(NeighborLookup.EMPTY),
         )
 
     @Test
@@ -222,7 +222,7 @@ class SpriteVariantTest : BaseGameCtxTest() {
             Direction.SOUTH to "s",
             Direction.WEST to "w",
         ) { (direction, variant) ->
-            assertEquals(variant, splitterAt(0, 0, direction).spriteVariant(NeighbourLookup.EMPTY))
+            assertEquals(variant, splitterAt(0, 0, direction).spriteVariant(NeighborLookup.EMPTY))
         }
 
     @Test
@@ -235,7 +235,7 @@ class SpriteVariantTest : BaseGameCtxTest() {
         ) { (direction, io, variant) ->
             assertEquals(
                 variant,
-                undergroundAt(1, 1, direction, io).spriteVariant(NeighbourLookup.EMPTY),
+                undergroundAt(1, 1, direction, io).spriteVariant(NeighborLookup.EMPTY),
             )
         }
 
@@ -247,7 +247,7 @@ class SpriteVariantTest : BaseGameCtxTest() {
         ) { (direction, io, variant) ->
             assertEquals(
                 variant,
-                loaderAt(0, 0, io, direction).spriteVariant(NeighbourLookup.EMPTY),
+                loaderAt(0, 0, io, direction).spriteVariant(NeighborLookup.EMPTY),
             )
         }
 
@@ -260,7 +260,7 @@ class SpriteVariantTest : BaseGameCtxTest() {
         ) { (direction, io, variant) ->
             assertEquals(
                 variant,
-                pipeToGroundAt(1, 1, direction, io).spriteVariant(NeighbourLookup.EMPTY),
+                pipeToGroundAt(1, 1, direction, io).spriteVariant(NeighborLookup.EMPTY),
             )
         }
 
@@ -274,7 +274,7 @@ class SpriteVariantTest : BaseGameCtxTest() {
         ) { (direction, mirror, variant) ->
             assertEquals(
                 variant,
-                machineAt(direction, mirror).spriteVariant(NeighbourLookup.EMPTY),
+                machineAt(direction, mirror).spriteVariant(NeighborLookup.EMPTY),
             )
         }
 
@@ -286,13 +286,13 @@ class SpriteVariantTest : BaseGameCtxTest() {
             MarkerEntity(areaTile(1, 1), "constant-combinator", Signal(ironPlate)),
             PoleEntity(areaTile(1, 1), "medium-electric-pole"),
         ) { entity ->
-            assertEquals(DEFAULT_SPRITE_VARIANT, entity.spriteVariant(NeighbourLookup.EMPTY))
+            assertEquals(DEFAULT_SPRITE_VARIANT, entity.spriteVariant(NeighborLookup.EMPTY))
         }
 
     @Test
-    fun aNeighbourLookupAnswersOnEveryTileOfAMultiTileEntity() {
+    fun aNeighborLookupAnswersOnEveryTileOfAMultiTileEntity() {
         val machine = machineAt()
-        val neighbours = listOf<LayoutEntity>(machine).spriteNeighbours()
+        val neighbours = listOf<LayoutEntity>(machine).spriteNeighbors()
         assertAll(
             { assertEquals(machine, neighbours.entityAt(Coordinate(1, 1))) },
             { assertEquals(machine, neighbours.entityAt(Coordinate(3, 3))) },
@@ -301,5 +301,5 @@ class SpriteVariantTest : BaseGameCtxTest() {
     }
 
     @Test
-    fun theEmptyLookupHasNothing() = assertNull(NeighbourLookup.EMPTY.entityAt(Coordinate(0, 0)))
+    fun theEmptyLookupHasNothing() = assertNull(NeighborLookup.EMPTY.entityAt(Coordinate(0, 0)))
 }

@@ -22,9 +22,9 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.PoleEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Signal
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.SplitterEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.UndergroundBeltEntity
-import de.bjrke.factorio.optimizer.common.blueprint.preview.NeighbourLookup
+import de.bjrke.factorio.optimizer.common.blueprint.preview.NeighborLookup
 import de.bjrke.factorio.optimizer.common.blueprint.preview.placement
-import de.bjrke.factorio.optimizer.common.blueprint.preview.spriteNeighbours
+import de.bjrke.factorio.optimizer.common.blueprint.preview.spriteNeighbors
 import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.Material
@@ -61,7 +61,7 @@ class SpriteCatalogCoverageTest : GameCtxTestMixin by BaseGameCtxTest() {
                 Direction.entries.flatMap { direction ->
                     listOf(false, true).map { mirror ->
                         MachineEntity(factory, centre, "iron-gear-wheel", direction, mirror) to
-                            NeighbourLookup.EMPTY
+                            NeighborLookup.EMPTY
                     }
                 }
             } + inserterCases()
@@ -77,7 +77,7 @@ class SpriteCatalogCoverageTest : GameCtxTestMixin by BaseGameCtxTest() {
                         direction,
                         long = tier == InserterTier.LONG_HANDED_INSERTER,
                         mirror = mirror,
-                    ) to NeighbourLookup.EMPTY
+                    ) to NeighborLookup.EMPTY
                 }
             }
         }
@@ -90,7 +90,7 @@ class SpriteCatalogCoverageTest : GameCtxTestMixin by BaseGameCtxTest() {
                         side ->
                         val belt = BeltEntity(centre, tier.identifier, ironPlate, direction)
                         if (side == null) {
-                            belt to NeighbourLookup.EMPTY
+                            belt to NeighborLookup.EMPTY
                         } else {
                             val feeder =
                                 BeltEntity(
@@ -99,7 +99,7 @@ class SpriteCatalogCoverageTest : GameCtxTestMixin by BaseGameCtxTest() {
                                     ironPlate,
                                     side.opposite(),
                                 )
-                            belt to listOf(belt, feeder).spriteNeighbours()
+                            belt to listOf(belt, feeder).spriteNeighbors()
                         }
                     }
                 }
@@ -113,21 +113,21 @@ class SpriteCatalogCoverageTest : GameCtxTestMixin by BaseGameCtxTest() {
                                 ironPlate,
                                 direction,
                                 io,
-                            ) to NeighbourLookup.EMPTY,
+                            ) to NeighborLookup.EMPTY,
                             LoaderEntity(
                                 centre,
                                 tier.loader,
                                 ironPlate,
                                 io,
                                 direction,
-                            ) to NeighbourLookup.EMPTY,
+                            ) to NeighborLookup.EMPTY,
                         )
                     }
                 }
             val splitters =
                 Direction.entries.map { direction ->
                     SplitterEntity(centre, tier.splitter, ironPlate, direction) to
-                        NeighbourLookup.EMPTY
+                        NeighborLookup.EMPTY
                 }
             straightAndBent + ends + splitters
         }
@@ -142,7 +142,7 @@ class SpriteCatalogCoverageTest : GameCtxTestMixin by BaseGameCtxTest() {
             Direction.entries.flatMap { direction ->
                 Io.entries.map { io ->
                     PipeToGroundEntity(centre, PIPE_TO_GROUND, water, direction, io) to
-                        NeighbourLookup.EMPTY
+                        NeighborLookup.EMPTY
                 }
             }
 
@@ -150,7 +150,7 @@ class SpriteCatalogCoverageTest : GameCtxTestMixin by BaseGameCtxTest() {
         base: LayoutEntity,
         mask: Int,
         fluid: Material,
-    ): Pair<LayoutEntity, NeighbourLookup> {
+    ): Pair<LayoutEntity, NeighborLookup> {
         val neighbors =
             Direction.entries
                 .filter { mask and (1 shl it.ordinal) != 0 }
@@ -161,28 +161,28 @@ class SpriteCatalogCoverageTest : GameCtxTestMixin by BaseGameCtxTest() {
                         fluid,
                     )
                 }
-        return base to (listOf(base) + neighbors).spriteNeighbours()
+        return base to (listOf(base) + neighbors).spriteNeighbors()
     }
 
     private fun chestAndMarkerCases() =
         BeltEnd.entries.map { end ->
             when (end) {
                 BeltEnd.CONSTANT_COMBINATOR ->
-                    MarkerEntity(centre, end.identifier, Signal(ironPlate)) to NeighbourLookup.EMPTY
+                    MarkerEntity(centre, end.identifier, Signal(ironPlate)) to NeighborLookup.EMPTY
                 BeltEnd.INFINITY_CHEST ->
                     InfinityChestEntity(centre, INFINITY_CHEST, InfinitySettings()) to
-                        NeighbourLookup.EMPTY
-                else -> ChestEntity(centre, end.identifier) to NeighbourLookup.EMPTY
+                        NeighborLookup.EMPTY
+                else -> ChestEntity(centre, end.identifier) to NeighborLookup.EMPTY
             }
         } +
             SpoilingChest.entries.map { chest ->
-                ChestEntity(centre, chest.identifier) to NeighbourLookup.EMPTY
+                ChestEntity(centre, chest.identifier) to NeighborLookup.EMPTY
             }
 
     private fun poleCases() =
         PowerPole.entries
             .filterNot { it == PowerPole.NONE }
-            .map { pole -> PoleEntity(centre, pole.identifier) to NeighbourLookup.EMPTY }
+            .map { pole -> PoleEntity(centre, pole.identifier) to NeighborLookup.EMPTY }
 
     private fun Direction.left() = Direction.entries[(ordinal + 3) % Direction.entries.size]
 

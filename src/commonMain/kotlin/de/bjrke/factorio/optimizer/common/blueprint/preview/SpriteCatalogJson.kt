@@ -34,10 +34,10 @@ private fun JsonObject.toEntry() =
 private fun JsonObject.toRef() =
     SpriteRef(
         file = getValue(FILE).jsonPrimitive.contentOrNull.orEmpty(),
-        x = getValue(X).jsonPrimitive.double,
-        y = getValue(Y).jsonPrimitive.double,
-        w = getValue(W).jsonPrimitive.double,
-        h = getValue(H).jsonPrimitive.double,
+        offsetXTiles = getValue(X).jsonPrimitive.double,
+        offsetYTiles = getValue(Y).jsonPrimitive.double,
+        widthTiles = getValue(W).jsonPrimitive.double,
+        heightTiles = getValue(H).jsonPrimitive.double,
     )
 
 private const val IMAGE = "image"

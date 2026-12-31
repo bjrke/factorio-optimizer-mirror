@@ -72,7 +72,7 @@ class SpritePlacementTest : BaseGameCtxTest() {
         val belt = beltAt(Direction.NORTH)
         assertEquals(
             SpritePlacement(entry("transport-belt/n-s.png")),
-            catalog.placement(belt, listOf(belt).spriteNeighbours()),
+            catalog.placement(belt, listOf(belt).spriteNeighbors()),
         )
     }
 
@@ -86,7 +86,7 @@ class SpritePlacementTest : BaseGameCtxTest() {
             val machine = machineAt(direction, factory = Factory.CHEMICAL_PLANT)
             assertEquals(
                 SpritePlacement(entry("chemical-plant/n.png"), rotation),
-                catalog.placement(machine, NeighbourLookup.EMPTY),
+                catalog.placement(machine, NeighborLookup.EMPTY),
             )
         }
 
@@ -96,7 +96,7 @@ class SpritePlacementTest : BaseGameCtxTest() {
             SpritePlacement(entry("chemical-plant/n-m.png"), 90),
             catalog.placement(
                 machineAt(Direction.EAST, mirror = true, factory = Factory.CHEMICAL_PLANT),
-                NeighbourLookup.EMPTY,
+                NeighborLookup.EMPTY,
             ),
         )
 
@@ -110,7 +110,7 @@ class SpritePlacementTest : BaseGameCtxTest() {
             val machine = machineAt(direction, mirror)
             assertEquals(
                 SpritePlacement(entry(file)),
-                catalog.placement(machine, NeighbourLookup.EMPTY),
+                catalog.placement(machine, NeighborLookup.EMPTY),
             )
         }
 
@@ -120,7 +120,7 @@ class SpritePlacementTest : BaseGameCtxTest() {
         val feeder = BeltEntity(areaTile(1, 0), "transport-belt", water, Direction.SOUTH)
         assertEquals(
             SpritePlacement(entry("transport-belt/n-l.png"), 90),
-            catalog.placement(belt, listOf<LayoutEntity>(belt, feeder).spriteNeighbours()),
+            catalog.placement(belt, listOf<LayoutEntity>(belt, feeder).spriteNeighbors()),
         )
     }
 
@@ -136,7 +136,7 @@ class SpritePlacementTest : BaseGameCtxTest() {
             )
         assertEquals(
             SpritePlacement(entry("underground-belt/n-out.png"), 270),
-            catalog.placement(underground, NeighbourLookup.EMPTY),
+            catalog.placement(underground, NeighborLookup.EMPTY),
         )
     }
 
@@ -153,7 +153,7 @@ class SpritePlacementTest : BaseGameCtxTest() {
             )
         assertEquals(
             SpritePlacement(entry("inserter/n-m.png"), 180),
-            catalog.placement(inserter, NeighbourLookup.EMPTY),
+            catalog.placement(inserter, NeighborLookup.EMPTY),
         )
     }
 
@@ -163,7 +163,7 @@ class SpritePlacementTest : BaseGameCtxTest() {
         val layout = listOf<LayoutEntity>(pipe, PipeEntity(areaTile(1, 0), "pipe", water))
         assertEquals(
             SpritePlacement(entry("pipe/m1.png")),
-            catalog.placement(pipe, layout.spriteNeighbours()),
+            catalog.placement(pipe, layout.spriteNeighbors()),
         )
     }
 
@@ -172,7 +172,7 @@ class SpritePlacementTest : BaseGameCtxTest() {
         val pipe = PipeEntity(areaTile(1, 1), "pipe", water)
         assertEquals(
             SpritePlacement(entry("pipe/default.png")),
-            catalog.placement(pipe, NeighbourLookup.EMPTY),
+            catalog.placement(pipe, NeighborLookup.EMPTY),
         )
     }
 
@@ -181,13 +181,13 @@ class SpritePlacementTest : BaseGameCtxTest() {
         val chest = ChestEntity(areaTile(1, 1), "wooden-chest")
         assertEquals(
             SpritePlacement(entry("wooden-chest/default.png")),
-            catalog.placement(chest, NeighbourLookup.EMPTY),
+            catalog.placement(chest, NeighborLookup.EMPTY),
         )
     }
 
     @Test
     fun aNameTheBakeSkippedHasNoPlacement() {
         val pole = PoleEntity(areaTile(1, 1), "medium-electric-pole")
-        assertNull(catalog.placement(pole, NeighbourLookup.EMPTY))
+        assertNull(catalog.placement(pole, NeighborLookup.EMPTY))
     }
 }

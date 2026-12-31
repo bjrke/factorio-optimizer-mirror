@@ -23,8 +23,8 @@ data class SpritePlacement(val entry: SpriteEntry, val rotation: Int = 0)
  * unrotated: the game does not turn a single-frame machine, so turning it here would show it upside
  * down.
  */
-fun SpriteCatalog.placement(entity: LayoutEntity, neighbours: NeighbourLookup): SpritePlacement? {
-    val variant = entity.spriteVariant(neighbours)
+fun SpriteCatalog.placement(entity: LayoutEntity, neighbors: NeighborLookup): SpritePlacement? {
+    val variant = entity.spriteVariant(neighbors)
     val exact = entry(entity.name, variant)
     val facing = entity.facingDirection
     val upright = facing?.let { entry(entity.name, variant.replaceDirectionWithNorth()) }
@@ -37,7 +37,6 @@ fun SpriteCatalog.placement(entity: LayoutEntity, neighbours: NeighbourLookup): 
     }
 }
 
-/** The same variant drawn facing north: `e-s` → `n-s`, `e-m` → `n-m`, anything else unchanged. */
 private fun String.replaceDirectionWithNorth(): String {
     val first = firstOrNull() ?: return this
     return if (first in DIRECTION_NAMES) "n" + drop(1) else this

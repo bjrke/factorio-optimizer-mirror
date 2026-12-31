@@ -163,8 +163,8 @@ CLI (JVM) from one shared core.
       candidates, so the web preview and future validations can share it. It reads `LayoutIndex`
       and entity/layout helpers, never validation or preview code.
     - `blueprint/preview` — what the web preview draws: the variant keys the bake
-      (`updateSprites`) and the view share (`spriteVariant`), the neighbour lookup
-      behind them, the catalogue lookup with its upright-rotation fallback
+      (`updateSprites`) and the view share (`spriteVariant`), the neighbor lookup
+      behind them, the catalog lookup with its upright-rotation fallback
       (`placement`), and the `catalog.json` parser. It reads layout entities and
       never the wire format.
   - plus the dumped `prototypes/` resources.

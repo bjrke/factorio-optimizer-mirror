@@ -3,19 +3,18 @@ package de.bjrke.factorio.optimizer.common.blueprint.preview
 /**
  * One baked picture of an entity in one variant, placed in the preview's tile grid.
  *
- * [file] names a PNG below the preview's sprite root. [x], [y], [w] and [h] are tiles relative to
- * the entity's **centre**, the point the blueprint stores as its `position`, so a picture may stick
- * out of the entity's footprint where the game's art does (a machine's overhang, a belt's curve)
- * and the placement never depends on the grid and the prototype agreeing about the footprint. The
- * PNG is `w * pixelsPerTile` by `h * pixelsPerTile` pixels; the preview draws it at `(x, y) * tile`
- * from the entity's centre.
+ * [file] names a PNG below the preview's sprite root. The geometry is in tiles relative to the
+ * entity's center (its blueprint `position`), so art that overhangs the footprint (a machine's
+ * overhang, a belt's curve) never depends on the grid and the prototype agreeing. The PNG is
+ * `widthTiles * pixelsPerTile` wide and `heightTiles * pixelsPerTile` high and is drawn at
+ * `(offsetXTiles, offsetYTiles) * tile` from the center.
  */
 data class SpriteRef(
     val file: String,
-    val x: Double,
-    val y: Double,
-    val w: Double,
-    val h: Double,
+    val offsetXTiles: Double,
+    val offsetYTiles: Double,
+    val widthTiles: Double,
+    val heightTiles: Double,
 )
 
 /**

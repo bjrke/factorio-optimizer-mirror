@@ -19,7 +19,7 @@ import de.bjrke.factorio.optimizer.common.blueprint.preview.SpriteRef
 import de.bjrke.factorio.optimizer.common.blueprint.preview.TileBox
 import de.bjrke.factorio.optimizer.common.blueprint.preview.bounds
 import de.bjrke.factorio.optimizer.common.blueprint.preview.placement
-import de.bjrke.factorio.optimizer.common.blueprint.preview.spriteNeighbours
+import de.bjrke.factorio.optimizer.common.blueprint.preview.spriteNeighbors
 import de.bjrke.factorio.optimizer.common.blueprint.printing.json.toJson
 import de.bjrke.factorio.optimizer.common.blueprint.printing.model.Blueprint
 import de.bjrke.factorio.optimizer.common.blueprint.printing.output.blueprintString
@@ -106,11 +106,9 @@ external interface BlueprintViewProps : Props {
 }
 
 /**
- * Draws one baked picture. The anchor div sits on the entity's centre and has no size, so a
- * rotation turns the picture about that centre; the picture then hangs off it in tiles. That keeps
- * the catalog free of rotated boxes: the `n` pose served for an east-facing entity is simply turned
- * 90°. The picture ignores pointer events, so its transparent overhang does not cover a neighbour's
- * hover target; a footprint box carries the entity's title instead.
+ * Draws one baked picture. A zero-size anchor sits on the entity's center and carries the
+ * [rotation] turn, so the picture hangs off it in tiles and the catalog needs no rotated boxes.
+ * Pointer events are off, so the transparent overhang does not cover a neighbor's hover.
  */
 private fun ChildrenBuilder.spriteImage(
     entity: LayoutEntity,
@@ -121,14 +119,14 @@ private fun ChildrenBuilder.spriteImage(
     domKey: String,
     alt: String,
 ) {
-    val centreX = entity.area.x + entity.area.width / 2.0
-    val centreY = entity.area.y + entity.area.height / 2.0
+    val centerX = entity.area.x + entity.area.width / 2.0
+    val centerY = entity.area.y + entity.area.height / 2.0
     div {
         key = Key(domKey)
         css {
             position = Position.absolute
-            left = ((centreX - minX) * TILE).px
-            top = ((centreY - minY) * TILE).px
+            left = ((centerX - minX) * TILE).px
+            top = ((centerY - minY) * TILE).px
             width = 0.px
             height = 0.px
             if (rotation != 0) transform = rotate(rotation.deg)
@@ -138,10 +136,10 @@ private fun ChildrenBuilder.spriteImage(
             this.alt = alt
             css {
                 position = Position.absolute
-                left = (ref.x * TILE).px
-                top = (ref.y * TILE).px
-                width = (ref.w * TILE).px
-                height = (ref.h * TILE).px
+                left = (ref.offsetXTiles * TILE).px
+                top = (ref.offsetYTiles * TILE).px
+                width = (ref.widthTiles * TILE).px
+                height = (ref.heightTiles * TILE).px
                 pointerEvents = None.none
             }
         }
@@ -151,17 +149,17 @@ private fun ChildrenBuilder.spriteImage(
 /**
  * Renders the blueprint as the game's own art inside an SVG, so the whole plan scales down to
  * whatever space the dialog offers. Each entity draws the picture the baked catalog has for it: the
- * exact variant when the layout's neighbours select one, an upright pose rotated to its facing
+ * exact variant when the layout's neighbors select one, an upright pose rotated to its facing
  * otherwise, and no picture when the bake has nothing. A recipe or material signal still sits
- * centred on top, and hovering an entity (or its signal) shows its [blueprintTitle], which is a
+ * centered on top, and hovering an entity (or its signal) shows its [blueprintTitle], which is a
  * native tooltip because the picture covers the tile and the SVG scale would shrink any text drawn
  * inside it. Baked pictures ignore pointer events, so a transparent footprint box over the entity's
- * area carries the title and an overhanging sprite cannot steal a neighbour's hover.
+ * area carries the title and an overhanging sprite cannot steal a neighbor's hover.
  *
  * Shadows are drawn before every picture, not with the entity that casts them: a shadow belongs
- * under the neighbouring machine it falls on, and the bake keeps it as a separate image for that.
+ * under the neighboring machine it falls on, and the bake keeps it as a separate image for that.
  * The pictures themselves follow the plan from its top (north) to its bottom (south), as the game
- * paints them, so a southern entity covers a northern neighbour's overhang rather than the reverse.
+ * paints them, so a southern entity covers a northern neighbor's overhang rather than the reverse.
  *
  * The view is sized from everything it paints, not only from the entity footprints: the game's art
  * overhangs its tile (a belt's curve, a pole's shadow), and the viewport cuts off anything left
@@ -183,8 +181,8 @@ internal val blueprintView =
         val entities = props.blueprint.entities
         val issues = props.issues
         val catalog = props.catalog
-        val neighbours = entities.spriteNeighbours()
-        val placements = entities.map { catalog.placement(it, neighbours) }
+        val neighbors = entities.spriteNeighbors()
+        val placements = entities.map { catalog.placement(it, neighbors) }
         val flow =
             useMemo(entities, props.flowVisible != false) {
                 if (props.flowVisible == false) {
@@ -245,8 +243,8 @@ internal val blueprintView =
                             entity = entities[index],
                             ref = shadow,
                             // a shadow falls to the same side whatever way the entity faces;
-                            // turning
-                            // it with the picture would put a south-facing machine's shadow north
+                            // turning it with the picture would put a south-facing machine's
+                            // shadow north
                             rotation = 0,
                             minX = minX,
                             minY = minY,
@@ -301,7 +299,7 @@ internal val blueprintView =
                         val cellWidth = cell.width * TILE
                         val cellHeight = cell.height * TILE
                         // the overlay stays square: an unstretched tile on a scaled entity,
-                        // otherwise half the entity, centred on it in both cases
+                        // otherwise half the entity, centered on it in both cases
                         val overlaySize = if (cellWidth == cellHeight) cellWidth / 2 else TILE
                         div {
                             key = Key("overlay-$index")
