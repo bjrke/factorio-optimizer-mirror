@@ -91,7 +91,7 @@ class MinHeapRemovalTest {
         heap.add(0)
         assertEquals(3, heap.size)
 
-        heap.drainAll().asSequence().toList()
+        assertEquals(listOf(0, 2, 3), heap.drainAll().asSequence().toList())
         assertEquals(0, heap.size)
     }
 

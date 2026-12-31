@@ -25,7 +25,7 @@ internal class RecipeGraph(private val recipes: List<Recipe>) {
         buildMap<Material, MutableSet<Material>> {
             for (recipe in recipes) {
                 for (ingredient in recipe.ingredients.keys) {
-                    getOrPut(ingredient) { mutableSetOf() }
+                    if (ingredient !in this) this[ingredient] = mutableSetOf()
                 }
                 for (result in recipe.result.keys) {
                     getOrPut(result) { mutableSetOf() }.addAll(recipe.ingredients.keys)
@@ -37,7 +37,7 @@ internal class RecipeGraph(private val recipes: List<Recipe>) {
     private val dependents: Map<Material, Set<Material>> by lazy {
         buildMap<Material, MutableSet<Material>> {
             for ((result, ingredients) in dependencies) {
-                getOrPut(result) { mutableSetOf() }
+                if (result !in this) this[result] = mutableSetOf()
                 for (ingredient in ingredients) {
                     getOrPut(ingredient) { mutableSetOf() }.add(result)
                 }

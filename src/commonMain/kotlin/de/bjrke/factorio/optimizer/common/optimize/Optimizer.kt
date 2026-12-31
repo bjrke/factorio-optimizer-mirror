@@ -398,7 +398,7 @@ class Optimizer(
     ): Map<Material, Recipe> = buildMap {
         recipes.forEachIndexed { index, recipe ->
             if (solution[index] <= EPSILON) return@forEachIndexed
-            recipe.result.keys.forEach { result -> getOrPut(result) { recipe } }
+            recipe.result.keys.forEach { result -> if (result !in this) this[result] = recipe }
         }
     }
 
