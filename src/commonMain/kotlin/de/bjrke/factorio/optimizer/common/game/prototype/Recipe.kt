@@ -26,7 +26,10 @@ data class ParsedRecipe(
     val surfaceProperties: Map<Surface, Map<SurfaceProperty, Int>> = emptyMap(),
     /** The surface these recipes were filtered for; selects surface-specific recipes. */
     val surface: Surface = Surface.NAUVIS,
-    /** The run's registries; [GameContext.materialRegistry] owns every [Material] in [recipes]. */
+    /**
+     * The run's registries; [GameContext.materialRegistry] owns every [Material] in [recipes] and
+     * policy materials share it.
+     */
     val gameCtx: GameContext,
 ) {
 

@@ -87,7 +87,8 @@ internal class RecipeGraph(private val recipes: List<Recipe>) {
 
     /**
      * Materials with no producer or with a production cycle. The target is the exception: when a
-     * recipe produces it, it must be built rather than imported.
+     * recipe produces it, it must be built rather than imported, or the LP would import the whole
+     * plan.
      */
     fun importableMaterials(target: Material, materials: List<Material>): List<Material> =
         materials.filter { material ->

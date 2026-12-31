@@ -6,6 +6,11 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.factorio.optimizer.common.game.prototype.productivityAdjustedResult
 
+/**
+ * One production in an optimization result. Equality is structural: a belted copy with another
+ * [amount] stays a distinct production even though its [recipe] shares the recipe's result-local
+ * slot.
+ */
 data class FactoryProduction(
     // the demanded material this recipe entry is labeled with; a recipe producing several needed
     // materials (e.g. scrap recycling) is labeled with the one it mostly supplies

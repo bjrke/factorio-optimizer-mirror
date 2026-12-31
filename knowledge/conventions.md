@@ -186,9 +186,10 @@ Promote a finding into `knowledge/` only when it is reusable, stable and verifie
 - reusable across changes, likely to prevent repeated investigation, a stable
   architectural/behavioral fact, a verified convention, or a consequential
   decision.
-- Try the code first: the reason for a value, order or shape belongs in the KDoc of
-  the constant, function or class it governs, where the next editor reads it.
-  `decisions.md` is only for a constraint that no single owner file can carry.
+- Promote a reusable, stable finding into `knowledge/` only when it is cross-file, a workflow, or a
+  lookup map; the knowledge files remain lookup aids and are shortened in place, never dropped.
+  Put a local decision, invariant, value reason or symbol-specific trap in the KDoc of the symbol
+  or file it governs. `decisions.md` is only for a constraint that no single owner file can carry.
 - Put the finding in the file that owns the area: a map fact in `code.md`, layout
   behavior in `layout.md` or `lanes-fluids.md`, planning in `planning.md`, a build
   fact in `build.md`, a test fact in `testing.md`, a way of working here. A trap

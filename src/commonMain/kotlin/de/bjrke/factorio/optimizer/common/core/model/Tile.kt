@@ -17,6 +17,13 @@ private const val COORDINATE_PRIME = 65_521
  * A tile position. The arithmetic operators stay on the type; the geometry and compass helpers live
  * in `CoordinateGeometry.kt`, so a tile stays a small value and the helpers can be read as one
  * vocabulary.
+ *
+ * Together with [Dimension] and [Area] it stays a data class: packing `Coordinate` into one biased
+ * Int (`@JvmInline value class`) measured ~25 % slower on the whole `-Pbenchmark` sweep, and a
+ * multi-field value class behind `-XXLanguage:+FullValueClasses` ~3 % slower with unchanged
+ * allocation. The hot paths hold boxed keys in `Coordinate`-keyed maps and sets, so a value class
+ * adds boxing instead of removing an allocation. Revisit packing only once those maps and sets are
+ * gone, and re-measure both first.
  */
 data class Coordinate(val x: Int, val y: Int) {
     operator fun plus(other: Coordinate) = Coordinate(x + other.x, y + other.y)
@@ -86,6 +93,7 @@ enum class LineSide {
     SOUTH,
 }
 
+/** A grid size; stays a data class for the reason in [Coordinate]. */
 data class Dimension(val width: Int, val height: Int) {
 
     init {
@@ -104,6 +112,7 @@ data class Dimension(val width: Int, val height: Int) {
     }
 }
 
+/** A tile rectangle; stays a data class for the reason in [Coordinate]. */
 data class Area(val topLeft: Coordinate, val dimension: Dimension) : Set<Coordinate> {
     override val size
         get() = dimension.size

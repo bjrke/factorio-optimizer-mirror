@@ -81,58 +81,6 @@ the selected target; a non-target fluid keeps its marker because rows do not pip
 
 **See.** `game/prototype/SurfaceRecipes.kt`, `optimize/Optimizer.kt`, `Recipe.isUnbarrel`.
 
-## 2026-11-27 — The grid vocabulary stays a data class
-
-**Decision.** `Coordinate`, `Dimension` and `Area` stay `data class`es. Packing them, or making them
-value classes, is only worth revisiting once the `Coordinate`-keyed maps and sets are gone.
-
-**Guardrail.** Measured on the whole `-Pbenchmark` sweep: packing `Coordinate` into one biased `Int`
-(`@JvmInline value class`) is ~25 % slower, a multi-field `value class` behind
-`-XXLanguage:+FullValueClasses` ~3 % slower with unchanged allocation, and both buy nothing the
-layout needs. The hot paths hold boxed keys in the `Coordinate`-keyed collections, so a value class
-adds boxing instead of removing an allocation. Re-measure both before reviving either.
-
-**See.** `core/model/Tile.kt`.
-
-## 2026-11-24 — A recipe gets a result-local index after the optimizer
-
-**Decision.** Each `OptimizationResult` mints one dense `RecipeIndex` per production it
-emits — the running recipes in LP order, then the displayed imports — and `IndexedRecipe`
-mirrors `Recipe` and equals/hashes only by that slot, so every post-optimizer recipe
-map/set hashes one int. `FactoryProduction` keeps structural equality, so its recipe hash
-is the index and a belted copy with a different amount remains a distinct production.
-There is no shared indexer: the slot order is the production order the map will become an
-array in, and indexing by first use cannot supply it.
-
-**Guardrail.** A recipe index is result-local: never compare or mix recipes from two
-optimizer results, and let the optimizer mint slots from the production order. Two equal
-`Recipe` values get two slots; the index is not a recipe identity across results.
-`IndexedRecipe` must mirror every `Recipe` field; the index is identity, not a new recipe
-dimension.
-
-**See.** `model/IndexedRecipe.kt`, `model/OptimizationResult.kt`, `optimize/Optimizer.kt`,
-`blueprint/planning/band/DirectFeed.kt`.
-
-## 2026-11-23 — A material belongs to one registry
-
-**Decision.** `Material` is interned per `MaterialRegistry`; its `index` is the registry slot and
-its identity, `equals` is reference equality and `hashCode` is the index. `isFluid` is fixed at
-creation from the registry's fluid names, and `ParsedRecipe.gameCtx` carries the universe the
-recipes and policy materials share.
-
-**Guardrail.** Never create a material outside its run's registry: two registries make equal names
-unequal, and an index is only meaningful in its own universe. The constructor and `copy()` are
-private and the factory needs the `MaterialCreation` opt-in, so a construction outside
-`MaterialRegistry` is a compile error. Production parses the dump into a registry built from
-`data.raw.fluid`; each test suite builds a `GameContext` per scenario. A registry handed to the
-parser must already agree with the dump about which materials are fluids: a throwaway parse checks
-that classification before the caller's registry changes, and a disagreement is rejected instead of
-reclassified. Optimizers and entry points look up existing materials; `ParsedRecipe` owns pseudo
-materials eagerly, so optimization and rejected inputs do not mutate the registry.
-
-**See.** `core/model/Material.kt`, `game/context/{MaterialRegistry,GameContext}.kt`,
-`game/prototype/Recipe.kt`, `game/production/recipeParser.kt`, `optimize/MachineCatalog.kt`.
-
 ## 2026-11-13 — An unproducible target is refused, not hidden from the picker
 
 **Decision.** `ParsedRecipe.forSurface` keeps the dump-wide `materials` list, so the picker and a
@@ -184,24 +132,6 @@ extraction recipe, which stays so the material is still taken from the map.
 
 **See.** `optimize/Optimizer.kt`, `game/selection/ExcludedSelection.kt`,
 `js/component/OptimizationResultPresenter.kt`.
-
-## 2026-11-12 — The intermediate limit keeps the least-used materials
-
-**Decision.** `Optimizer` takes a `maxIntermediates` limit and keeps the least-used crafted
-materials from `ParsedRecipe.usage`; the rest become imports before the LP is solved. The usage
-index is computed once per surface-filtered recipe set and cached on `ParsedRecipe`, and the limit
-is part of the optimizer's configuration, so its result cache is per limit.
-
-**Guardrail.** The target never counts toward the limit; when an allowed recipe produces it, it
-must be built rather than imported, even if it sits in a cycle, or the LP imports the whole plan.
-Recipes removed by `unplannedRecipes` stay removed, including when they produce the target. A
-material a map-extraction recipe supplies does not count either, and its extraction recipe is never
-dropped: extraction enters the blueprint from outside, so the limit must not turn an ore into an
-import. The limit is a size heuristic, not a hard guarantee: a multi-output recipe can still
-produce an excluded material as a byproduct.
-
-**See.** `game/prototype/RecipeUsage.kt`, `optimize/Optimizer.kt`,
-`blueprint/planning/band/RecipeFilter.kt`.
 
 ## 2026-11-11 — A band keeps a shared product on the belt
 

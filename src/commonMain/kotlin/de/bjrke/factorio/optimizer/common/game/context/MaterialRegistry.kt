@@ -14,6 +14,10 @@ import de.bjrke.factorio.optimizer.common.core.model.MaterialCreation
  * array by material index. [fluidNames] is fixed at construction because [Material.isFluid] is
  * immutable: production and the test games seed the dump's real `data.raw.fluid` keys, and only a
  * universe that genuinely has no fluids passes `emptySet()`.
+ *
+ * Entry points and optimizers look up materials with [existing] rather than interning them; a
+ * parsed run owns its pseudo materials eagerly, so optimization and rejected inputs never grow the
+ * registry.
  */
 class MaterialRegistry(private val fluidNames: Set<String>) {
     private val cache = mutableMapOf<String, Material>()

@@ -21,9 +21,11 @@ agent does not need on every turn lives here instead.
 
 ## Where a fact lives
 
-Every fact has one home, chosen by area; other files cross-reference it instead of
-restating it. A trap goes into the `## Traps` section of the file that owns the
-area.
+Every fact has one home; other files cross-reference it instead of restating it. A local decision,
+invariant or symbol-specific trap lives in the KDoc of the symbol or file it governs. The files
+below stay as lookup aids for cross-file constraints, workflows and the area map: move local text
+into code and shorten the section rather than dropping the file. A trap that spans symbols goes
+into the `## Traps` section of the file that owns the area.
 
 - `code.md` — where the code lives and which package may import which.
 - `layout.md` — the pipeline, the grid, routing, compaction and the output.

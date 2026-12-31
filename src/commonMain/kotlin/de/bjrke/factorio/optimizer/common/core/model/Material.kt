@@ -20,7 +20,9 @@ internal annotation class MaterialCreation
  *
  * The registry assigns [index] and [isFluid] at creation. Equality is reference equality: the
  * registry returns one instance per name, so `==` is a pointer compare and [index] is the hash.
- * That keeps the many material-keyed maps and sets cheap without changing their type.
+ * That keeps the many material-keyed maps and sets cheap without changing their type. Two
+ * registries make two materials of the same name unequal, and an index is only meaningful in the
+ * universe that minted it, so never create one outside its run's registry.
  *
  * The constructor is private so [copy] stays private too: a copy would be a second instance of a
  * name, which the registry's identity-based equality cannot account for. [interned] exists only to

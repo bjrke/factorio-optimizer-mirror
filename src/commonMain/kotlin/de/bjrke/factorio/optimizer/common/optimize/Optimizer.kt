@@ -46,8 +46,10 @@ private const val DISPLAY_EPSILON = 1e-4
  *
  * [maxIntermediates] bounds how many produced materials besides the target the plan may build. The
  * least-used materials are kept, so a hub such as a plate becomes an import first. The target never
- * counts; an allowed recipe that produces it is kept. Map-extraction supplies and fluids from
- * unbarrel recipes do not count either.
+ * counts; an allowed recipe that produces it is kept, even in a cycle, or the LP would import the
+ * target and the whole plan. Map-extraction supplies and fluids from unbarrel recipes do not count
+ * either. The limit is a size heuristic, not a hard guarantee: a multi-output recipe can still
+ * produce a material the limit would otherwise import.
  *
  * [excludedMaterials] are imported instead of built: every recipe that produces one is dropped
  * before the LP, so the plan neither calculates nor lays out its production. The target is never
@@ -61,7 +63,10 @@ class Optimizer(
     maxIntermediates: Int = DEFAULT_INTERMEDIATE_LIMIT,
     excludedMaterials: Set<Material> = emptySet(),
 ) {
-    /** The most recently used target results, oldest first. */
+    /**
+     * The most recently used target results, oldest first. The cache belongs to this configured
+     * Optimizer, so it is per recipe set, machine selection, intermediate limit and exclusions.
+     */
     private val cache = LinkedHashMap<Material, OptimizationResult>()
     private val machine = MachineCatalog(parsedRecipe, factories)
 
@@ -329,8 +334,10 @@ class Optimizer(
      *
      * The slot is the entry's position in the emitted list, not the recipe's LP column, so it stays
      * dense for the [FullProductionMap] this returns: recipes come in [finalRecipes] order, then
-     * the imports. The target's best producer is reported even below [DISPLAY_EPSILON], so planning
-     * always sees what makes the target; other recipes that merely also yield it stay suppressed.
+     * the imports. There is no shared indexer: the slot order is the production order the map
+     * becomes an array in, and indexing by first use cannot supply it. The target's best producer
+     * is reported even below [DISPLAY_EPSILON], so planning always sees what makes the target;
+     * other recipes that merely also yield it stay suppressed.
      */
     private fun factoryProductions(
         finalRecipes: List<Recipe>,

@@ -28,9 +28,10 @@ optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
 - Start by reading `knowledge/index.md`, then only the files it points to for
   this work. Verify claims against current code, tests and Git state — notes go stale.
 - Promote reusable, stable, verified findings into the `knowledge/` file that owns
-  the area. A trap goes into that file's `## Traps` section; only a constraint no
-  single owner file can carry goes into `decisions.md`. Put the reason for a value,
-  order or shape in the KDoc it governs.
+  the area; the lookup files stay and shrink in place. A local decision, invariant or
+  symbol-specific trap belongs in the KDoc of the symbol or file it governs; only a
+  constraint no single owner file can carry goes into `decisions.md`. Put the reason
+  for a value, order or shape in the KDoc it governs.
 - Before `/compact` or a pause, run `/handoff` (or state the same points). See
   `knowledge/index.md` §Compaction for details.
 - Writing or changing tests? Read `knowledge/testing.md` first.

@@ -9,7 +9,8 @@ import kotlin.jvm.JvmInline
  * The optimizer assigns one slot per production it emits, and the slot is the recipe's identity for
  * every map and set after the optimizer, so those collections hash one int instead of walking the
  * recipe's ingredient and result maps. It is only meaningful inside the result that minted it:
- * recipes from two results may share a slot number without being the same recipe.
+ * recipes from two results may share a slot number without being the same recipe, so never compare
+ * or mix recipes across results.
  */
 @JvmInline
 value class RecipeIndex(val value: Int) {
@@ -22,8 +23,9 @@ value class RecipeIndex(val value: Int) {
  * A [Recipe] with the dense [RecipeIndex] the optimizer assigned it.
  *
  * The fields mirror [Recipe] one-for-one so post-optimizer code reads the same recipe shape it
- * already knows. Equality and hashing use only [index]: the optimizer mints one slot per production
- * of a result, so two values with the same index are the same production.
+ * already knows; the index is identity, not a new recipe dimension. Equality and hashing use only
+ * [index]: the optimizer mints one slot per production of a result, so two values with the same
+ * index are the same production. Two equal [Recipe] values get two slots.
  *
  * The constructor and [copy] are private, because a copy with a different field would be a second
  * value claiming the same identity. The optimizer's production builder opts in through [of].
