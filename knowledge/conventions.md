@@ -21,7 +21,9 @@ area-specific facts are in the other knowledge files.
   count. `MagicNumber` is deliberately disabled: tile offsets, degrees, game data and
   test expectations read better in place; only opaque algorithm limits get a named
   constant. `ReturnCount` ignores guard clauses, a loop may use up to three
-  `break`/`continue` statements, and destructuring may bind four names. Import the
+  `break`/`continue` statements, and destructuring may bind four names.
+  `StringShouldBeRawString` ignores escaped double quotes because JSON test
+  snippets read better escaped than with raw-string quote concatenation. Import the
   project's own packages by name, never with a wildcard, so every cross-package
   edge is visible in the file's header and review can compare it with the table
   in `code.md`. `de.bjrke.test.*`,

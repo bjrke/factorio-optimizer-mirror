@@ -31,6 +31,12 @@ style:
   LoopWithTooManyJumpStatements:
     maxJumpCount: 3
 
+  # JSON snippets in blueprint tests read better with escaped double quotes
+  # (`"\"name\":\"nutrients\""`) than with raw strings that need `""""` or a
+  # separate `+ '"'`. The rule still asks for raw strings for newlines, tabs and
+  # backslashes.
+  StringShouldBeRawString:
+    ignoredCharacters: [ '\"' ]
 
   # Four named values in a test case (belt, lanes, stack, expected) still read as a
   # statement; five or more are a sign the table row should be a data class.

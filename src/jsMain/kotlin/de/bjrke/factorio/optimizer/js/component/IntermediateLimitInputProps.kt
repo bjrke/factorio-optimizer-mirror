@@ -15,6 +15,7 @@ import react.useRef
 import react.useState
 import web.cssom.ClassName
 import web.cssom.Display
+import web.cssom.inlineFlex
 import web.cssom.rem
 import web.html.HTMLInputElement
 import web.html.InputType

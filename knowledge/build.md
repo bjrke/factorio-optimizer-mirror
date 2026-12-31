@@ -124,7 +124,7 @@ frames, so pass `--stack-depth 40`.
   exist or the build fails with a cryptic error (only the installed version
   string). CI image: `$CI_REGISTRY_IMAGE:latest`
   (`registry.gitlab.com/bjrke/factorio-optimizer:latest`), built from
-  `ci/Dockerfile` on `gradle:9.9.3-jdk25` plus Google Chrome for `jsBrowserTest`.
+  `ci/Dockerfile` on `gradle:9.9.4-jdk25` plus Google Chrome for `jsBrowserTest`.
 
 ## Related tooling
 
@@ -165,6 +165,13 @@ opt-out; the traps below record the failures that layout causes when it drifts.
 
 ## Traps
 
+- **kotlin-wrappers 2026.12.5 needs Kotlin 2.5, the `plugin.js-plain-objects` plugin and
+  explicit CSSOM imports.** The BOM switched CSS enum values from companion members to
+  top-level extension properties on the type's companion (`Position.Companion.absolute`,
+  `Display.Companion.inlineBlock`, ...), moved `rgb`/`rotate`/`scalex` to
+  `web.cssom.functions`, and `none` to `web.cssom.constants`; each used value needs its own
+  import, otherwise Kotlin reports `Unresolved reference 'absolute'`. Also declare npm
+  packages with `npm(...)` directly: `implementation(npm(...))` is deprecated in 2.5.
 - **Pass tool arguments as argv lists, never through `sh -c`.** `updateImages` and
   `updateSprites` run `mogrify`, `chmod`, `pngquant` and `optipng` through
   `runTool`; a filename containing `'` breaks shell quoting and can inject shell
@@ -244,7 +251,7 @@ opt-out; the traps below record the failures that layout causes when it drifts.
   `buildSrc/templates/**` (non-Kotlin) did not. The reason is a
   `ConfigurationCacheFingerprint$WorkInputs` fingerprint written by
   `fileCollectionObserved` (`ConfigurationCacheFingerprintChecker` in
-  `gradle-configuration-cache-9.9.3.jar`, template `an input to %s has changed`;
+  `gradle-configuration-cache-9.9.4.jar`, template `an input to %s has changed`;
   `%s` is `PropertyTrace.Unknown`). An added non-Kotlin file under the same
   `buildSrc/templates/` directory did *not* discard it, so the trigger is the
   glob, not a buildSrc rebuild. `target(String)` builds

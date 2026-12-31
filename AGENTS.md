@@ -2,7 +2,7 @@
 
 > **For AI agents only.** Human developer documentation lives in `README.md`.
 
-Factorio-Optimizer is a Kotlin Multiplatform (Gradle 9.9.3, Kotlin 2.4.21) app
+Factorio-Optimizer is a Kotlin Multiplatform (Gradle 9.9.4, Kotlin 2.5.0) app
 optimizing Factorio factory layouts. Compiles to a React web app (JS) and a CLI
 (JVM).
 

@@ -14,10 +14,14 @@ import web.cssom.Display
 import web.cssom.Position
 import web.cssom.Transform
 import web.cssom.VerticalAlign
+import web.cssom.absolute
 import web.cssom.deg
+import web.cssom.functions.rotate
+import web.cssom.functions.scalex
+import web.cssom.inlineBlock
+import web.cssom.middle
 import web.cssom.px
-import web.cssom.rotate
-import web.cssom.scalex
+import web.cssom.relative
 
 external interface IconProps : Props {
     var name: String

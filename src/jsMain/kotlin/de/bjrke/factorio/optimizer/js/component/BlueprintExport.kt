@@ -47,12 +47,17 @@ import web.cssom.BoxSizing
 import web.cssom.ClassName
 import web.cssom.Display
 import web.cssom.LineStyle
-import web.cssom.None
 import web.cssom.Position
+import web.cssom.absolute
+import web.cssom.block
+import web.cssom.borderBox
+import web.cssom.constants.none
 import web.cssom.deg
+import web.cssom.functions.rotate
 import web.cssom.pct
 import web.cssom.px
-import web.cssom.rotate
+import web.cssom.relative
+import web.cssom.solid
 import web.html.InputType
 import web.html.checkbox
 
@@ -140,7 +145,7 @@ private fun ChildrenBuilder.spriteImage(
                 top = (ref.offsetYTiles * TILE).px
                 width = (ref.widthTiles * TILE).px
                 height = (ref.heightTiles * TILE).px
-                pointerEvents = None.none
+                pointerEvents = none
             }
         }
     }

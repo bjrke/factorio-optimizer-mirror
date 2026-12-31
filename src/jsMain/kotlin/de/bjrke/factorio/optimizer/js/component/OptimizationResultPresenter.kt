@@ -29,10 +29,16 @@ import web.cssom.Display
 import web.cssom.LineStyle
 import web.cssom.VerticalAlign
 import web.cssom.Visibility
+import web.cssom.block
 import web.cssom.ch
+import web.cssom.functions.rgb
+import web.cssom.hidden
+import web.cssom.inlineBlock
+import web.cssom.middle
 import web.cssom.px
 import web.cssom.rem
-import web.cssom.rgb
+import web.cssom.solid
+import web.cssom.visible
 import web.html.HTMLInputElement
 import web.html.InputType
 import web.html.checkbox

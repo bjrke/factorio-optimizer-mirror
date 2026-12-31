@@ -457,7 +457,7 @@ private fun optimalSolution(
 private fun freeSource(material: Material) =
     Recipe(
         name = material.name,
-        ingredients = mapOf(),
+        ingredients = emptyMap(),
         result = mapOf(material to 1.0),
         time = 1.0,
         subgroup = Subgroup(),

@@ -10,6 +10,7 @@ import org.gradle.api.internal.tasks.testing.filter.DefaultTestFilter
 
 plugins {
     kotlin("multiplatform") version libs.versions.kotlin
+    kotlin("plugin.js-plain-objects") version libs.versions.kotlin
     alias(libs.plugins.spotless)
     alias(libs.plugins.detekt)
 }
@@ -132,7 +133,7 @@ kotlin {
             dependencies {
                 implementation(dependencies.platform(libs.kotlin.wrappers.bom))
                 // Minifies the production bundle; see webpack.config.d/02-esbuild-minify.js.
-                implementation(npm("esbuild-loader", "4.5.0"))
+                npm("esbuild-loader", "4.5.0")
                 // https://mvnrepository.com/artifact/org.jetbrains.kotlin-wrappers/kotlin-emotion-react
                 implementation("org.jetbrains.kotlin-wrappers:kotlin-emotion-react")
                 // https://mvnrepository.com/artifact/org.jetbrains.kotlin-wrappers/kotlin-tanstack-react-router
@@ -143,8 +144,8 @@ kotlin {
         jsTest {
             dependencies {
                 implementation(kotlin("test-js"))
-                implementation(npm("@testing-library/react", "16.3.3"))
-                implementation(npm("@testing-library/dom", "10.4.2"))
+                npm("@testing-library/react", "16.3.3")
+                npm("@testing-library/dom", "10.4.2")
             }
         }
 

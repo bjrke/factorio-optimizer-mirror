@@ -22,17 +22,20 @@ import react.Props
 import react.dom.html.ReactHTML.div
 import react.dom.svg.ReactSVG.path
 import react.dom.svg.ReactSVG.svg
-import react.dom.svg.StrokeLinecap
-import react.dom.svg.StrokeLinejoin
 import react.useEffect
 import react.useMemo
 import react.useState
 import web.cssom.ClassName
 import web.cssom.Display
-import web.cssom.None
 import web.cssom.Position
+import web.cssom.StrokeLinecap
+import web.cssom.StrokeLinejoin
+import web.cssom.absolute
+import web.cssom.block
+import web.cssom.constants.none
 import web.cssom.pct
 import web.cssom.px
+import web.cssom.round
 
 internal external interface BlueprintFlowOverlayProps : Props {
     var flow: MaterialFlow
@@ -108,7 +111,7 @@ internal val blueprintFlowOverlay =
                     width = 100.pct
                     height = 100.pct
                     display = Display.block
-                    pointerEvents = None.none
+                    pointerEvents = none
                 }
                 for (flowPath in paths) {
                     drawFlowPath(flowPath, props)
