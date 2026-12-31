@@ -7,6 +7,7 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.factorio.optimizer.common.model.OptimizationResult
 import de.bjrke.factorio.optimizer.js.component.optimizationResult
 import de.bjrke.test.ComponentTest
+import de.bjrke.test.MouseDownOptions
 import de.bjrke.test.render
 import de.bjrke.test.screen
 import react.create
@@ -89,11 +90,7 @@ abstract class OptimizationResultTestBase : ComponentTest() {
     }
 
     /** `{ button: 1 }` as expected by `fireEvent.mouseDown` for the middle button. */
-    protected fun middleButton(): dynamic {
-        val options = js("({})")
-        options.button = 1
-        return options
-    }
+    protected fun middleButton(): MouseDownOptions = MouseDownOptions(button = 1)
 
     protected fun firstBeltInput(): HTMLInputElement =
         screen.getAllByTitle("belts").first() as HTMLInputElement

@@ -172,6 +172,14 @@ opt-out; the traps below record the failures that layout causes when it drifts.
   `web.cssom.functions`, and `none` to `web.cssom.constants`; each used value needs its own
   import, otherwise Kotlin reports `Unresolved reference 'absolute'`. Also declare npm
   packages with `npm(...)` directly: `implementation(npm(...))` is deprecated in 2.5.
+  Wrapper types such as `react.ErrorInfo`, `react.RefObject` and the CSSOM types carry
+  `kotlinx.js.JsPlainObject` from `org.jetbrains.kotlin:kotlin-js-plain-objects`
+  (declared in `jsMain`). Do not mark own React props interfaces with it: their supertype
+  `react.Props` is not a plain object, and the plugin rejects a `JsPlainObject` extending a
+  non-plain interface (`JS_PLAIN_OBJECT_CAN_EXTEND_ONLY_OTHER_JS_PLAIN_OBJECTS`). Interfaces
+  with methods, like the RTL `RenderResult`/`Screen`/`FireEvent` facades, cannot be plain
+  objects either; fixed-shape RTL option helpers use `@JsPlainObject` instead of
+  `js("({})")`.
 - **Pass tool arguments as argv lists, never through `sh -c`.** `updateImages` and
   `updateSprites` run `mogrify`, `chmod`, `pngquant` and `optipng` through
   `runTool`; a filename containing `'` breaks shell quoting and can inject shell

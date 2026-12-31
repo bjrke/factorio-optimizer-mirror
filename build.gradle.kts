@@ -131,6 +131,7 @@ kotlin {
         jsMain {
             resources.srcDir(generateLicenseResource.map { generatedResourcesDir.get().asFile })
             dependencies {
+                implementation(libs.kotlin.js.plain.objects)
                 implementation(dependencies.platform(libs.kotlin.wrappers.bom))
                 // Minifies the production bundle; see webpack.config.d/02-esbuild-minify.js.
                 npm("esbuild-loader", "4.5.0")

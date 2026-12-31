@@ -9,6 +9,8 @@ detekt = { id = "dev.detekt", version = "2.0.0-alpha.8" }
 kotlin = "2.5.0"
 
 [libraries]
+#https://mvnrepository.com/artifact/org.jetbrains.kotlin/kotlin-js-plain-objects
+kotlin-js-plain-objects = { module = "org.jetbrains.kotlin:kotlin-js-plain-objects", version.ref = "kotlin" }
 #https://mvnrepository.com/artifact/org.jetbrains.kotlin-wrappers/kotlin-wrappers-bom
 kotlin-wrappers-bom = { module = "org.jetbrains.kotlin-wrappers:kotlin-wrappers-bom", version = "2026.12.5" }
 #https://mvnrepository.com/artifact/org.jetbrains.kotlinx/kotlinx-serialization-json

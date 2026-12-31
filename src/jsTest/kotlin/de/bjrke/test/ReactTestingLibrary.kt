@@ -5,6 +5,7 @@ package de.bjrke.test
 
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
+import kotlinx.js.JsPlainObject
 import react.ReactNode
 import web.dom.Element
 
@@ -110,28 +111,39 @@ val fireEvent: FireEvent
 
 fun within(element: Element): Screen = TestingLibrary.within(element)
 
-/** `{ target: { value } }` as expected by `fireEvent.change`/`fireEvent.input`. */
-fun changeTo(text: String): dynamic {
-    val target = js("({})")
-    target.value = text
-    val options = js("({})")
-    options.target = target
-    return options
+@JsPlainObject
+external interface ChangeTarget {
+    var value: String
 }
+
+@JsPlainObject
+external interface ChangeOptions {
+    var target: ChangeTarget
+}
+
+@JsPlainObject
+external interface NameOptions {
+    var name: String
+}
+
+@JsPlainObject
+external interface KeyOptions {
+    var key: String
+}
+
+@JsPlainObject
+external interface MouseDownOptions {
+    var button: Int
+}
+
+/** `{ target: { value } }` as expected by `fireEvent.change`/`fireEvent.input`. */
+fun changeTo(text: String): ChangeOptions = ChangeOptions(target = ChangeTarget(value = text))
 
 /** `{ name }` as used by RTL role queries to match an element's accessible name. */
-fun named(name: String): dynamic {
-    val options = js("({})")
-    options.name = name
-    return options
-}
+fun named(name: String): NameOptions = NameOptions(name = name)
 
 /** `{ key }` as expected by `fireEvent.keyDown`/`fireEvent.keyUp`. */
-fun key(keyName: String): dynamic {
-    val options = js("({})")
-    options.key = keyName
-    return options
-}
+fun key(keyName: String): KeyOptions = KeyOptions(key = keyName)
 
 /**
  * Base class for component tests: enables React's act environment (so RTL can flush updates) and
