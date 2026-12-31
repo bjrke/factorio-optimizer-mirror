@@ -55,6 +55,12 @@ import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
  * import trim and compaction are skipped and the layout keeps the coordinates its issues were found
  * in; translating issue areas is not equivalent because a corridor can straddle an area or delete
  * the tile it names.
+ *
+ * Stages are plain classes over the placer or plain data, taking the shared state they own in their
+ * constructor; there is no stage interface and no DI container, because this order is load-bearing.
+ * Shared state several stages mutate lives in one small holder (ImportExtension), not a copied
+ * value; a scalar several stages update is a property of that holder, not a `var` on
+ * [LayoutResult].
  */
 internal fun rowLayout(
     plan: BlueprintPlan,

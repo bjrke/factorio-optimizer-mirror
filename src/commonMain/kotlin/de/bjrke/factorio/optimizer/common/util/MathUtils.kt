@@ -30,7 +30,12 @@ fun <T> countVectors(elements: Array<T>, length: Int) = buildList {
 fun greatestCommonDivisor(first: Int, second: Int): Int =
     if (second == 0) first else greatestCommonDivisor(second, first % second)
 
-/** Slack for a floating-point value that should be whole but carries rounding noise. */
+/**
+ * Slack for a floating-point value that should be whole but carries rounding noise. It is also the
+ * shared test tolerance. A top-level `internal` declaration collides with a file-private one of the
+ * same name in the same package (`Optimizer.kt` has its own private `EPSILON`), so reuse this value
+ * or rename the other constant rather than redeclaring it.
+ */
 const val EPSILON = 1e-9
 
 /**

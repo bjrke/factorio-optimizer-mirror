@@ -12,12 +12,17 @@ private val LOGGER = Logging.getLogger("de.bjrke.factorio.optimizer.buildlogic.d
 /**
  * Serves [siteDir] on `http://localhost:<port>` with the JDK's `jwebserver`, started detached so
  * the build that calls this can end and release its project lock; a foreground server would hold
- * that lock for as long as it serves.
+ * that lock for as long as it serves. There is no live reload: rerun the distribution task and
+ * refresh.
  *
  * A port that already answers is reported and opened in the browser instead of failing: a running
- * UI is not a build error, whether it is this task or the webpack dev server. Pid and log files
- * live in [stateDir], one pair per port, because [stopDevServer] needs the pid and `clean` deletes
- * the site they belong to, not them.
+ * UI is not a build error, whether it is this task or the webpack dev server. Every run opens the
+ * URL, waits for a freshly started server's first answer before opening (a browser opened earlier
+ * shows a connection error), and without `xdg-open` only logs it. Pid and log files live in
+ * [stateDir], one pair per port, because [stopDevServer] needs the pid and `clean` deletes the site
+ * they belong to, not them. The static server only reads the site one request at a time, so
+ * `build/` stays disposable: a clean can delete it while the server runs (it answers 404 until the
+ * next distribution writes it again).
  */
 fun devServer(siteDir: File, stateDir: File, port: String) {
     val url = "http://localhost:$port"

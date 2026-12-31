@@ -132,6 +132,13 @@ kotlin {
             resources.srcDir(generateLicenseResource.map { generatedResourcesDir.get().asFile })
             dependencies {
                 implementation(libs.kotlin.js.plain.objects)
+                // kotlin-wrappers 2026.12.5 needs Kotlin 2.5, plugin.js-plain-objects and
+                // explicit CSSOM imports: wrapper types (ErrorInfo, RefObject, CSSOM types) carry
+                // kotlinx.js.JsPlainObject, while CSS enum values/functions/constants need their
+                // own web.cssom.*, web.cssom.functions.* and web.cssom.constants.* imports. Do
+                // not mark our own React props interfaces @JsPlainObject: react.Props is not a
+                // plain object and the plugin rejects that supertype. Declare npm packages with
+                // npm(...) directly; implementation(npm(...)) is deprecated in Kotlin 2.5.
                 implementation(dependencies.platform(libs.kotlin.wrappers.bom))
                 // Minifies the production bundle; see webpack.config.d/02-esbuild-minify.js.
                 npm("esbuild-loader", "4.5.0")
@@ -175,6 +182,10 @@ tasks.named<Test>("jvmTest") {
     }
 
     if (providers.gradleProperty("profile").isPresent) {
+        // One recording across all test cases: maxParallelForks=1 puts every case in one forked
+        // JVM, whose %p filename is the merged recording. StartFlightRecording does not create
+        // profileDir, so doFirst creates it and clears stale PIDs. JFR truncates stacks at 64
+        // frames; deep Kotlin call chains need the larger stackdepth to keep callers.
         maxParallelForks = 1
         outputs.upToDateWhen { false }
         val profileDir = jvmProfileDir.get().asFile
@@ -188,10 +199,10 @@ tasks.named<Test>("jvmTest") {
         )
     }
 
-    // A build-script exclude also applies when the run is narrowed with `--tests`, so naming the
-    // sweep directly would still match nothing. Once the task knows its command-line includes,
-    // drop the excludes; `TestFilter` does not expose them, hence the internal cast (see
-    // knowledge/build.md §Traps).
+    // A build-script exclude still applies when the run is narrowed with `--tests`, so naming
+    // the sweep directly would match nothing. Once the task knows its command-line includes, drop
+    // the excludes; the public TestFilter does not expose them, hence the internal
+    // DefaultTestFilter cast, read by the test executer after these doFirst actions.
     doFirst {
         (filter as? DefaultTestFilter)
             ?.takeIf { it.commandLineIncludePatterns.isNotEmpty() }
@@ -247,8 +258,7 @@ tasks.register("devServer") {
     dependsOn("jsBrowserDevelopmentExecutableDistribution")
 
     // The task action runs from the configuration cache and must not close over the build script,
-    // so it captures these locals instead of the script properties (see `devServer` and
-    // `knowledge/build.md`).
+    // so it captures these locals instead of the script properties.
     val port = providers.gradleProperty("port").getOrElse("8080")
     val devSiteDir = layout.buildDirectory.dir("dist/js/developmentExecutable").get().asFile
     val devServerDir = layout.projectDirectory.dir(".gradle/dev-server").asFile
@@ -272,14 +282,16 @@ spotless {
     // checkout has a detached HEAD whose content is the commit SHA, so every pipeline
     // discarded the entry (`cannot be reused because file '.git/HEAD' has changed`). The
     // repository has no `.gitattributes`, so git resolves to LF anyway; `UNIX` states that
-    // and keeps the formatter identical on every platform (see `knowledge/build.md`).
+    // and keeps the formatter identical on every platform.
     lineEndings = LineEnding.UNIX
     kotlin {
         // Target the source trees instead of the equivalent `src/**/*.kt` string
         // globs: Spotless turns a glob into `project.fileTree(projectDir)` plus an
         // include, which Gradle resolves while configuring, and the resolved file
         // collection then becomes a configuration cache fingerprint. Every Kotlin
-        // add or edit would discard the entry (see `knowledge/build.md`).
+        // add or edit would discard the entry and report "an input to unknown location
+        // has changed" (ConfigurationCacheFingerprint$WorkInputs); the explicit
+        // source-tree targets cover the same files without that fingerprint.
         target(
             layout.projectDirectory.dir("src").asFileTree.matching { include("**/*.kt") },
             layout.projectDirectory.dir("buildSrc").asFileTree.matching { include("**/*.kt") },
@@ -290,6 +302,11 @@ spotless {
     kotlinGradle { ktfmt().kotlinlangStyle() }
 }
 
+// Known analysis noise: detekt analyses commonMain/commonTest with jvmMain/jvmTest as one
+// fragment and reports "compiler errors found during analysis" for each expect/actual pair though
+// the code compiles (detekt issue #9602); prove a real compile failure with jvmTest. After a
+// package move, a FileNotFoundException for a jar entry that no longer exists can come from a
+// stale analysis index: stop the daemon and rerun rather than editing code.
 detekt {
     source.setFrom(files("src"))
     buildUponDefaultConfig = true
@@ -328,7 +345,7 @@ tasks.register("dumpPrototypes") {
         "dumps data.raw for the base game and the Space Age DLC mods from the factorio steam installation"
 
     // The task action runs from the configuration cache and must not close over the build script,
-    // so it captures these locals instead (see `devServer` and `knowledge/build.md`).
+    // so it captures these locals instead.
     val outputDir = layout.projectDirectory.dir(prototypesDir).asFile
     val rawDir = layout.buildDirectory.dir("prototype-dump").get().asFile
     val binary = factorioDir.resolve("bin/x64/factorio")
@@ -351,7 +368,7 @@ tasks.register("updateSprites") {
     description = "bakes the blueprint preview's entity art from the factorio steam installation"
 
     // The task action runs from the configuration cache and must not close over the build script,
-    // so it captures these locals instead (see `devServer` and `knowledge/build.md`).
+    // so it captures these locals instead.
     val outputDir = project.rootDir.resolve("src/jsMain/resources/sprites")
     val rawDir = layout.buildDirectory.dir("prototype-dump").get().asFile
     val artRoot = factorioDir.resolve("data")

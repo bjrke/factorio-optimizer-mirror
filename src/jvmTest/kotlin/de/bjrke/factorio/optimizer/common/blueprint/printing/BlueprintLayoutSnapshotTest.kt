@@ -29,6 +29,11 @@ import kotlin.test.assertEquals
 /**
  * Characterization tests for the layout pipeline: they pin the exact entity order and every entity
  * field, so a refactor that changes geometry, wiring or placement order fails loudly.
+ *
+ * To prove a stage split is output-neutral, run this suite at the pre-change commit in a clean
+ * worktree (`git worktree add /tmp/opencode/<name> HEAD`), copy the test in and compare the
+ * signatures; identical hashes mean unchanged geometry and entity order. Remove the worktree when
+ * done. The canonical form hashes the serialized artifact itself, not entity `toString()`.
  */
 class BlueprintLayoutSnapshotTest : BaseGameCtxTest() {
 

@@ -52,8 +52,11 @@ class BlueprintSpriteTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
     private fun RenderResult.footprint(titleStart: String): Element? =
         container.querySelector("div[title^=\"$titleStart\"]")
 
-    // the fake catalog points at real icons, so the browser test serves them instead of logging
-    // 404s
+    // The sprites directory holds only the committed art and the test bundle serves jsMain
+    // resources, so a fake SpriteRef must point at a real icon in the test bundle to avoid a
+    // karma 404; real sprites are covered by updateSprites fixtures and SpriteCatalogCoverageTest.
+    // The fake catalog points at real icons, so the browser test serves them instead of logging
+    // 404s.
     private val realChest = "../icons/wooden-chest.png"
     private val realPipe = "../icons/pipe.png"
     private val realMachine = "../icons/assembling-machine-3.png"

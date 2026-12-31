@@ -1,227 +1,97 @@
 # Code map
 
-Where the code lives and how the packages depend on each other. Load this file
-when you need the module map, the package edges, or are moving a file.
+Where the code lives and how the packages may depend on each other. Load this file when you need
+the module map, the package edges, or are moving a file. Local behavior decisions belong in the
+KDoc of the owning symbol; this file points at it.
 
 ## Project
 
-Factorio-Optimizer is a Kotlin Multiplatform app (Gradle, Kotlin) that computes
-layout-optimizing Factorio blueprints. It compiles to a React web app (JS) and a
-CLI (JVM) from one shared core.
+Factorio-Optimizer is a Kotlin Multiplatform app (Gradle, Kotlin) that computes layout-optimizing
+Factorio blueprints. It compiles to a React web app (JS) and a CLI (JVM) from one shared core.
 
 ## Source layout
 
-- `src/commonMain` — shared logic, one package per domain. The dependency direction
-  is one-way, from the vocabulary up to the artifact. The exact edges each package
-  may use are listed under "Package dependencies":
-  - `core/model` — the grid vocabulary and nothing else: `Tile.kt` (`Coordinate`,
-    `Area`, `Dimension`, `Direction`, `Io`), `TileGeometry.kt` (distance and
-    compass helpers), `Material.kt` (the interned material with its registry slot
-    and fluid flag), `IconLayer.kt`. A leaf: it imports no other project package.
-  - `util` — dependency-free helpers: `MinHeap`, `connectedComponents`,
-    `ArrayDeque.drain`, and `MathUtils` (`countVectors`, `greatestCommonDivisor`,
-    `EPSILON`, `snapToWhole`, `epsilonCeil`, `superRound`).
-  - `game/context` — the registries one run shares: `MaterialRegistry.kt` (the
-    per-universe interning and dense index) and `GameContext.kt` (the composition
-    root holding it). It sits above `core.model` and below the rulebook:
-    `game.prototype` reads the registry through `ParsedRecipe.gameCtx`, so it
-    depends on this package.
-  - `game/prototype` — the Factorio rulebook: `Recipe.kt` (`ParsedRecipe`,
-    including its run-owned `biochamberFuel`, `MachineStats`, `Recipe`, `Subgroup`),
-    `Factory.kt` (`Factory`, `FactorySpec`, and the surface-aware `FactoryConfig` with
-    the boiler/heat exchanger group), `Category.kt`,
-    `Logistics.kt` (`BeltStats`/`InserterStats`/`PoleStats`, `Logistics` and
-    `LogisticsConfig`, including item stack sizes), `LogisticsCalculator.kt` (the layout's
-    belt/inserter rates from a selected tier, `LogisticsCalculatorSelection`, `InserterRate`,
-    `TransportCounts`, `beltStackFor`), `SpoilingChest.kt` (the real chest prototypes and inventory
-    slots used for spoiling), `MachineFluidPorts.kt` (the one fluid-port assignment,
-    `prototypeFluidPorts` and `fluidPortsFit`), `Surface.kt` (`Surface`,
-    `SurfaceProperty/Condition`, the surface rules as `Surface.accepts*`
-    extensions; the enum values are the curated fallbacks the dump overrides),
-    `SurfaceRecipes.kt` (`ParsedRecipe.forSurface`),
-    `RecipeUsage.kt` (the cached transitive usage counts, the least-used-first
-    order and the intermediate-limit constants) and `RecipePolicy.kt` (the
-    optimizer's explicit recipe exclusions, `unplannedRecipes`, and the non-mutating
-    `burnerFuel`/`nutrients` lookups).
-  - `game/selection` — the URL/CLI codecs: `Selection.kt`
-    (`Selection`, `SelectionFlag`, `selectionString`, `selectionFromUrl`,
-    `spaceAgeIn`, `fullBeltIn`), `BeltEndSelection.kt`
-    (`beltEndChoiceFromSelection/-FromSelection/-Identifier`),
-    `SurfaceSelection.kt` (`surfaceFromUrl/-Planet`) and `ExcludedSelection.kt`
-    (`excludedMaterialsFromUrl/-ToUrl`, the material exclusions). Only the entry
-    points (UI, CLI) and the tests use it; the layout never sees a URL. A stored
-    selection keeps choices that the active game version/surface cannot use, and
-    `FactoryConfig.resolveStored` derives the effective set with fallbacks; UI
-    actions update the stored choice so toggling Space Age or planet restores it.
-  - `game/production` — reads the prototype dump: `recipeParser.kt` orchestrates
-    it, `RecipeLoader` (the production cache: the per-mods parse and the
-    `forSurface(spaceAge, surface)` view, plus an uncached `parse` into a
-    caller-owned universe), `prototypeDump.kt` (the `loadPrototypeDump` `expect`
-    declaration and the immutable `PrototypeDump` facade decoded once per
-    process), `RecipePrototype.kt`,
-    `JsonFields.kt`, `resourceRecipes.kt`, `customRecipes.kt`
-    (`ALL_SCIENCE_PACKS` from `lab.inputs`, the silo's launch cycle in either
-    game, and the boiler/heat exchanger steam conversions), `spoilageRecipes.kt`,
-    `utils.kt` (normalization) and
-    `prototypeStats.kt` (`machineStats`/`logisticsStats`: machine energy use,
-    belt speed and underground reach, inserter and pole stats); `recipeParser.kt`
-    also reads the `fuelValues` of burnable items and the per-surface
-    `surfaceProperties`.
-  - `optimize` — the optimizer: `Optimizer.kt`, `RecipeGraph.kt` (producer and
-    dependency adjacency), `MachineCatalog.kt` (machine choice and rates) and
-    `LinearProgram.kt`. It takes a `ParsedRecipe`
-    in and returns an `OptimizationResult` (from `model`); it never loads the
-    dump or builds a blueprint. `MachineCatalog.fuelled` adds the fuel in
-    `FactorySpec.fuel`: the surface's burning fuel for the furnaces, and the
-    parsed run's pseudo nutrient fuel for the biochamber, so the fuel is an ordinary
-    solid the plan pays for and the blueprint feeds. Fuel lookup never interns
-    materials. Its output models now live in `model`, so the blueprint planner can
-    consume an optimizer result without
-    depending on the optimizer itself. `Optimizer` takes a `maxIntermediates`
-    limit: it keeps the least-used crafted materials (from `ParsedRecipe.usage`)
-    and turns the rest into imports before solving the LP, so the result cache is
-    per limit. It also takes `excludedMaterials`: every recipe producing one is
-    dropped before reachability and the LP, so the material is imported and the
-    plan neither calculates nor lays out its production. The target is never
-    excluded, and neither is a material a map-extraction recipe supplies: it is
-    always extracted and never counts toward the limit.
-  - `model` — the shared result models: `OptimizationResult`, `FactoryProduction`
-    (per-machine production), `IndexedRecipe` (the post-optimizer recipe
-    identity), `ProductionMap.kt` (`ProductionMap` plus its dense
-    `FullProductionMap`, sparse `SparseProductionMap` and the
-    `ProductionIntMap`/`ProductionDoubleMap`/`IndexSet` caches) and
-    `factoryProductionComparator`. `IndexedRecipe` mirrors a `Recipe`'s fields
-    and equals/hashes only by its result-local index, which the optimizer mints
-    per emitted production, so the planning code's recipe maps and sets hash one
-    int. `FactoryProduction` keeps structural equality, so a belted copy with a
-    different amount stays a distinct production. They sit above the rulebook
-    (`game/prototype`) and are consumed by both the optimizer and the blueprint
-    planner, so `optimize` and the `planning` packages need not couple to each
-    other — both reach the *models* instead. A leaf of its own: it imports only
-    `core/model` and `game/prototype`.
-  - `blueprint` — everything that picks, places and prints a blueprint, split
-    into the `layout`, `planning`, `placing` and `printing` stages below. The
-    optimizer (`optimize`) stays out of it.
-    - `blueprint/layout` — the layout kernel: `LayoutPlacer` (the one editing surface: the tile
-      queries, the write primitives and the `LogisticsCalculator`, from which every entity name and
-      tier fact is derived; it also owns the tunnel index), the private `LayoutBoard` (one fixed
-      dense rectangle of tiles, reservations, primitives; the machine rows size it before anything
-      is written; no prototype facts) in the same file,
-      `LayoutPlacement` (single-tile entity-kind helpers on the placer),
-      `LayoutTunnels` (the surface/end/tunnel placement and the tunnel-link
-      plan), `LayoutUnderground` (the run output lookup, reach and tunnel rebuild),
-      `Tunnels`, `LayoutIndex` (the read-only tile
-      index), `BeltEnd` (how a belt is terminated), `PowerPole` (which pole a
-      selection uses; its supply radius and wire reach come from the dump's
-      `electric-pole` prototype through `Logistics.poles`), `LayoutIssue` (the
-      issue type and its `issue` factory), `LayoutPipes` (the shared pipe rule,
-      `canPlacePipes`) and `FluidSourcePlacement` (the fluid marker block and its
-      link). `entity` holds the entity hierarchy (`LayoutEntity`,
-      `LayoutTransportEntities`, `LayoutEntityStations`, `LayoutSettings`);
-      `validation` holds the invariant checks (`LayoutValidation*.kt`). This tree
-      must never mention the optimizer.
-    - `blueprint/planning` — planning the blueprint. It holds the plan reduction
-      (`blueprintPlan`, `plannedSources`, `BlueprintSelection`, `BandFitValidation`,
-      `SpoilingPlan`) at the stage root and clusters the planner by
-      concern: `plan` — the shared vocabulary (`BlueprintPlan` and its result,
-      the `Planned*` types, `MachineBody` (the physical machine/chest body and its
-      inserter filters), the machine facing and port edges, the budget
-      (`MAX_COPIES`), `ImportExtension` (the import
-      state the marker, trim, compaction and power stages share)); `row` — the row
-      planner (`RowPlanner`, `RowTopology`, `RowPlacement`, `RowBeltPlacement`,
-      `FeedSides`, `Row`, the shape search `RowShapeSolver` and its belt reach
-      `BeltReach`, and the inserter/interface placers, plus the fluid-lane
-      shape in `FluidLane`/`RowFluidLane`/`FluidLanePlacer`); `band` — the
-      direct-feed band (`DirectFeed`, `DirectFeedModel`, `BandSearch`,
-      `FeedCandidates`, `FeedLink`, `RecipeFilter`) and its capacity shrink
-      (`OverCapacityOutputs`). `RecipeFilter` plans smelting;
-      the optimizer's intermediate limit decides which smelting products are built.
-    - `blueprint/placing` — placing the entities and their connections:`route`
-      (the weighted A* shared by belts and pipes — `LayoutRouter`,
-      `RouteSearch`, `RouteGrid`, `RouteProfile`), `routing` (implicit delivery
-      — `Delivery*`, `Import*`, `FluidFeedLinker`, `SplitDeliveryRouter`,
-      `BeltRouteRules` and `MixedTurnFeeds`),
-      `plumbing` (the fluid feed and drain column — `FluidFeeder`, `FluidLaneFeed`,
-      `FluidOutputColumn`, `FluidRouting`), `special` (the path, power and pole-bridge,
-      material-search and belt-end passes — `PathPlacer`, `PowerPlacer`, `PoleBridge`,
-      `MaterialSearch`, `BeltEndConnector`) and `compaction` (`LayoutCompaction`,
-      `CompactionPass`, `SeamGrid`, `UndergroundSpans`, `UndergroundStretcher`).
-    - `blueprint/printing` — emitting the artifact: `model` (the planned
-      blueprint: `Blueprint` with its placed `LayoutEntity`s, `BlueprintWire` —
-      imports only `blueprint/layout/entity`, so the encoders
-      and the assembly can share it without a cycle), `json` (`Blueprint.toJson`,
-      `BlueprintEntityJson.kt` — writes the wire JSON directly from a
-      `LayoutEntity`; a leaf nothing else may import), `output`
-      (`BlueprintString.kt`, `FactorioUrl.kt`, `ChestWires.kt`) and `inspection`
-      (the ASCII layout and dump — `LayoutAscii*.kt`, `LayoutDump.kt`). The
-      ordered `rowLayout()` pipeline lives in `RowLayout.kt` and its read-back in
-      `LayoutResult.kt` at the `blueprint` root, not in this stage (see
-      `layout.md`).
-    - `blueprint/flow` — the derived candidate material topology over finished entities:
-      `MaterialFlow`, covered-tile `FlowNode`s, directed `FlowEdge`s and inserter endpoints. It
-      preserves materials, exact belt lanes and underground links without filtering invalid
-      candidates, so the web preview and future validations can share it. It reads `LayoutIndex`
-      and entity/layout helpers, never validation or preview code.
-    - `blueprint/preview` — what the web preview draws: the variant keys the bake
-      (`updateSprites`) and the view share (`spriteVariant`), the neighbor lookup
-      behind them, the catalog lookup with its upright-rotation fallback
-      (`placement`), and the `catalog.json` parser. It reads layout entities and
-      never the wire format.
+- `src/commonMain` — shared logic, one package per domain, one-way from the vocabulary up to the
+  artifact:
+  - `core/model` — grid vocabulary: `Tile.kt` (`Coordinate`, `Area`, `Dimension`, `Direction`,
+    `Io`), `TileGeometry.kt` (distance/compass helpers), `Material.kt` (interned material,
+    registry slot, fluid flag), `IconLayer.kt`. A leaf: no project imports.
+  - `util` — dependency-free helpers: `MinHeap`, `connectedComponents`, `ArrayDeque.drain`,
+    `MathUtils`.
+  - `game/context` — per-run registries: `MaterialRegistry` and `GameContext`; sits above
+    `core.model` and below the rulebook.
+  - `game/prototype` — the Factorio rulebook: `Recipe.kt` (`ParsedRecipe`, `Recipe`, `Subgroup`),
+    `Factory.kt` (`Factory`, `FactorySpec`, `FactoryConfig`), `Category`, `Logistics`,
+    `LogisticsCalculator`, `SpoilingChest`, `MachineFluidPorts`, `Surface`, `SurfaceRecipes`,
+    `RecipeUsage` (intermediate-limit constants), `RecipePolicy` (`unplannedRecipes`, fuel and
+    nutrient lookups).
+  - `game/selection` — URL/CLI codecs: `Selection`, `BeltEndSelection`, `SurfaceSelection`,
+    `ExcludedSelection`; only entry points and tests see it (the layout never sees a URL). Stored
+    choices and their effective fallbacks are owned by `Selection`/`FactoryConfig` KDoc.
+  - `game/production` — prototype dump loading: `recipeParser.kt` orchestrates it; `RecipeLoader`
+    caches parsed sets per game/surface and parses caller-owned universes; `prototypeDump.kt` is the
+    shared decoded dump; `RecipePrototype`, `JsonFields`, `resourceRecipes`, `customRecipes`,
+    `spoilageRecipes`, `utils`, `prototypeStats`. Synthetic recipe rules live in their KDoc.
+  - `optimize` — the optimizer: `Optimizer`, `RecipeGraph`, `MachineCatalog`, `LinearProgram`. It
+    returns an `OptimizationResult` and never loads the dump or builds a blueprint; its limits,
+    exclusions and fuel model live in `Optimizer`/`MachineCatalog` KDoc.
+  - `model` — shared result models: `OptimizationResult`, `FactoryProduction`, `IndexedRecipe`,
+    `ProductionMap` (dense/sparse caches), `factoryProductionComparator`. A leaf above the rulebook;
+    identity/equality rules live in `IndexedRecipe`/`FactoryProduction` KDoc.
+  - `blueprint` — everything that plans, lays out and prints a blueprint; `optimize` stays out of
+    it.
+    - `blueprint/layout` — layout kernel: `LayoutPlacer` (the one editing surface; private
+      `LayoutBoard`/`TileGrid`/`RowReservations` kernel), `LayoutPlacement`, `LayoutTunnels`,
+      `LayoutUnderground`, `Tunnels`, `LayoutIndex`, `BeltEnd`, `PowerPole`, `LayoutIssue`,
+      `LayoutPipes`, `FluidSourcePlacement`; `entity/` holds the entity hierarchy and `validation/`
+      the invariant checks.
+    - `blueprint/planning` — plan reduction at the stage root (`blueprintPlan`, `plannedSources`,
+      `BlueprintSelection`, `BandFitValidation`, `SpoilingPlan`); `plan/` is the shared plan
+      vocabulary and budget (`BlueprintPlan`, `Planned*`, `MachineBody`, `ImportExtension`, row
+      belt packing); `row/` is the row planner and topology (`RowPlanner`, `RowTopology`,
+      `RowPlacement`, `RowBeltPlacement`, `FeedSides`, `RowShapeSolver`, belt reach, fluid lanes
+      and inserter/interface placers); `band/` is the direct-feed band search, feed candidates,
+      links, capacity shrink and recipe filter.
+    - `blueprint/placing` — `route/` (weighted A* and route profiles/grid/search), `routing/`
+      (implicit delivery, imports, split delivery, belt route rules, mixed turns), `plumbing/`
+      (fluid feeder, lanes, drain output column, routing helpers), `special/` (path, power,
+      pole bridge, material search, belt-end connector) and `compaction/` (compaction pass,
+      seam grid, splices, underground spans/stretcher/merger).
+    - `blueprint/printing` — `model` (`Blueprint`/`BlueprintWire`), `json` (wire encoders),
+      `output` (`BlueprintString`, `FactorioUrl`, `ChestWires`), `inspection` (ASCII board/legend
+      and dump). `rowLayout` and `LayoutResult` live at the `blueprint` root; see `layout.md`.
+    - `blueprint/flow` — candidate material topology over finished entities (`MaterialFlow`,
+      `FlowGraph`, `ConveyorFlow`, `UndergroundFlow`, `PlumbingFlow`, `InserterFlow`); the web
+      preview filters and traces it.
+    - `blueprint/preview` — preview data: variant keys shared by bake and view (`SpriteVariant`),
+      neighbor lookup, placement fallback, catalog parser, placement boxes.
   - plus the dumped `prototypes/` resources.
-- `src/jsMain` — React web UI (kotlin-wrappers: `react`, the TanStack router
-  `tanstack.react.router`, `emotion-react`); entry `js/index.kt`;
-  `common/game/production/loadRecipe.kt` pulls the dumps via `@JsModule` and the
-  webpack config in `webpack.config.d/`. `component/` holds the components; the
-  blueprint preview and its hover text in `BlueprintTooltip.kt` read the blueprint's
-  own `LayoutEntity`s, and the title must be passed through `IconProps.title`,
-  because `Icon` falls back to its own label and an icon that covers the tile
-  shadows any title on its container. `BlueprintExport.kt` draws the baked sprites
-  from `src/jsMain/resources/sprites/` (`SpriteAssets.kt` imports `catalog.json` as
-  an `asset/source` string); an entity without a baked placement draws no picture,
-  and `SpriteCatalogCoverageTest` guards that the catalog covers every layout entity.
-- `src/jvmMain` — CLI entry `jvm/CliOptimizer.kt`, argument parsing
-  `jvm/CliArgsParser.kt`/`CliOptionValues.kt`/`CliArguments.kt`/`CliUsageException.kt`;
-  `jvm/common/game/production/loadRecipe.kt` loads recipes from a classpath
-  resource. An explicit `--name=value` accepts only an exact prototype identifier
-  or exactly one code character (Nauvis is `n` for the CLI), so a typo fails
-  instead of matching a character inside it; explicit numeric, stack and machine
-  values are rejected instead of clamped or dropped, while URL segments keep
-  their documented fallbacks and clamps, and only the URL `selection` segments
-  keep scanning characters.
-- `src/commonTest` — shared kotlin-test suites, run by both `jvmTest` and
-  `jsBrowserTest`; must stay platform-neutral. Every suite sits in the package it
-  tests (`commonTest/…/common/blueprint/printing/…`, `.../game/production/…`), and shared
-  helpers live in a `fixtures` package (`common/fixtures`: `testLogistics`,
-  `calculator`, the material and named-recipe fixtures (`RecipeFixtures.kt`), the
-  optimizer fixtures and the test-only `BlueprintPlan.recipes` view;
-  `blueprint/printing/fixtures`: plans, layout assertions and the minimal fluid-row
-  helpers).
-- `src/jvmTest` / `src/jsTest` — platform-specific tests; JVM suites that need
-  the build output or the source tree (`IconCoverageTest`) and the CLI
-  integration tests live there.
+- `src/jsMain` — React web UI (kotlin-wrappers: `react`, TanStack router, `emotion-react`); entry
+  `js/index.kt`; `component/` holds components; `common/game/production/loadRecipe.kt` pulls dumps
+  via `@JsModule`; webpack config is in `webpack.config.d/`. `BlueprintExport` draws baked sprites,
+  `SpriteAssets` imports `catalog.json`, and `SpriteCatalogCoverageTest` guards catalog coverage.
+  Component/tooltip conventions are in `Icon.kt` and `BlueprintExport.kt` KDoc.
+- `src/jvmMain` — CLI: `jvm/CliOptimizer.kt`, argument parsing (`CliArgsParser`, `CliOptionValues`,
+  `CliArguments`, `CliUsageException`), classpath recipe loader; strict option rules are in
+  `parseArgs` KDoc.
+- `src/commonTest` — shared kotlin-test suites run by both `jvmTest` and `jsBrowserTest`; must
+  stay platform-neutral and follow the package it tests. Shared fixtures live under
+  `common/fixtures`; layout/printing fixtures under `blueprint/printing/fixtures`. Test placement
+  and assertion rules are in `testing.md` and the fixture/assertion KDoc.
+- `src/jvmTest` / `src/jsTest` — platform-specific tests (build-output/source-tree suites, CLI
+  integration, React component tests).
 
-`commonMain` compiles to both targets, so platform differences belong in the
-target-specific `loadRecipe.kt`/`index.kt` files (the `loadRecipe.kt` ones are
-`expect`/`actual` pairs with the common declaration, both in
-`common.production`).
-
-Package size budgets are enforced by review — see `conventions.md`. Count the top-level `.kt`
-files in each package directory. Package names use dots here, but directories use slashes:
-`game.production` is `game/production`.
+`commonMain` compiles to both targets: platform differences belong in target-specific
+`loadRecipe.kt`/`index.kt` files (the `loadRecipe.kt` files are `expect`/`actual` pairs).
+Package size budgets are in `conventions.md`; count top-level `.kt` files per directory.
 
 ## Package dependencies
 
-Each package imports the others by name (no project wildcards; the
-`WildcardImport` rule in `config/detekt/detekt.yml` allows only `de.bjrke.test.*`
-from this repository), and a symbol no other package needs is `internal`: the
-compiler then rejects a cross-package use. That is the whole enforcement: **no test
-checks these edges** — a guard that needs to prove itself by injecting the
-violation belongs at the build level, not in the app suites. The table below is
-the intent; keep a change to it deliberate and reviewable, never widen a row to
-make an existing edge legal.
-
-The arrows point one way from the vocabulary up to the artifact (leaf
-dependencies at the bottom, the assembly root at the top):
+Each package imports the others by name (no project wildcards; see `config/detekt/detekt.yml` for
+the allowed wildcard exceptions), and a symbol no other package needs is `internal`: the compiler
+rejects a cross-package use. **No test checks these edges**; keep the table deliberate and never
+widen a row to make an existing edge legal. Arrows point from the vocabulary up to the assembly
+root:
 
 ```
 core.model < game.context < game.prototype < game.production
@@ -238,12 +108,8 @@ blueprint.layout.entity < blueprint.printing.model <
 ```
 
 `blueprint.printing.model` is the planned-blueprint leaf the encoders share; `blueprint` is the
-assembly root and imports the placing stages, `blueprint.planning.plan` and
-`blueprint.planning.row`, and `blueprint.printing.{model,output,inspection}`. Only
-the entry points (UI, CLI) and the tests import `blueprint` itself, for `rowLayout` and
-`LayoutResult` (which live at the `blueprint` root). The optimizer's *results* are reached
-through the shared `model` package — planning and `optimize` never import each
-other.
+assembly root. Only entry points and tests import `blueprint` itself (`rowLayout`, `LayoutResult`).
+Optimizer results are reached through `model`; planning and `optimize` never import each other.
 
 | package | may use | may not reach |
 | --- | --- | --- |
@@ -253,15 +119,15 @@ other.
 | `game.prototype` | `core.model`, `game.context` | `game.production`, `model`, `optimize`, `blueprint` |
 | `game.production` | `core.model`, `game.context`, `game.prototype`, `util` | `model`, `optimize`, `blueprint` |
 | `game.selection` | `blueprint.layout`, `core.model`, `game.context`, `game.prototype` | `optimize`, `model`, the dump loader |
-| `model` | `core.model`, `game.prototype` | everything above (the shared result models) |
-| `optimize` | `core.model`, `game.prototype`, `model`, `util` | `game.production` (the dump loader), `game.selection`, `blueprint` |
-| `blueprint` | `blueprint.layout`, `blueprint.layout.validation`, the placing stages, `blueprint.planning.{plan,row}`, `blueprint.printing.{model,output,inspection}`, `game.prototype` | `blueprint.printing.json`, `optimize` (the optimizer stays out) |
-| `blueprint.layout` | `blueprint.layout.entity`, `core.model`, `game.prototype` | `optimize`, `blueprint`, the stages above |
+| `model` | `core.model`, `game.prototype` | everything above |
+| `optimize` | `core.model`, `game.prototype`, `model`, `util` | `game.production`, `game.selection`, `blueprint` |
+| `blueprint` | `blueprint.layout`, `blueprint.layout.validation`, placing stages, `blueprint.planning.{plan,row}`, `blueprint.printing.{model,output,inspection}`, `game.prototype` | `blueprint.printing.json`, `optimize` |
+| `blueprint.layout` | `blueprint.layout.entity`, `core.model`, `game.prototype` | `optimize`, `blueprint`, stages above |
 | `blueprint.layout.entity` | `core.model`, `game.prototype` | everything else |
 | `blueprint.layout.validation` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.flow`, `core.model`, `util` | `blueprint` and above |
 | `blueprint.flow` | `blueprint.layout`, `blueprint.layout.entity`, `core.model` | validation, preview, printing, placing, planning, `blueprint`, `optimize` |
 | `blueprint.preview` | `blueprint.flow`, `blueprint.layout.entity`, `core.model` | validation, printing, placing, planning, `blueprint`, `optimize` |
-| `blueprint.planning` | `blueprint.planning.{band,plan,row}`, `core.model`, `game.production`, `game.prototype`, `model`, `util` | `layout` (it builds a plan, not a grid), the placing/printing stages |
+| `blueprint.planning` | `blueprint.planning.{band,plan,row}`, `core.model`, `game.production`, `game.prototype`, `model`, `util` | `layout`, placing/printing stages |
 | `blueprint.planning.plan` | `core.model`, `game.prototype`, `model` | `layout`, `blueprint` |
 | `blueprint.planning.row` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.placing.route`, `blueprint.planning.plan`, `core.model`, `game.prototype`, `model`, `util` | `routing`, `blueprint` |
 | `blueprint.planning.band` | `blueprint.planning`, `blueprint.planning.plan`, `core.model`, `game.prototype`, `model`, `util` | the layout |
@@ -270,54 +136,29 @@ other.
 | `blueprint.placing.plumbing` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.placing.route`, `blueprint.placing.special`, `blueprint.planning.{plan,row}`, `core.model`, `game.prototype` | `routing`, `blueprint` |
 | `blueprint.placing.special` | `blueprint.layout`, `blueprint.layout.entity`, `core.model`, `game.prototype`, `util` | `routing`, `blueprint` |
 | `blueprint.placing.compaction` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.layout.validation`, `blueprint.planning.plan`, `core.model` | `routing`, `blueprint` |
-| `blueprint.printing.model` | `blueprint.layout.entity` | everything above (the planned-blueprint leaf) |
-| `blueprint.printing.json` | `blueprint.layout.entity`, `blueprint.printing.model`, `core.model` | — and **nothing may import it**: it is a leaf writer |
-| `blueprint.printing.inspection` | `blueprint.layout`, `blueprint.layout.entity`, `core.model` | `blueprint` and above (it only reads a finished layout) |
+| `blueprint.printing.model` | `blueprint.layout.entity` | everything above |
+| `blueprint.printing.json` | `blueprint.layout.entity`, `blueprint.printing.model`, `core.model` | **nothing may import it** (leaf writer) |
+| `blueprint.printing.inspection` | `blueprint.layout`, `blueprint.layout.entity`, `core.model` | `blueprint` and above |
 | `blueprint.printing.output` | `blueprint.layout.entity`, `blueprint.printing.model`, `core.model`, `game.production` | `blueprint`, `blueprint.printing.json` |
 
-A nested package is its own unit: it may use its parent, and the parent may not use
-the child unless its row says so (`layout` cannot see `layout.entity` merely
-because the names are related — `layout.entity` is listed explicitly). A package
-that both is a directory and a symbol prefix (`layout` and `layout.entity`) is
-resolved from its full dotted name, so an edge to `…layout.entity.X` belongs to
-`layout.entity`, not to `layout`.
+A nested package is its own unit: it may use its parent, and the parent may not use the child
+unless its row says so. Resolve a package that is both a directory and a symbol prefix
+(`layout`/`layout.entity`) from its full dotted name, so an edge to `…layout.entity.X` belongs to
+`layout.entity`.
 
-When the compiler rejects a symbol, the edge is missing from the table: adding a
-package or a dependency means adding a row deliberately. §Traps below has the
-recipe for moving a file (the compiler's error list is the only reliable source of
-edges).
+When the compiler rejects a symbol, the edge is missing from the table: add a package or a
+dependency row deliberately.
 
 ## Traps
 
-- **detekt's `ForbiddenImport` is a flat, global list — it cannot express
-  per-package edges.** `allowedImports` is one global list; `forbiddenImports` is
-  merged from every entry. `pkg.**` matches members of `pkg` and all nested
-  packages; a bare `pkg` matches nothing. `ForbiddenImport` stays empty on purpose;
-  the edges are the table above.
-- **Package edges cannot be derived from Kotlin imports or a text scan.** An import
-  proves a type reference, not which package may reach which. Text scanning is
-  fragile (multi-line headers, KDoc references, same names in several packages).
-  If an edge checker is ever automated, read the compiled constant pool or resolve
-  from the compiler's unresolved-reference list.
-- **An architecture guard must read the build output, not the source tree.** A
-  source-tree scan can pass vacuously. If a Gradle-level check is added, prove it
-  by injecting the violation it should reject.
-- **Classycle, Konture and bespoke scanners were evaluated and rejected.**
-  Classycle expects Java naming; Konture mislabels local/private/library types.
-  Recognize a wrong report by a violation naming a symbol under a package that
-  does not declare it.
-- **A `sed`/`python` import rewrite is only a hint; the compiler is the arbiter.**
-  Run `./gradlew compileKotlinJvm compileTestKotlinJvm` after every move and fix
-  only what it names. The reliable recipe: `git mv`, `sed` the `package` line,
-  then add the import the compiler asks for, one symbol at a time.
-- **Do not rebuild an import block from a name-based usage scan.** It corrupts
-  files by truncating qualified names and importing members/parameter names.
-  Never guess a name-to-package mapping.
-- **A moved symbol needs an explicit import at every use site.** Kotlin resolves
-  names from the file's own package only. `expect`/`actual` pairs must move
-  together (same package, all source sets).
-- **A moved `expect`/`actual` pair needs its source-set directories created too.**
-  The JS `loadRecipe.kt` is also the `@JsModule` target the webpack config
-  resolves.
-- **A package that is both a directory and a symbol prefix needs care in
-  scanners.** Resolve from the full dotted path, never from a prefix match.
+- **Edges stay intentional and reviewable.** The compiler (`internal`) and review enforce them;
+  `ForbiddenImport` cannot express per-package edges (see `config/detekt/detekt.yml`). If an edge
+  checker is ever automated, it belongs at the Gradle/build level and must read the build output,
+  not a source scan; prove it by injecting the violation it should reject. Classycle, Konture and
+  bespoke scanners were evaluated and rejected (wrong Java assumptions, mislabeled
+  local/private/library types).
+- **A moved symbol needs an explicit import at every use site.** After `git mv` and changing the
+  package, let the compiler list the missing imports and fix only those, one symbol at a time;
+  never rebuild an import block from a name-based scan. Move `expect`/`actual` pairs together and
+  create their source-set directories too. The compiler is the arbiter: run
+  `./gradlew compileKotlinJvm compileTestKotlinJvm` after every move.

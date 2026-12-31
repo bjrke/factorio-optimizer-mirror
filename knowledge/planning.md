@@ -2,8 +2,7 @@
 
 How the optimizer selects recipes and how a plan becomes rows and direct-feed bands. Load this
 file when you change `Optimizer`, `BlueprintSelection`, `DirectFeed` or the band search; the
-layout that consumes the plan is in `layout.md`, and the cross-file constraints are in
-`decisions.md`.
+layout that consumes the plan is in `layout.md`, and the owning symbols' KDoc carries each rule.
 
 ## Recipe identity and rates
 

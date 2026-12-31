@@ -11,6 +11,13 @@ private const val imageChangedThreshold = 200_000
 
 private val LOGGER = Logging.getLogger("de.bjrke.factorio.optimizer.buildlogic.updateImages")
 
+/**
+ * Copies new or significantly changed 120x64 icon sources into [iconsDir], keeping only the
+ * top-left 64x64 crop, then optimizes the changed files with `mogrify`, `pngquant` and `optipng`. A
+ * file whose top-left region differs by at most [imageChangedThreshold] is left untouched.
+ * Duplicate source names are warned about and the first in path order wins. Requires ImageMagick
+ * and `pngquant`/`optipng` on the path; the tools run through [runTool] as argv lists.
+ */
 fun updateImages(iconsDir: File, sources: ConfigurableFileTree) {
     iconsDir.mkdirs()
 

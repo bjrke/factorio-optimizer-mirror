@@ -132,6 +132,12 @@ fun decode(blueprint: String): String {
     return output.decodeToString(0, size)
 }
 
+/**
+ * A built layout fixture: `rowLayout` runs lazily once per fixture (it does not cache), and every
+ * fact below reads the one `LayoutResult.layoutDump` read-back, the same list CLI `--layout` and
+ * the web preview read. A test that builds a layout asserts `failures` empty unless it pins failure
+ * reporting; `dump`/the read-backs must not be replaced by top-level wrappers.
+ */
 data class Layout(
     val plan: BlueprintPlan,
     val logistics: LogisticsCalculator =

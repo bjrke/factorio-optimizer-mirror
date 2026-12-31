@@ -39,6 +39,11 @@ fun production(
 internal fun optimizationResult(recipe: Recipe, factory: Factory) =
     optimizationResult(production(recipe, factory))
 
+/**
+ * Builds a result whose productions are re-indexed `0 until size`, so suites never depend on the
+ * shared fixture sentinel slot; compare `recipe.recipe` for recipe identity, never an
+ * `IndexedRecipe`.
+ */
 internal fun optimizationResult(vararg productions: FactoryProduction): OptimizationResult {
     val indexedProductions =
         Array(productions.size) { index ->

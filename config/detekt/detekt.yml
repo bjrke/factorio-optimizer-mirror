@@ -1,9 +1,13 @@
 # Overrides on top of detekt's default config (see `buildUponDefaultConfig` in
 # build.gradle.kts). The default rule set is kept; only the budgets this project
 # cares about are adjusted here.
+# MatchingDeclarationName: a file with one top-level declaration is named after it; React
+# component files carry @file:Suppress("MatchingDeclarationName") because the props type keeps the
+# suffix. A declaration-level @Suppress does not silence light-mode findings; put it at file
+# level. UnusedParameter on external props interfaces is the same light-mode limitation.
 complexity:
-  # This project keeps a source file under 500 lines; a class that outgrows it is
-  # the signal to split the file.
+  # LargeClass counts a class, not a file line: the class is capped at 500 lines, so split by
+  # responsibility rather than chasing a per-file line count.
   LargeClass:
     allowedLines: 500
 
@@ -44,10 +48,10 @@ style:
     maxDestructuringEntries: 4
 
   # The project's own packages are imported name by name: an edge that is a wildcard is
-  # invisible to the boundary rules below, which only see explicit imports (see
-  # `knowledge/decisions.md`, 2026-10-21). The serialization DSL is different: JSON code
-  # is a separate layer that reads as one vocabulary. Standard-library and third-party
-  # wildcards are still allowed.
+  # invisible to the boundary rules below, which only see explicit imports (the package-edge table
+  # lives in `knowledge/code.md`). The serialization DSL is different: JSON code is a separate
+  # layer that reads as one vocabulary. Standard-library and third-party wildcards are still
+  # allowed.
   WildcardImport:
     excludeImports:
       - 'java.util.*'
@@ -55,17 +59,15 @@ style:
       - 'kotlin.test.*'
       - 'de.bjrke.test.*'
 
-  # Package edges (see `knowledge/decisions.md`, 2026-10-21). The rule is on and
-  # the list is empty on purpose: detekt 2.0.0-alpha.6 cannot express this
-  # pipeline's edges. `allowedImports` is a single global list, and every
-  # `forbiddenImports` entry applies to *every* file, so a package can only be
-  # listed when no other package may import it. Here the builder imports every
-  # stage, the stages import each other through the shared vocabulary
-  # (`layout`, `plan`, `route`), and the drivers and tests import the read-back
-  # packages, so no package qualifies: measured, every `pkg.**` entry either
-  # forbids an allowed edge or is unreachable. The edges stay enforced by the
-  # compiler (`internal` symbols) and by review. If detekt ever grows per-package
-  # permission, the intended edges are listed in `knowledge/decisions.md`.
+  # Package edges (the table lives in `knowledge/code.md`). The rule is on and the list is
+  # empty on purpose: detekt 2.0.0-alpha.6 cannot express this pipeline's edges. `allowedImports`
+  # is a single global list, and every `forbiddenImports` entry applies to *every* file, so a
+  # package can only be listed when no other package may import it. Here the builder imports every
+  # stage, the stages import each other through the shared vocabulary (`layout`, `plan`, `route`),
+  # and the drivers and tests import the read-back packages, so no package qualifies: measured,
+  # every `pkg.**` entry either forbids an allowed edge or is unreachable. The edges stay enforced
+  # by the compiler (`internal` symbols) and by review. `pkg.**` matches members of `pkg` and all
+  # nested packages; a bare `pkg` matches nothing.
   ForbiddenImport:
     active: true
     forbiddenImports: [ ]

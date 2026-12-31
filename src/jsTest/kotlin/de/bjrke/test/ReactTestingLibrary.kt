@@ -150,6 +150,11 @@ fun key(keyName: String): KeyOptions = KeyOptions(key = keyName)
  * Base class for component tests: enables React's act environment (so RTL can flush updates) and
  * unmounts everything rendered by a test afterwards, since RTL only auto-cleans under a Jest-like
  * runner.
+ *
+ * Keep component tests synchronous and fire debounced work with `withFakeTimers`: `@AfterTest`
+ * cleanup runs as soon as the test function returns, so a `@Test` that returns a Promise is
+ * unmounted before its assertions run. Render inside the Promise only when a real async boundary is
+ * being tested (`TextEditHistoryTest`).
  */
 abstract class ComponentTest {
     @BeforeTest

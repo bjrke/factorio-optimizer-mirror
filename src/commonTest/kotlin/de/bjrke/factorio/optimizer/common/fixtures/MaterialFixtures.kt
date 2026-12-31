@@ -2,7 +2,8 @@ package de.bjrke.factorio.optimizer.common.fixtures
 
 /**
  * The real fluids the fixture recipes use. `BaseGameCtxTest` marks them in its registry, so a
- * synthetic recipe sees the same fluid/solid split the dump gives the real prototypes.
+ * synthetic recipe sees the same fluid/solid split the dump gives the real prototypes;
+ * `TestFluidNamesTest` keeps this set equal to the dumps' real fluids.
  */
 internal val TEST_FLUID_NAMES =
     setOf(

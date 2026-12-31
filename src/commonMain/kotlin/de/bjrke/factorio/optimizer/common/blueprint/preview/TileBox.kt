@@ -47,6 +47,9 @@ data class TileBox(
  * The box this placement paints around an entity occupying [area]: its picture turned to
  * [SpritePlacement.rotation] plus the shadow, which is never turned. The shadow still widens the
  * box because it falls outside the entity's footprint, and the preview draws it under every body.
+ * The view is sized from these boxes, not from entity footprints alone: the game's art overhangs
+ * its tile (a belt's curve, a pole's shadow, the electromagnetic plant's two-tile east shadow), so
+ * omit this and the foreignObject clips the overhang in a straight cut at the view edge.
  */
 fun SpritePlacement.bounds(area: Area): TileBox {
     val centerX = area.x + area.width / 2.0

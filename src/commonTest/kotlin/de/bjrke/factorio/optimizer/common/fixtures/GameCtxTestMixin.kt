@@ -5,6 +5,13 @@ import de.bjrke.factorio.optimizer.common.game.production.RecipeLoader
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.factorio.optimizer.common.game.prototype.forSurface
 
+/**
+ * Context-parameterized test helpers: every material and fixture recipe comes from the suite's own
+ * [gameCtx] (equality is reference equality, so never mix materials from two contexts).
+ * `forActiveMods`/`forSurface` build a fresh dump-backed [ParsedRecipe] in that registry and cache
+ * nothing, sharing only the immutable prototype dump; the context must already know every fluid a
+ * kept recipe uses, because the parse throws on a disagreement rather than routing it as a solid.
+ */
 interface GameCtxTestMixin {
 
     val gameCtx: GameContext

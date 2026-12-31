@@ -69,6 +69,10 @@ internal fun asciiBoard(entities: List<LayoutEntity>): AsciiBoard {
 /**
  * The character for every entity: machines count up in digits, belts show their material's code,
  * and inserters and loaders point the way their material goes.
+ *
+ * `of` groups the entity kinds first (`ChestLikeEntity`, `Plumbing`) and switches over the group in
+ * its own function: an exhaustive `when` over every entity kind directly reached Detekt's
+ * CyclomaticComplexMethod limit, and grouping keeps the dispatch exhaustive for new kinds.
  */
 private class AsciiCodes(entities: List<LayoutEntity>) {
     private val listedMaterials = materials(entities)

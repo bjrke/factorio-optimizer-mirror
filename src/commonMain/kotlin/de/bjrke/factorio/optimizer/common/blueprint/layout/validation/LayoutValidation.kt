@@ -17,6 +17,11 @@ import de.bjrke.factorio.optimizer.common.blueprint.layout.issue
  * `LayoutValidationLaneCoverage.kt`, `LayoutValidationFlow.kt`, `LayoutValidationFluid.kt`,
  * `LayoutValidationLoader.kt`) and appends to the shared error list; their order is the order the
  * errors are reported in.
+ *
+ * A belt fed by several materials is only a merge when its own lanes cannot hold them: the
+ * ahead/side-load checks compare the LaneLoad of every belt tile against the material it receives,
+ * so a planned mixed input belt joining two single-material lanes is valid while a merge into an
+ * occupied lane is reported. `LayoutValidationTransportTest` pins both sides.
  */
 internal fun validateLayout(entities: List<LayoutEntity>): List<LayoutIssue> {
     val errors = mutableListOf<LayoutIssue>()

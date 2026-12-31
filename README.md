@@ -4,39 +4,31 @@
 
 [![pipeline status](https://gitlab.com/bjrke/factorio-optimizer/badges/main/pipeline.svg)](https://gitlab.com/bjrke/factorio-optimizer/-/pipelines/latest?ref=main)
 
-#### Website
-<https://bjrke.gitlab.io/factorio-optimizer>
+Website: <https://bjrke.gitlab.io/factorio-optimizer>
 
-#### Predefined Run Configs of IntelliJ:
-`./gradlew jsBrowserProductionRun --continuous` or
-`./gradlew jsBrowserDevelopmentRun --continuous`
-
-#### recipes / prototypes
-The recipe and prototype data is dumped from the Factorio data stage with
-`factorio --dump-data` for the base game and base + Space Age DLC. The resolved
-`data.raw` JSON is stored in `src/commonMain/resources/prototypes/{base,space-age}.json`.
+## Run locally
 
 ```shell
-./gradlew dumpPrototypes   # needs a Factorio install
-./gradlew updateGameData   # refreshes prototypes, icons and sprites together
+./gradlew run                  # CLI; options are in CliArgsParser.kt
+./gradlew devServer            # web UI on http://localhost:8080
+./gradlew stopDevServer        # stop the servers devServer started
+./gradlew check                # formatting, detekt, JVM and browser tests
 ```
 
-At runtime the web UI and the CLI use the base dump, or the Space Age dump when
-the Space Age toggle is on.
+Predefined IntelliJ run configurations use `./gradlew jsBrowserProductionRun --continuous`
+or `./gradlew jsBrowserDevelopmentRun --continuous` (humans only; agents use `devServer`).
 
-#### Updating Icons
+## Generated game data
 
-You need a Linux Factorio Steam installation and `imagemagick optipng pngquant`:
+The recipe/prototype data is dumped from the Factorio data stage (`factorio --dump-data`) for
+base and base + Space Age DLC, stored under `src/commonMain/resources/prototypes/`. At runtime the
+web UI and CLI use the base dump, or the Space Age dump when the toggle is on.
 
 ```shell
-sudo apt install imagemagick optipng pngquant
-./gradlew updateImages
+./gradlew updateGameData   # prototypes, icons and preview sprites together
+./gradlew dumpPrototypes   # needs a Linux Factorio install
+./gradlew updateImages     # needs imagemagick optipng pngquant
+./gradlew updateSprites    # bakes preview art into src/jsMain/resources/sprites/
 ```
 
-#### Blueprint preview sprites
-
-`./gradlew updateSprites` bakes the game's entity art into
-`src/jsMain/resources/sprites/` (one PNG per entity/variant plus `catalog.json`).
-Entities the bake does not cover fall back to their icon.
-
-Full details and caveats: `knowledge/build.md` §Generated data.
+Full prerequisites, commands and caveats: `knowledge/build.md` §Generated data.

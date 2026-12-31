@@ -6,7 +6,8 @@ package de.bjrke.factorio.optimizer.common.blueprint.printing.inspection
  * glyph. A legend decodes the codes and the failures are listed below the grid.
  *
  * The grid comes from [asciiBoard] and the explanations from [asciiLegend]; this function only
- * arranges them in the reported order.
+ * arranges them in the reported order. The ascii glyph switch over every `LayoutEntity` groups the
+ * kinds first to stay under Detekt's Complexity limit (see `AsciiCodes`).
  */
 internal fun layoutAscii(dump: LayoutDump): String {
     if (dump.entities.isEmpty()) return "layout: empty\n"

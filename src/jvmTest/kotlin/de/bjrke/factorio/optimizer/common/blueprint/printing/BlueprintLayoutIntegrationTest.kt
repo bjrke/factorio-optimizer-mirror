@@ -46,7 +46,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** Layout invariants on the real prototype dump: overlap, belts, tunnels and compaction. */
+/**
+ * Layout invariants on the real prototype dump: overlap, belts, tunnels and compaction. Every real
+ * target is built once in `realBlueprintsAreValid` and checked against all invariants there; add a
+ * new invariant to that table instead of a second table over the same targets. A memoized `Layout`
+ * fixture is not an option because suites may run in parallel.
+ */
 class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
 
     /**

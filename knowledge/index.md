@@ -6,7 +6,7 @@ state — notes go stale.
 
 | Load | When |
 | --- | --- |
-| `knowledge/code.md` | you need the module map, the package dependency table, the package budgets, or are moving a file |
+| `knowledge/code.md` | you need the module map, the package dependency table, or are moving a file |
 | `knowledge/layout.md` | you change the blueprint pipeline, a route, compaction, poles, belt ends or the blueprint output |
 | `knowledge/lanes-fluids.md` | you change belt lanes, mixed rows, import trimming, fluid ports or fluid lanes |
 | `knowledge/planning.md` | you change the optimizer, selection, imports, direct feed or the band search |
