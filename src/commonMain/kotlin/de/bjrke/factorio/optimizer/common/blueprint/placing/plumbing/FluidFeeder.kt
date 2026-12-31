@@ -93,7 +93,8 @@ internal class FluidFeeder(
     /**
      * Joins each drain lane to the feed lane of the same fluid on the same row, so a machine's
      * product supplies its own input instead of leaving the blueprint. Runs after the other routes
-     * so the link can go around what they placed.
+     * so the link can go around what they placed; report the link only when no side tile is free or
+     * no route exists.
      */
     fun connectLanes() {
         for (connection in lanes.connections()) {

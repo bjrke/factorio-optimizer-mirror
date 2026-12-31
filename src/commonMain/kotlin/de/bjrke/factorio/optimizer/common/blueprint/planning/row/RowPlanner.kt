@@ -285,6 +285,11 @@ internal class RowPlanner(
     }
 }
 
+/**
+ * The half load each produced output belt carries, keyed by material: a produced input inherits its
+ * producer outlet's load through its route and consumer handoff, so every tile claims the same
+ * lane.
+ */
 private fun List<Row>.producedOutputLoads(plan: BlueprintPlan) = buildMap {
     for (row in this@producedOutputLoads) {
         for (belt in row.belts) {

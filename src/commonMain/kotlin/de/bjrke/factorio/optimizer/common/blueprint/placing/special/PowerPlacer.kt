@@ -80,8 +80,9 @@ internal class PowerPlacer(
      * The pole tile a belt gives up when no free tile is in reach: the pole takes the belt tile and
      * the two tiles beside it become the ends of a one-tile tunnel, so the lane keeps its load and
      * the pole costs no tile. This is the power fix for a machine edge packed end to end with
-     * inserters: its belts above and its machines below leave a medium pole no free tile at all.
-     * The belt is rewritten as a side effect; the returned tile is the one the caller must pole.
+     * inserters: its belts above and its machines below leave a medium pole no free tile at all,
+     * and a burner furnace's fuel belt fills the inserter row the same way for a small pole. The
+     * belt is rewritten as a side effect; the returned tile is the one the caller must pole.
      *
      * The pole tile may not be an inserter end, or that inserter would lose the belt or machine it
      * reaches. A tunnel end is fine: it stays a transport tile and still feeds the inserter. Among

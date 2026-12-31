@@ -27,7 +27,8 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction.EAST
  *
  * The column is the feed tile east of the marker strip, the same anchor
  * [BeltEndConnector.placeSolidConnector] takes, so the strip occupies `column - connector.width
- * until column`.
+ * until column`. The trim only moves markers east of [IMPORT_FEED]; a mixed feed that turns before
+ * its merge has no straight prefix and stays inline, never dragging the column west.
  */
 internal class ImportTrimmer(
     private val placer: LayoutPlacer,

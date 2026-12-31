@@ -12,7 +12,9 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
 
 /**
  * The candidate material topology of a layout. Node references index [nodes]. A splitter's internal
- * distribution is not inferred between its covered tiles; consumers apply that policy.
+ * distribution is not inferred between its covered tiles; consumers apply that policy. Invalid or
+ * foreign candidates stay in the graph so future validations can see them; the web preview filters
+ * and traces the graph for its flow curves.
  */
 internal data class MaterialFlow(
     val nodes: List<FlowNode>,

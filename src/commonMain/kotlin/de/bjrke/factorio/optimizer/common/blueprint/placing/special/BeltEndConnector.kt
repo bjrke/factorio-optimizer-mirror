@@ -43,8 +43,9 @@ internal class BeltEndConnector(private val placer: LayoutPlacer, private val be
             }
 
     /**
-     * Whether the selected end is a chest marker. Its inserters sit inside the import extension, so
-     * the passes that keep poles out of that extension read this instead of a second [BeltEnd].
+     * Whether the selected end is a chest marker. Its inserters sit inside the import extension and
+     * are powered, so poles may sit there and the passes that keep poles out of the extension skip
+     * `poleWestBound` when this is true; they read this instead of a second [BeltEnd].
      */
     val isChest
         get() = beltEnd.isChest

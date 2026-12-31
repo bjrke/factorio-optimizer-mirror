@@ -22,7 +22,11 @@ import kotlin.math.max
 /** Upper bound on the machines of one direct-feed band, so a band cannot run away. */
 const val GROUP_MAX_MACHINES = 10
 
-/** A band with more than one link stays one machine shorter, keeping wide rows powerable. */
+/**
+ * A band with more than one link stays one machine shorter, keeping wide rows powerable. A wide
+ * band forces belt crossings (which can only tunnel), and a longer multi-link band can leave
+ * inserters outside pole coverage.
+ */
 internal const val MULTI_LINK_MAX_MACHINES = 9
 
 /** The longest window a group with [links] links may build. */

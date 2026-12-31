@@ -18,7 +18,8 @@ internal fun LayoutPlacer.undergroundOutputOf(input: UndergroundEntity): Undergr
 
 /**
  * The output [input] pairs with, using one rule for the placer and validation. Pipe ends may be
- * adjacent; belt ends keep one tile between them, and a belt run keeps its exact lane load.
+ * adjacent; belt ends keep one tile between them, and a belt run keeps its exact lane load. Match
+ * the far end by material and direction, never by position: two runs can tunnel in the same column.
  */
 internal fun pairedUndergroundOutput(
     input: UndergroundEntity,

@@ -27,6 +27,7 @@ internal data class SpriteLayer(
     val shiftX: Double = 0.0,
     val shiftY: Double = 0.0,
     val tint: List<Double>? = null,
+    /** A shadow layer is baked as its own picture, never painted into the entity's image. */
     val drawAsShadow: Boolean = false,
     /**
      * Whether to mirror this layer across the entity's horizontal axis. Factorio draws an

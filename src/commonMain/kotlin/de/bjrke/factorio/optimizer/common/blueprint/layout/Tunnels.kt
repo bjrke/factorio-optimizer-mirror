@@ -6,7 +6,7 @@ package de.bjrke.factorio.optimizer.common.blueprint.layout
  * differ, so a tile keeps one bit per axis and kind — only a matching pair clashes.
  *
  * Four bits per tile answer a route's clash check without hashing a tile, an axis and a prototype
- * name.
+ * name. The `pipe` kind is always `material.isFluid`, never a prototype name.
  */
 internal class Tunnels(private val width: Int, private val height: Int) {
     private val flags = ByteArray(width * height)

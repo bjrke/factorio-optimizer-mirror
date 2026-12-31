@@ -25,7 +25,10 @@ internal const val MACHINE_COUNT_EPSILON = 1e-6
 sealed interface BlueprintPlanResult {
     data class Planned(val plan: BlueprintPlan) : BlueprintPlanResult
 
-    /** Nothing (sensible) can be built, with a human-readable explanation. */
+    /**
+     * Nothing (sensible) can be built, with a human-readable explanation. The web blueprint panel
+     * renders nothing for an unavailable plan and keeps the reason on the disabled copy button.
+     */
     data class Unavailable(val reason: String) : BlueprintPlanResult
 }
 

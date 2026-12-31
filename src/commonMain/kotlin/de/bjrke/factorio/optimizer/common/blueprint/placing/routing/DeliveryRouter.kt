@@ -147,7 +147,12 @@ internal class DeliveryRouter(
         return false
     }
 
-    /** Reserves the tile east of every solid sink's output belt, before routes run. */
+    /**
+     * Reserves the tile east of every solid sink's output belt, before routes run. The row
+     * reservation makes the product row a wall from the placed output belt east, so other feeds go
+     * around the row's west side or tunnel under it; the connector itself is placed only after
+     * compaction.
+     */
     fun reserveSinkOutputRows(rows: List<Row>) {
         for (material in plan.solidSinks) {
             for (row in rows) {

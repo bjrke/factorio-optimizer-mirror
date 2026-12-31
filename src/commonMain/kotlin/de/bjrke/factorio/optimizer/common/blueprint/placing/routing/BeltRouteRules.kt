@@ -23,7 +23,9 @@ import de.bjrke.factorio.optimizer.common.core.model.neighbors
  * (`LayoutRouterTest.aCornerMayTurnOverAForeignBeltItDoesNotFeed`).
  *
  * A buried entrance dives instead of feeding the tile it faces, so only an output end is exempt;
- * `LayoutValidation*` uses the same rule.
+ * `LayoutValidation*` uses the same rule. Where belts meet perpendicularly, compare the receiving
+ * lane, not just the material set: a side-load into a belt fed from behind needs a single-material
+ * source in the target's near lane, and a mixed source never side-loads.
  */
 internal class BeltRouteRules(private val placer: LayoutPlacer) {
 
@@ -79,7 +81,10 @@ internal class BeltRouteRules(private val placer: LayoutPlacer) {
      * Whether a belt at [coordinate] leaving in [direction] would run straight at a reserved feed
      * or another feed's approach tile, blocking it or side-loading its lane. The reported
      * advanced-circuit layout relies on this check reading the arrival direction
-     * (`advancedCircuitUrlOnlyTunnelsForItsBandedFeeds`).
+     * (`advancedCircuitUrlOnlyTunnelsForItsBandedFeeds`). A row reservation is a wall for surface
+     * routes, not a feed approach: this check reads tile feed reservations only (`rowWalls =
+     * false`), so a foreign route may face a reserved product row to tunnel under it, while
+     * `routable` still rejects the row's tiles for surface steps.
      */
     private fun facesReservedFeed(
         coordinate: Coordinate,

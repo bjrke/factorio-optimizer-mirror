@@ -27,6 +27,10 @@ internal class LayoutResult(
     val issues: List<LayoutIssue>,
 ) {
 
+    /**
+     * The one read-back of the built layout: placed entities plus issues with the area each blames.
+     * CLI `--layout`, tests and the web preview's issue boxes all read this same list.
+     */
     fun layoutDump(): LayoutDump = LayoutDump(entities, issues)
 
     fun blueprint(): Blueprint =

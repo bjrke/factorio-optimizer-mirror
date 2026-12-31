@@ -21,7 +21,9 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
  * the north-to-south [units] order plus each belt's preferred side.
  *
  * Nodes are row **positions** in `BlueprintPlan.rows`, never row values: two structurally equal
- * rows are two occurrences.
+ * rows are two occurrences. The topology keeps whole-machine `rowInputs`/`rowOutputs` for ranking
+ * producers; scaled belt rates drive `planRows` strips only, because scaling them here reorders
+ * rows and can split pole networks.
  */
 internal class RowTopology(plan: BlueprintPlan) {
 

@@ -18,6 +18,12 @@ private const val MAX_COMPACTION_PASSES = 256
  * one; the pins and the west bound move with the import group compaction shifts. The pass
  * alternates the axis after every corridor it applies, so neither orientation starves; when the
  * preferred one has no corridor, the other is used.
+ *
+ * Validation is all-or-nothing over the whole layout: a single pre-existing error anywhere rejects
+ * every candidate, which is why `rowLayout` appends `validateLayout` errors to the shared failure
+ * list instead of letting a silently disabled compaction ship a broken layout. Fix the error; do
+ * not relax the gate. A candidate that fails only after the stretch is ruled out by its seam path
+ * and the loop tries the next corridor.
  */
 internal class CompactionPass(
     private val placer: LayoutPlacer,

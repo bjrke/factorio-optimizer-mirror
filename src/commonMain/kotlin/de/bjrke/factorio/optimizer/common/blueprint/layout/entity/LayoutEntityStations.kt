@@ -92,7 +92,9 @@ data class PipeToGroundEntity(
 
     /**
      * The side this end joins its surface pipe on. A pipe-to-ground connects only there: the other
-     * sides are closed, which is why two different fluids may stand side by side.
+     * sides are closed, which is why two different fluids may stand side by side. The blueprint
+     * writer serialises [mouth] as the entity direction while [direction] stays the run's travel
+     * direction, so the wire direction flips only for an input end.
      */
     val mouth: Direction
         get() = if (io == Io.INPUT) direction.opposite() else direction

@@ -215,9 +215,11 @@ internal fun <T> inserterPattern(inserterCounts: List<Pair<T, Double>>, columnCo
 /**
  * The fluid-port columns of one machine: [PortColumns.top] keeps the ports on the north edge free,
  * [PortColumns.bottom] those on the south edge. Only the ports the recipe's fluid counts use are
- * reserved: the chemical plant's unused top corner stays available for a long inserter. The ports
- * come from the same [prototypeFluidPorts] table the fluid feed reads, so the two stages cannot
- * drift apart; a side port is routed and does not take an inserter column here.
+ * reserved: the chemical plant's unused top corner stays available for a long inserter, so a port
+ * never costs an input inserter. The inserter pattern spreads over the remaining free columns and
+ * falls back to the machine's last column. The ports come from the same [prototypeFluidPorts] table
+ * the fluid feed reads, so the two stages cannot drift apart; a side port is routed and does not
+ * take an inserter column here.
  */
 internal fun inserterPortColumns(
     factory: Factory,

@@ -31,7 +31,9 @@ import kotlinx.serialization.json.putJsonObject
 /**
  * One placed entity as the blueprint wire format writes it. [entityNumber] is its one-based
  * position in the blueprint; the layout entity itself carries every field, so this is the only
- * place that knows how the domain maps onto the wire.
+ * place that knows how the domain maps onto the wire. Together with `BlueprintSettingsJson`, its
+ * `when` blocks list every `LayoutEntity` type, so a new entity type fails to compile until the
+ * writer handles it.
  */
 internal fun LayoutEntity.toJson(entityNumber: Int) = buildJsonObject {
     val entity = this@toJson

@@ -30,7 +30,8 @@ private fun checkInserter(
     errors: MutableList<LayoutIssue>,
 ) {
     val tile = inserter.area.topLeft
-    // a long inserter reaches one tile further, but still drops right beside itself
+    // a long-handed inserter reaches two tiles in both directions: pickup and drop use the same
+    // reach
     val reach = if (inserter.long) 2 else 1
     checkSource(index.at(tile + inserter.direction.step * reach), inserter, errors)
     checkDrop(index.at(tile - inserter.direction.step * reach), inserter, errors)

@@ -137,6 +137,10 @@ data class LogisticsConfig(val logistics: Logistics, val spaceAge: Boolean = tru
             (!it.spaceAgeOnly || spaceAge) && it.identifier in logistics.belts
         }
 
+    /**
+     * The only inserter list the UI, URL decoder and `--inserter=` may use; never
+     * [InserterTier.entries], whose burner and long-handed tiers are `selectable = false`.
+     */
     val availableInserters =
         InserterTier.entries.filter {
             it.selectable && (!it.spaceAgeOnly || spaceAge) && it.identifier in logistics.inserters

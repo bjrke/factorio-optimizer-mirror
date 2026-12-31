@@ -65,7 +65,10 @@ private const val MAX_SPOILING_MODE_STEPS = 4
  * A target no recipe produces is the optimizer's [Category.IMPORT] pseudo source, an import rather
  * than a machine; it is reported as [BlueprintPlanResult.Unavailable] instead of being laid out. A
  * target whose recipe emits more solid results than a row has belt rows for cannot be laid out
- * either; multi-solid targets within the budget get one filtered belt and sink per result.
+ * either; multi-solid targets within the budget get one filtered belt and sink per result. Only the
+ * target production decides availability: an imported ingredient stays a planned source, and an
+ * import production must never reach the layout — `DirectFeed.targetRow` would place
+ * `Factory.NO_FACTORY` with the material as its recipe.
  */
 fun blueprintPlan(
     result: OptimizationResult,

@@ -32,6 +32,10 @@ internal annotation class MaterialCreation
 data class Material
 private constructor(
     val name: String,
+    /**
+     * The real item/fluid name blueprint JSON writes. A pseudo plan material keeps a display [name]
+     * but emits the item it stands for (the biochamber's pseudo nutrient fuel writes `nutrients`).
+     */
     val prototypeName: String,
     val index: Int,
     val isFluid: Boolean,

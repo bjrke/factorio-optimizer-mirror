@@ -7,7 +7,8 @@ private data class WidthRun(val bold: Boolean, val points: List<FlowPoint>)
 
 /**
  * Splits a traced route where full and laned conveyor styling changes. Corners are computed before
- * this split, and both sides of a width change share the boundary between their tiles.
+ * this split and the split happens at tile boundaries after the whole route is traced, so both
+ * sides of a width change share the boundary between their tiles.
  */
 internal fun beltWidthPaths(
     flow: MaterialFlow,

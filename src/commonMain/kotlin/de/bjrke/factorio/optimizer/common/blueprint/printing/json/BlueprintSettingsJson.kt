@@ -26,6 +26,14 @@ import kotlinx.serialization.json.putJsonArray
 /** The stock an infinity chest keeps available, matching what the game writes into a blueprint. */
 private const val INFINITY_STOCK = 100
 
+/**
+ * Writes an entity's settings fields in blueprint order: `request_filters`, `bar`, `mirror`,
+ * `infinity_settings`, and an inserter's `filters` array plus `use_filters: true` only when it has
+ * a filter. Together with `BlueprintEntityJson`, the `when` lists every entity type so a new one
+ * fails to compile. An infinity pipe writes `infinity_settings` only as a source; a sink is
+ * unfiltered and writes none, so the game deletes whatever reaches it. Every item/fluid name comes
+ * from `Material.prototypeName`.
+ */
 internal fun LayoutEntity.putSettingsInBlueprintOrder(json: JsonObjectBuilder) {
     when (this) {
         is InfinityChestEntity -> json.put("infinity_settings", settings.chestJson())

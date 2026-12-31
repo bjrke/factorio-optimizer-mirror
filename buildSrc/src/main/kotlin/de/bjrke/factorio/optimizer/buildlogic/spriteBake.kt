@@ -134,7 +134,14 @@ internal val SPRITE_PROTOTYPE_TYPES: List<String> =
  * PNGs are removed first so a variant that the current dumps no longer produce cannot linger. An
  * entity or variant the bake cannot understand is warned about and skipped, never fatal: the
  * preview falls back to that entity's icon. [rawDir] holds the `base.json`/`space-age.json`
- * `--dump-data` output, and [artRoot] is the install's `data` directory.
+ * `--dump-data` output, and [artRoot] is the install's `data` directory, so the frame metadata
+ * always matches the art it reads.
+ *
+ * The preview shows static game art only: it vendors no third-party renderer and shows no animation
+ * or zoom, because it answers whether the layout looks right rather than how it runs. Never
+ * hand-write a sprite or resolve frame layout at runtime; a new entity kind or art shape gets a
+ * variant baked here, and keeping a `draw_as_shadow` layer out of the entity picture is part of
+ * that contract.
  */
 fun updateSprites(rawDir: File, artRoot: File, outputDir: File) {
     val base = rawDir.resolve("base.json")

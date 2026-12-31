@@ -80,7 +80,9 @@ internal class ImportExtension {
     val pinnedImportTiles = mutableSetOf<Coordinate>()
 
     /**
-     * West of this column lies the import extension (markers and supply belts), not the factory.
+     * West of this column lies the import extension (markers and supply belts), not the factory. A
+     * chest marker is powered, so the sites that update this bound skip it when `beltEnd.isChest`
+     * and poles may sit in the extension.
      */
     var poleWestBound = Int.MIN_VALUE
 

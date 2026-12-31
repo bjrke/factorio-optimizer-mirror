@@ -38,6 +38,23 @@ import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
  * The [beltEnd] chooses how a solid belt ends: the constant-combinator label (the default), an
  * infinity chest, or a chest the belt's inserters feed from or to. A fluid belt always keeps the
  * constant-combinator/pipe label, since a chest cannot carry a fluid.
+ *
+ * The pass order is load-bearing: machine rows, sink reservation and source preparation, fluid
+ * lanes and source markers, solid imports, produced trunks, the drain/feed lane link, fluid drains,
+ * import trim, underground stretch, the shared drain output column, compaction, the solid target
+ * output connector, poles (which place their wires), a second stretch for a belt a pole buried, and
+ * finally validation. Fluid lanes must precede solid belts, solid imports precede produced
+ * deliveries, the lane link follows the other routes so it can go around them, and the import trim
+ * precedes the stretch.
+ *
+ * All failures append to the one list carried by [LayoutResult.issues]: row budget, target output,
+ * routes, validation, fluid ports and power share it, and a pre-existing error that switches
+ * compaction off is therefore reported instead of silently shipping an uncompacted layout. Each
+ * gate reads `failures.isEmpty()` at its own point in the pipeline, never a frozen snapshot, so it
+ * also sees failures appended by a later pass that ran before the gate. Once a failure exists the
+ * import trim and compaction are skipped and the layout keeps the coordinates its issues were found
+ * in; translating issue areas is not equivalent because a corridor can straddle an area or delete
+ * the tile it names.
  */
 internal fun rowLayout(
     plan: BlueprintPlan,

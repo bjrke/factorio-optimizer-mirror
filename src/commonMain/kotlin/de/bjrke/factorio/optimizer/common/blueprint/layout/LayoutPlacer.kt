@@ -89,7 +89,11 @@ internal class LayoutPlacer(
     val endY: Int
         get() = board.endY
 
-    /** The tile query without building a [Coordinate], for hot route neighbors. */
+    /**
+     * The tile query without building a [Coordinate], for hot route neighbors. Out-of-board queries
+     * look empty (`entityAt` returns null and [isFree] is true), so placement searches must clip
+     * both axes and the complete entity footprint to [bounds] before writing.
+     */
     fun entityAt(x: Int, y: Int) = board.entityAt(x, y)
 
     /** The tile query without building a [Coordinate], for hot route neighbors. */
@@ -103,7 +107,11 @@ internal class LayoutPlacer(
     fun reservedMaterialAt(x: Int, y: Int, rowWalls: Boolean = true) =
         board.reservedMaterialAt(x, y, rowWalls)
 
-    /** Marks [coordinate] as needed by a feed or source of [material]. */
+    /**
+     * Marks [coordinate] as needed by a feed or source of [material]. `approach = true` marks the
+     * tile a solid feed takes from behind without blocking its route; [reservedMaterialAt] reads
+     * that material, and [BeltRouteRules] admits only that material there.
+     */
     fun reserve(coordinate: Coordinate, material: Material, approach: Boolean = false) =
         board.reserve(coordinate, material, approach)
 

@@ -94,7 +94,8 @@ private fun pipeCuttable(
  * `(primary - primaryRange.first) * secondaryCount + (secondary - secondaryRange.first)`:
  * compaction builds this grid for every candidate seam, so a `Coordinate`-keyed map would hash on
  * the hot path. [undergroundSpans] is passed in because it is the same for every grid of one
- * orientation.
+ * orientation. Run ends are stored as offsets relative to [secondaryRange], never raw secondary
+ * coordinates, because a secondary coordinate may itself be `-1`.
  */
 internal class SeamGrid(
     val orientation: SeamOrientation,
