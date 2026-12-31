@@ -86,7 +86,8 @@ private fun DirectFeedContext.mayGrow(group: List<FeedLink>, candidate: FeedLink
 /**
  * Whether [candidate] would turn a product that currently leaves the group over a belt into an
  * internal link while another plan consumer still needs it. A band cannot export such a product, so
- * its other consumers would be stranded.
+ * its other consumers would be stranded. `consumersInPlan` carries the main plan's consumers into
+ * the belted pass, so a shared product stays on the belt there as well.
  */
 internal fun DirectFeedContext.internalizesSharedOutput(
     group: List<FeedLink>,

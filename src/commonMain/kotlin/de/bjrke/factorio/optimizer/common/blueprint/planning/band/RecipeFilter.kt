@@ -10,8 +10,10 @@ import de.bjrke.factorio.optimizer.common.model.IndexedRecipe
  * planned; the optimizer's intermediate limit decides which smelting products are built. A recipe
  * may have any number of fluid results, because fluids leave a row through their own lanes, and any
  * number of solid results, each getting its own row output belt; row packing enforces
- * `MAX_ROW_BELTS` and by-product outputs become output sinks. The target is not exempt here;
- * `DirectFeedContext.included` seeds whatever production the optimizer chose.
+ * `MAX_ROW_BELTS` and by-product outputs become output sinks. An import is a synthetic
+ * `Category.IMPORT` recipe, so buildability is decided from the recipe rather than the machine. The
+ * target is not exempt here; `DirectFeedContext.included` seeds whatever production the optimizer
+ * chose.
  */
 internal fun buildable(recipe: IndexedRecipe) =
     recipe.categories.none { it in externallyProcessedCategories }

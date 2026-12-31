@@ -152,6 +152,11 @@ internal class BandPlan(
  * One production in the direct-feed graph. A production may feed several consumers, so it is a
  * node, not a link: [ingredients] are the links to the producers of its inputs, and [consumers] are
  * the links that take its product.
+ *
+ * Keep one node per production and one [FeedLink] per producer/consumer/material triple, however
+ * many paths reach them: a path-local copy or a parent edge would expand and size a shared producer
+ * once per path. Fluids are never links, and a multi-producer material stays out by explicit policy
+ * rather than by picking one of its links.
  */
 internal class FeedNode(
     val ctx: DirectFeedContext,
@@ -239,7 +244,8 @@ internal data class DirectFeedContext(
     /**
      * The productions that may consume a material in the whole plan. The belted pass runs on a
      * subset of the plan, so it passes the main context's productions here; the default is this
-     * context's own [included] set.
+     * context's own [included] set. Keeping the whole plan in scope stops the belted pass from
+     * internalizing a shared product just because its other consumer lies outside the subset.
      */
     val consumerScope: Iterable<FactoryProduction>? = null,
     /** The band search policy the finished plan applies on top of the arrangement. */
@@ -298,8 +304,9 @@ internal data class DirectFeedContext(
     /**
      * The feed links already built, keyed by the producer and consumer slots and the linked
      * material: one producer/consumer pair can share a solid and a fluid, and only the material
-     * decides which edge a caller asks for. A plan holds few actual links, so a sparse map keeps
-     * only those instead of a dense per-context table.
+     * decides which edge a caller asks for. The key guarantees one [FeedLink] per triple; never
+     * create a path-local edge. A plan holds few actual links, so a sparse map keeps only those
+     * instead of a dense per-context table.
      */
     private val feedLinks = mutableMapOf<Triple<Int, Int, Material>, FeedLink>()
 

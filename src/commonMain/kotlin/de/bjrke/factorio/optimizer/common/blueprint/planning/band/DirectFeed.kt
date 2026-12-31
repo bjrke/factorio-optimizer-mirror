@@ -35,6 +35,10 @@ internal data class BandPolicy(
  * by which the plan is too large for that band. The plan shrinks by it before it fits a product
  * lane, so the material is inserted machine to machine instead of falling back onto a belt whose
  * lane would then shrink the plan to a different baseline.
+ *
+ * Each material has one belted source: a band's linked product never counts as belt output and a
+ * fully linked recipe gets no belted row, so its surplus cannot leave the row, while the belted row
+ * still covers every outside consumer.
  */
 internal data class DirectFeed(
     val rows: List<PlannedRow>,
@@ -219,8 +223,9 @@ private data class BeltDemand(
  * One belted production per recipe: what the consumers that are not direct-fed still need, at the
  * rate the plan was sized for, less what a band's own surplus already puts on a belt. A recipe with
  * several solid results needs the maximum machine count over its per-material requirements, because
- * one machine makes every result at once. The target row is [targetRow]'s job, so a target that
- * another included recipe consumes cannot get a second row here.
+ * one machine makes every result at once. A recipe with no consumer outside the direct links gets
+ * no belted row. The target row is [targetRow]'s job, so a target that another included recipe
+ * consumes cannot get a second row here.
  */
 private fun DirectFeedContext.belted(
     production: FactoryProduction,

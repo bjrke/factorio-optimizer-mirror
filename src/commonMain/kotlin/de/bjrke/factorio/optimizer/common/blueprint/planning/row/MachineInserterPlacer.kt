@@ -181,7 +181,8 @@ internal class MachineInserterPlacer(
 
 /**
  * Interleaves the lanes' [inserterCounts] over [columnCount] columns, scaling them down fairly when
- * they do not fit.
+ * they do not fit. Callers pass counts already snapped by `snapToWhole`, so floating-point noise
+ * does not add an inserter.
  */
 internal fun <T> inserterPattern(inserterCounts: List<Pair<T, Double>>, columnCount: Int) =
     sequence {

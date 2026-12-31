@@ -64,7 +64,8 @@ internal fun planLabel(target: Material, share: Double): String =
  * reach the requested rate.
  *
  * A [FactoryProduction] belongs to exactly one row: a row is the occurrence, so the same recipe in
- * two rows is two independent values, not one identity that has to be tracked.
+ * two rows is two independent values, not one identity that has to be tracked. Producer lookup
+ * scans [rows] by value; the plan keeps no derived recipe list or row allocation index.
  */
 data class BlueprintPlan(
     val target: Material,
@@ -83,6 +84,8 @@ data class BlueprintPlan(
 
     /**
      * The materials that enter the blueprint from outside, for the layout's import classification.
+     * The layout reads this one set instead of recomputing imports, so its sources and the reported
+     * plan cannot disagree.
      */
     val sourceMaterials: Set<Material>
         get() = sources.map { it.material }.toSet()
@@ -142,6 +145,9 @@ data class BlueprintPlan(
  * One row a plan builds: one entry per machine, left to right, plus the direct insertions between
  * them. A plain recipe row repeats the same production; a direct-feed band holds its recipe
  * sequence. The row owns its productions, so a production needs no plan-wide identity.
+ *
+ * There is no row allocation index: structurally equal rows are separate occurrences, compare equal
+ * and stay interchangeable. A recipe index is not a row index and must not collapse two rows.
  */
 data class PlannedRow(
     /** The production of every machine, in machine order; the same recipe may repeat. */

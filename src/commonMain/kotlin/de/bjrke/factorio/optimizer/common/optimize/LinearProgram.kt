@@ -167,6 +167,9 @@ class LinearProgram(
      * Phase one: a negative right-hand side means the origin is not feasible, so the artificial
      * variable enters on the most negative row and is minimized away. Non-zero residue means the
      * constraints contradict each other; on zero, the artificial variable is pivoted out again.
+     *
+     * Keep the strict `-EPS` tests: a zero test treats tiny-negative residue as solved and pivots
+     * on a numerical sliver.
      */
     private fun makeFeasible(): Boolean {
         var row = 0

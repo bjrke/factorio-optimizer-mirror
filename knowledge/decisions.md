@@ -47,68 +47,6 @@ decides availability.
 **See.** `blueprint/planning/BlueprintPlan.kt`, `game/prototype/SurfaceRecipes.kt`,
 `js/component/{MaterialSelector,BlueprintExport}.kt`, `jvm/CliOptimizer.kt`.
 
-## 2026-11-13 — A product lane bounds the delivered rate, so the plan thins itself
-
-**Decision.** A row's product belt fills one lane (`productLoad` in `RowPlanner.kt`), so `blueprintPlan`
-compares each solid delivery (`DirectFeed.beltRates`: the target's requested rate plus its
-non-linked consumers' demand) against the producer's one-lane capacity (`oneLaneCapacity()` for an
-inserter-loaded belt, the requested stack only for a direct-output machine with `stacksOnBelt`). A
-material with one consumer is forced into a direct-feed band first; the target and shared products
-shrink the whole plan (`BlueprintPlan.scale`), and `planLabel` reports the covered share.
-
-**Guardrail.** Check the rate the plan must deliver, not `rowOutputs`: whole-machine overproduction
-is throttled by the belt, and a row that cannot make the demand is underbuilt, not over capacity.
-Shrink the whole plan, never one row, or its consumers starve. A forced band over the machine
-budget shrinks as well, so the same recipe pair keeps its baseline whether the band or its lane is
-the limit. `plannedSources` sums whole machines and must not multiply by `scale` a second time.
-
-**See.** `blueprint/planning/BlueprintPlan.kt`, `blueprint/planning/band/DirectFeed.kt`,
-`blueprint/planning/BlueprintSelection.kt`, `blueprint/planning/row/RowPlanner.kt`.
-
-## 2026-11-11 — A band keeps a shared product on the belt
-
-**Decision.** Growth may not internalize a product that leaves a band over a belt while another
-plan consumer still needs it (`FeedCandidates.internalizesSharedOutput`); `candidateScore`
-penalizes every outside consumer and producer overfeed, and `DirectFeedContext.consumerScope`
-carries the main plan's productions into the belted pass.
-
-**Guardrail.** Keep a shared material such as `electronic-circuit` as the band's output: swallowing
-the cable/circuit pair into an advanced-circuit/processing-unit band strands the other consumers.
-Never count an internal-only recipe result as produced — a row's sources are its `beltMaterials`
-plus the links that reach the consuming machine (`PlannedRow.internalInputs`), so a partially
-linked row still imports the material for its other machines.
-
-**See.** `blueprint/planning/band/{FeedCandidates,FeedLink,DirectFeedModel}.kt`,
-`blueprint/planning/BlueprintSelection.kt`.
-
-## 2026-11-06 — Direct feed is a production-node graph with feed links
-
-**Decision.** `FeedNode` is one production with lazy `ingredients`/`consumers` and `FeedLink` the
-edge `(producer, consumer, material)` with per-machine rates, so a production and an edge exist
-once however many paths reach them.
-
-**Guardrail.** Keep exactly one node per production and one edge per triple. A `consumer: FeedLink?`
-parent or a path-local copy expands and sizes a shared producer once per path. Fluids are never
-links, and a multi-producer material stays out of the direct feed by an explicit policy — stone on
-every surface, one solid-fuel recipe per surface — never by picking one of its links.
-
-**See.** `blueprint/planning/band/{DirectFeedModel,FeedLink,DirectFeed,FeedCandidates}.kt`,
-`game/prototype/RecipePolicy.kt`.
-
-## 2026-11-06 — Sources follow the placed rows
-
-**Decision.** `BlueprintPlan.sources` comes from `plannedSources(rows)` — the rows
-actually placed — and a synthetic import is a `Category.IMPORT` recipe, so `buildable` decides from
-the recipe rather than from the machine.
-
-**Guardrail.** Never derive the imports from `DirectFeedContext.included`: it keeps productions the
-planner drops, so the reported imports would disagree with the layout. Keep one definition —
-`plannedSources` for the plan, `sourceMaterials` for `DeliveryPreparation`. Each row holds one entry
-per whole machine; the import rate is not reported because the laid-out row belts already carry it.
-
-**See.** `blueprint/planning/{BlueprintSelection,plan/BlueprintPlan}.kt`,
-`blueprint/placing/routing/DeliveryPreparation.kt`.
-
 ## 2026-10-27 — The fluid port table and the lanes read one assignment
 
 **Decision.** `prototypeFluidPorts` is the single assignment of a machine's fluids to port tiles:
@@ -129,32 +67,3 @@ with a port table must stay square.
 `blueprint/placing/plumbing/{FluidLaneFeed,FluidFeeder}.kt`; the port geometry is in
 `lanes-fluids.md`.
 
-## 2026-10-24 — The row is the occurrence, not the recipe
-
-**Decision.** A plan occurrence is a plain-data `PlannedRow`: `machines` left to right plus the
-band `links`. Band membership and order are the `rows`/`machines` lists themselves, each machine a
-bare `FactoryProduction`, and `BlueprintPlan` keeps no derived recipe list. Producer lookup scans
-`plan.rows` and compares by value. A recipe's post-optimizer identity is its result-local
-`RecipeIndex`; a production's identity stays its full value, so two belted occurrences of one recipe
-with different amounts remain distinct.
-
-**Guardrail.** Never add a row allocation index: structurally identical rows are separate
-occurrences, must compare equal and stay interchangeable. The recipe index is not a row index; do
-not use it to collapse two `PlannedRow`s into one.
-
-**See.** `blueprint/planning/plan/BlueprintPlan.kt`, `blueprint/planning/row/{Row,RowTopology}.kt`,
-`model/IndexedRecipe.kt`.
-
-## 2026-10-18 — Belt-fed productions are sized by plan demand, one belt source per material
-
-**Decision.** A belt-fed production is sized by the plan's own rate demand, not by whole consumer
-machines (the `belted` KDoc holds the formula), and only when at least one consumer is not
-direct-fed.
-
-**Guardrail.** One belt source per material. A band's inserted link never counts as belt output and
-a fully inserted recipe gets no belt row, so its surplus cannot leave the row; the belted row still
-covers every outside consumer.
-
-**See.** `blueprint/planning/band/DirectFeed.kt` (`belted`),
-`blueprint/planning/row/RowPlanner.kt` (`rowShape`),
-`blueprint/planning/plan/BlueprintPlan.kt` (`producerOf`).

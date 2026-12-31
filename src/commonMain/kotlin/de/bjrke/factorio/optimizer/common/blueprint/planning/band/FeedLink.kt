@@ -19,7 +19,8 @@ private const val OVERFEED_SCORE_WEIGHT = 30.0
 
 /**
  * One feed link: [producer] makes [material] and [consumer] takes it. A producer may have several
- * consumer links, and a consumer several producer links.
+ * consumer links, and a consumer several producer links, but there is one link object per
+ * (producer, consumer, material) triple so every path shares the same edge.
  */
 internal data class FeedLink(
     val producer: FeedNode,
@@ -41,7 +42,9 @@ internal data class FeedLink(
      * belt volume saved, bulk gain when a recipe makes more than it takes, a bonus for two machines
      * that are only partly used, and penalties for the belt lanes the pair would still need, extra
      * solid ingredients and a worse ratio. A pair that already needs many lanes scores below one
-     * that can internalize more, so grouping starts from the pair that has room to grow.
+     * that can internalize more, so grouping starts from the pair that has room to grow. A material
+     * another plan consumer still needs and a producer built beyond the consumer's need both score
+     * lower, keeping a shared product on its belt.
      */
     internal val candidateScore by lazy {
         val ctx = producer.ctx
