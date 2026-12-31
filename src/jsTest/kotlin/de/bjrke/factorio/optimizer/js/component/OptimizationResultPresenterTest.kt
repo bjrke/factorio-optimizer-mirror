@@ -23,12 +23,22 @@ import de.bjrke.factorio.optimizer.common.model.OptimizationResult
 import de.bjrke.factorio.optimizer.js.component.fixtures.OptimizationResultTestBase
 import de.bjrke.test.TestingLibrary
 import de.bjrke.test.assertAll
+import de.bjrke.test.normalizedColor
 import de.bjrke.test.screen
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import web.cssom.Display
+import web.cssom.LineStyle
+import web.cssom.Visibility
+import web.cssom.functions.rgb
+import web.cssom.getComputedStyle
+import web.cssom.hidden
+import web.cssom.inlineBlock
+import web.cssom.solid
+import web.cssom.visible
 import web.dom.Element
 
 /** What the result block renders: the boxes, the material rows, the order and the icons. */
@@ -78,8 +88,8 @@ class OptimizationResultPresenterTest :
         assertEquals(2, groups.length)
         for (index in 0 until groups.length) {
             assertEquals(
-                "solid",
-                computedStyle(groups.item(index)!!, "borderTopStyle"),
+                LineStyle.solid,
+                getComputedStyle(groups.item(index)!!).borderTopStyle,
                 "group $index is not boxed",
             )
         }
@@ -98,8 +108,18 @@ class OptimizationResultPresenterTest :
         // the colours come from theme tokens; the light fallbacks must still resolve on the bare
         // test page, which defines no stylesheet tokens
         assertAll(
-            { assertNotEquals("rgba(0, 0, 0, 0)", computedStyle(block, "backgroundColor")) },
-            { assertNotEquals("rgba(0, 0, 0, 0)", computedStyle(group, "borderTopColor")) },
+            {
+                assertNotEquals(
+                    normalizedColor(rgb(0, 0, 0, 0.0)),
+                    getComputedStyle(block).backgroundColor,
+                )
+            },
+            {
+                assertNotEquals(
+                    normalizedColor(rgb(0, 0, 0, 0.0)),
+                    getComputedStyle(group).borderTopColor,
+                )
+            },
         )
     }
 
@@ -111,11 +131,11 @@ class OptimizationResultPresenterTest :
                     optimizationResult(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1),
                 )
             val block = rendered.container.querySelector(":scope > div")!!
-            val fallback = computedStyle(block, "backgroundColor")
+            val fallback = getComputedStyle(block).backgroundColor
 
             TestingLibrary.waitFor(
                 {
-                    val background = computedStyle(block, "backgroundColor")
+                    val background = getComputedStyle(block).backgroundColor
                     assertNotEquals(fallback, background)
                     background
                 },
@@ -134,8 +154,8 @@ class OptimizationResultPresenterTest :
                 .parentElement!!
 
         assertAll(
-            { assertEquals("solid", computedStyle(box, "borderTopStyle")) },
-            { assertEquals("inline-block", computedStyle(box, "display")) },
+            { assertEquals(LineStyle.solid, getComputedStyle(box).borderTopStyle) },
+            { assertEquals(Display.inlineBlock, getComputedStyle(box).display) },
         )
     }
 
@@ -217,7 +237,7 @@ class OptimizationResultPresenterTest :
         assertAll(
             { assertEquals(false, checkbox.checked) },
             { assertEquals(false, checkbox.disabled) },
-            { assertEquals("visible", computedStyle(checkbox, "visibility")) },
+            { assertEquals(Visibility.visible, getComputedStyle(checkbox).visibility) },
         )
     }
 
@@ -235,7 +255,7 @@ class OptimizationResultPresenterTest :
         assertAll(
             { assertTrue(checkbox.disabled) },
             { assertEquals(false, checkbox.checked) },
-            { assertEquals("hidden", computedStyle(checkbox, "visibility")) },
+            { assertEquals(Visibility.hidden, getComputedStyle(checkbox).visibility) },
         )
     }
 
@@ -255,7 +275,7 @@ class OptimizationResultPresenterTest :
         assertAll(
             { assertTrue(checkbox.disabled) },
             { assertEquals(false, checkbox.checked) },
-            { assertEquals("hidden", computedStyle(checkbox, "visibility")) },
+            { assertEquals(Visibility.hidden, getComputedStyle(checkbox).visibility) },
         )
     }
 
@@ -268,7 +288,7 @@ class OptimizationResultPresenterTest :
         assertAll(
             { assertTrue(checkbox.disabled) },
             { assertEquals(false, checkbox.checked) },
-            { assertEquals("hidden", computedStyle(checkbox, "visibility")) },
+            { assertEquals(Visibility.hidden, getComputedStyle(checkbox).visibility) },
         )
     }
 
@@ -284,7 +304,7 @@ class OptimizationResultPresenterTest :
         assertAll(
             { assertTrue(checkbox.disabled) },
             { assertEquals(false, checkbox.checked) },
-            { assertEquals("hidden", computedStyle(checkbox, "visibility")) },
+            { assertEquals(Visibility.hidden, getComputedStyle(checkbox).visibility) },
         )
     }
 

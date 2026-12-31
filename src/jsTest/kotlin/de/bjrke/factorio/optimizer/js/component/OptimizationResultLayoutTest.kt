@@ -15,10 +15,16 @@ import de.bjrke.factorio.optimizer.common.game.prototype.InserterTier
 import de.bjrke.factorio.optimizer.common.game.prototype.LogisticsCalculator
 import de.bjrke.factorio.optimizer.js.component.fixtures.OptimizationResultTestBase
 import de.bjrke.test.assertAll
+import de.bjrke.test.normalizedTransform
 import de.bjrke.test.screen
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import web.cssom.constants.none
+import web.cssom.functions.matrix
+import web.cssom.getComputedStyle
+import web.cssom.px
+import web.html.HTMLElement
 
 /** How the result block measures up: widths, overflow, rotations and mirrored icons. */
 class OptimizationResultLayoutTest :
@@ -31,8 +37,18 @@ class OptimizationResultLayoutTest :
         val belts = screen.getAllByTitle(BeltTier.FAST_TRANSPORT_BELT.identifier)
 
         assertAll(
-            { assertEquals("matrix(0, 1, -1, 0, 0, 0)", computedStyle(belts[0], "transform")) },
-            { assertEquals("matrix(0, -1, 1, 0, 0, 0)", computedStyle(belts[1], "transform")) },
+            {
+                assertEquals(
+                    normalizedTransform(matrix(0.0, 1.0, -1.0, 0.0, 0.0, 0.0)),
+                    getComputedStyle(belts[0]).transform,
+                )
+            },
+            {
+                assertEquals(
+                    normalizedTransform(matrix(0.0, -1.0, 1.0, 0.0, 0.0, 0.0)),
+                    getComputedStyle(belts[1]).transform,
+                )
+            },
         )
     }
 
@@ -43,8 +59,13 @@ class OptimizationResultLayoutTest :
         val inserters = screen.getAllByTitle(InserterTier.FAST_INSERTER.identifier)
 
         assertAll(
-            { assertEquals("none", computedStyle(inserters[0], "transform")) },
-            { assertEquals("matrix(-1, 0, 0, 1, 0, 0)", computedStyle(inserters[1], "transform")) },
+            { assertEquals(none, getComputedStyle(inserters[0]).transform) },
+            {
+                assertEquals(
+                    normalizedTransform(matrix(-1.0, 0.0, 0.0, 1.0, 0.0, 0.0)),
+                    getComputedStyle(inserters[1]).transform,
+                )
+            },
         )
     }
 
@@ -52,25 +73,23 @@ class OptimizationResultLayoutTest :
     fun beltAndInserterIconsAreAsLargeAsTheMaterialIcons() {
         renderResult(optimizationResult(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1))
 
-        val materialSize = computedStyle(screen.getByTitle(ironPlate.name), "width")
+        val materialSize = getComputedStyle(screen.getByTitle(ironPlate.name)).width
 
         assertAll(
             {
                 assertEquals(
                     materialSize,
-                    computedStyle(
-                        screen.getAllByTitle(BeltTier.FAST_TRANSPORT_BELT.identifier)[0],
-                        "width",
-                    ),
+                    getComputedStyle(
+                            screen.getAllByTitle(BeltTier.FAST_TRANSPORT_BELT.identifier)[0],
+                        )
+                        .width,
                 )
             },
             {
                 assertEquals(
                     materialSize,
-                    computedStyle(
-                        screen.getAllByTitle(InserterTier.FAST_INSERTER.identifier)[0],
-                        "width",
-                    ),
+                    getComputedStyle(screen.getAllByTitle(InserterTier.FAST_INSERTER.identifier)[0])
+                        .width,
                 )
             },
         )
@@ -84,11 +103,11 @@ class OptimizationResultLayoutTest :
             )
 
         val inputs = rendered.container.querySelectorAll("input[type=number]")
-        val widths = (0 until inputs.length).map { computedStyle(inputs.item(it)!!, "width") }
+        val widths = (0 until inputs.length).map { getComputedStyle(inputs.item(it)!!).width }
 
         // factory, ingredient and output amounts plus their belt/inserter counts
         assertEquals(7, widths.size)
-        assertEquals(listOf("64px"), widths.distinct())
+        assertEquals(listOf(64.px), widths.distinct())
     }
 
     @Test
@@ -115,7 +134,7 @@ class OptimizationResultLayoutTest :
         val gears = production(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1)
         val rendered = renderResult(optimizationResult(gears, ores))
         // wide enough to fit both blocks side by side if they were still inline
-        js("(function (el) { el.style.width = '2000px'; })")(rendered.container)
+        (rendered.container as HTMLElement).style.width = 2000.px
 
         val blocks = rendered.container.querySelectorAll(":scope > div")
         val tops = (0 until blocks.length).map { blocks.item(it)!!.getBoundingClientRect().top }

@@ -11,10 +11,20 @@ import de.bjrke.factorio.optimizer.common.game.prototype.FactoryConfig
 import de.bjrke.factorio.optimizer.common.game.prototype.Surface
 import de.bjrke.test.ComponentTest
 import de.bjrke.test.assertAll
+import de.bjrke.test.normalizedColor
 import de.bjrke.test.render
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import react.create
+import web.cssom.Display
+import web.cssom.FlexWrap
+import web.cssom.LineStyle
+import web.cssom.flex
+import web.cssom.functions.rgb
+import web.cssom.getComputedStyle
+import web.cssom.nowrap
+import web.cssom.px
+import web.cssom.solid
 import web.dom.Element
 
 /**
@@ -102,11 +112,8 @@ class SelectionGroupTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest(
         return (0 until container.children.length).map { container.children.item(it) as Element }
     }
 
-    private fun computedStyle(element: Element, property: String): String =
-        js("(function (el, prop) { return getComputedStyle(el)[prop]; })")(element, property)
-
     private fun rows(groups: List<Element>) = groups.map {
-        computedStyle(it, "display") to computedStyle(it, "flex-wrap")
+        getComputedStyle(it).display to getComputedStyle(it).flexWrap
     }
 
     private fun allGroups() =
@@ -131,7 +138,7 @@ class SelectionGroupTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest(
     fun everySelectionGroupIsOneNowrapRow() {
         val groups = allGroups()
 
-        assertEquals(List(groups.size) { "flex" to "nowrap" }, rows(groups))
+        assertEquals(List(groups.size) { Display.flex to FlexWrap.nowrap }, rows(groups))
     }
 
     @Test
@@ -139,12 +146,14 @@ class SelectionGroupTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest(
         val groups = allGroups()
 
         assertEquals(
-            List(groups.size) { Triple("solid", "1px", "rgb(120, 120, 120)") },
+            List(groups.size) {
+                Triple(LineStyle.solid, 1.px, normalizedColor(rgb(120, 120, 120)))
+            },
             groups.map {
                 Triple(
-                    computedStyle(it, "border-top-style"),
-                    computedStyle(it, "border-top-width"),
-                    computedStyle(it, "border-top-color"),
+                    getComputedStyle(it).borderTopStyle,
+                    getComputedStyle(it).borderTopWidth,
+                    getComputedStyle(it).borderTopColor,
                 )
             },
         )
@@ -158,13 +167,13 @@ class SelectionGroupTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest(
             }
 
         assertEquals(
-            List(controls.size) { listOf("0px", "0px", "2px", "2px") },
+            List(controls.size) { listOf(0.px, 0.px, 2.px, 2.px) },
             controls.map {
                 listOf(
-                    computedStyle(it, "margin-top"),
-                    computedStyle(it, "margin-left"),
-                    computedStyle(it, "padding-top"),
-                    computedStyle(it, "padding-left"),
+                    getComputedStyle(it).marginTop,
+                    getComputedStyle(it).marginLeft,
+                    getComputedStyle(it).paddingTop,
+                    getComputedStyle(it).paddingLeft,
                 )
             },
         )

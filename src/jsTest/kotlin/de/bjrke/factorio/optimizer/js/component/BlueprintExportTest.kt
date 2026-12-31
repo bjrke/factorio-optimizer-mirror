@@ -39,6 +39,7 @@ import de.bjrke.test.RenderResult
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
 import de.bjrke.test.named
+import de.bjrke.test.normalizedColor
 import de.bjrke.test.render
 import de.bjrke.test.screen
 import kotlin.test.Test
@@ -47,6 +48,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import react.create
+import web.cssom.functions.rgb
+import web.cssom.getComputedStyle
+import web.cssom.px
 import web.dom.Element
 import web.html.HTMLButtonElement
 
@@ -114,25 +118,13 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
         return (0 until nodes.length).mapNotNull { nodes.item(it) }
     }
 
-    private fun computedLeft(element: Element?) =
-        js("(function (el) { return getComputedStyle(el).left; })")(element)
-
-    private fun computedWidth(element: Element?) =
-        js("(function (el) { return getComputedStyle(el).width; })")(element)
-
-    private fun computedBorderColor(element: Element?) =
-        js("(function (el) { return getComputedStyle(el).borderTopColor; })")(element)
-
-    private fun computedBackground(element: Element?) =
-        js("(function (el) { return getComputedStyle(el).backgroundColor; })")(element)
-
     @Test
     fun recipesAndMaterialsAreShownCentredOnTheirEntity() {
         data class OverlayCase(
             val entity: LayoutEntity,
             val overlay: String,
             val size: Int,
-            val left: String,
+            val left: Int,
         )
 
         assertTableOf(
@@ -141,13 +133,13 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
                 "iron-gear-wheel",
                 36,
                 // half of the 72px entity, centred
-                "18px",
+                18,
             ),
             OverlayCase(
                 MarkerEntity(Area(0, 0, 1, 1), "constant-combinator", Signal(ironPlate)),
                 "iron-plate",
                 12,
-                "6px",
+                6,
             ),
             OverlayCase(
                 InfinityChestEntity(
@@ -157,14 +149,19 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
                 ),
                 "iron-plate",
                 12,
-                "6px",
+                6,
             ),
         ) { (entity, overlay, size, left) ->
             val result = renderView(entity)
             val image = assertNotNull(result.image(overlay))
             assertAll(
                 { assertEquals(size.toString(), image.getAttribute("width")) },
-                { assertEquals(left, computedLeft(image.parentElement)) },
+                {
+                    assertEquals(
+                        left.px,
+                        getComputedStyle(assertNotNull(image.parentElement)).left,
+                    )
+                },
             )
         }
     }
@@ -348,11 +345,21 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
             { assertEquals(2, issues.size) },
             { assertEquals("belt has no input", issues[0].getAttribute("title")) },
             { assertEquals("no route to (2, 0)", issues[1].getAttribute("title")) },
-            { assertEquals("0px", computedLeft(issues[0])) },
-            { assertEquals("48px", computedLeft(issues[1])) },
-            { assertEquals("48px", computedWidth(issues[1])) },
-            { assertEquals("rgb(215, 38, 38)", computedBorderColor(issues[0])) },
-            { assertEquals("rgba(215, 38, 38, 0.08)", computedBackground(issues[0])) },
+            { assertEquals(0.px, getComputedStyle(issues[0]).left) },
+            { assertEquals(48.px, getComputedStyle(issues[1]).left) },
+            { assertEquals(48.px, getComputedStyle(issues[1]).width) },
+            {
+                assertEquals(
+                    normalizedColor(rgb(215, 38, 38)),
+                    getComputedStyle(issues[0]).borderTopColor,
+                )
+            },
+            {
+                assertEquals(
+                    normalizedColor(rgb(215, 38, 38, 0.08)),
+                    getComputedStyle(issues[0]).backgroundColor,
+                )
+            },
         )
     }
 
@@ -387,7 +394,7 @@ class BlueprintExportTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
         val svg = assertNotNull(result.container.querySelector("svg"))
         assertAll(
             { assertEquals("0 0 72 24", svg.getAttribute("viewBox")) },
-            { assertEquals("48px", computedLeft(issue)) },
+            { assertEquals(48.px, getComputedStyle(issue).left) },
         )
     }
 

@@ -178,8 +178,12 @@ opt-out; the traps below record the failures that layout causes when it drifts.
   `react.Props` is not a plain object, and the plugin rejects a `JsPlainObject` extending a
   non-plain interface (`JS_PLAIN_OBJECT_CAN_EXTEND_ONLY_OTHER_JS_PLAIN_OBJECTS`). Interfaces
   with methods, like the RTL `RenderResult`/`Screen`/`FireEvent` facades, cannot be plain
-  objects either; fixed-shape RTL option helpers use `@JsPlainObject` instead of
-  `js("({})")`.
+  objects either; fixed-shape RTL option helpers use `@JsPlainObject`. Tests call
+  `web.cssom.getComputedStyle` directly and compare its typed `CSSStyleDeclaration` fields
+  (px lengths, `Color`, `Display`, `Visibility`, ...). The `rgb(...)` and `matrix(...)`
+  constructors serialize modern/minified syntax (`rgb(r g b)`, no spaces after commas), so
+  `de.bjrke.test.normalizedColor`/`normalizedTransform` apply them to a throwaway element to
+  get the legacy computed-style serialization before comparing.
 - **Pass tool arguments as argv lists, never through `sh -c`.** `updateImages` and
   `updateSprites` run `mogrify`, `chmod`, `pngquant` and `optipng` through
   `runTool`; a filename containing `'` breaks shell quoting and can inject shell

@@ -5,6 +5,7 @@ package de.bjrke.test
 
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
+import kotlinx.browser.window
 import kotlinx.js.JsPlainObject
 import react.ReactNode
 import web.dom.Element
@@ -153,7 +154,7 @@ fun key(keyName: String): KeyOptions = KeyOptions(key = keyName)
 abstract class ComponentTest {
     @BeforeTest
     fun enableReactActEnvironment() {
-        js("globalThis.IS_REACT_ACT_ENVIRONMENT = true")
+        window.asDynamic().IS_REACT_ACT_ENVIRONMENT = true
     }
 
     @AfterTest

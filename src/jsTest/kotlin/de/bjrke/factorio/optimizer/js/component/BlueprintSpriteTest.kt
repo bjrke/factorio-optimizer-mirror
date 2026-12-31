@@ -21,12 +21,17 @@ import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.test.ComponentTest
 import de.bjrke.test.RenderResult
 import de.bjrke.test.assertAll
+import de.bjrke.test.normalizedTransform
 import de.bjrke.test.render
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import react.create
+import web.cssom.constants.none
+import web.cssom.functions.matrix
+import web.cssom.getComputedStyle
+import web.cssom.px
 import web.dom.Element
 
 /** The preview's baked-sprite path: placement, rotation fallback and the shadow pass. */
@@ -46,24 +51,6 @@ class BlueprintSpriteTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
 
     private fun RenderResult.footprint(titleStart: String): Element? =
         container.querySelector("div[title^=\"$titleStart\"]")
-
-    private fun computedLeft(element: Element?) =
-        js("(function (el) { return getComputedStyle(el).left; })")(element)
-
-    private fun computedTop(element: Element?) =
-        js("(function (el) { return getComputedStyle(el).top; })")(element)
-
-    private fun computedWidth(element: Element?) =
-        js("(function (el) { return getComputedStyle(el).width; })")(element)
-
-    private fun computedHeight(element: Element?) =
-        js("(function (el) { return getComputedStyle(el).height; })")(element)
-
-    private fun computedTransform(element: Element?) =
-        js("(function (el) { return getComputedStyle(el).transform; })")(element)
-
-    private fun computedPointerEvents(element: Element?) =
-        js("(function (el) { return getComputedStyle(el).pointerEvents; })")(element)
 
     // the fake catalog points at real icons, so the browser test serves them instead of logging
     // 404s
@@ -133,12 +120,12 @@ class BlueprintSpriteTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
         val footprint = assertNotNull(result.footprint("#1 wooden-chest"))
 
         assertAll(
-            { assertEquals("none", computedPointerEvents(body)) },
-            { assertEquals("none", computedPointerEvents(shadow)) },
-            { assertEquals("0px", computedLeft(footprint)) },
-            { assertEquals("0px", computedTop(footprint)) },
-            { assertEquals("24px", computedWidth(footprint)) },
-            { assertEquals("24px", computedHeight(footprint)) },
+            { assertEquals(none, getComputedStyle(body).pointerEvents) },
+            { assertEquals(none, getComputedStyle(shadow).pointerEvents) },
+            { assertEquals(0.px, getComputedStyle(footprint).left) },
+            { assertEquals(0.px, getComputedStyle(footprint).top) },
+            { assertEquals(24.px, getComputedStyle(footprint).width) },
+            { assertEquals(24.px, getComputedStyle(footprint).height) },
             { assertEquals("#1 wooden-chest\nat (0, 0) 1x1", footprint.getAttribute("title")) },
         )
     }
@@ -155,11 +142,15 @@ class BlueprintSpriteTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
 
         assertAll(
             // the anchor sits on the entity centre, one half tile in from the corner
-            { assertEquals("12px", computedLeft(image.parentElement)) },
-            { assertEquals("12px", computedTop(image.parentElement)) },
+            {
+                assertEquals(12.px, getComputedStyle(assertNotNull(image.parentElement)).left)
+            },
+            {
+                assertEquals(12.px, getComputedStyle(assertNotNull(image.parentElement)).top)
+            },
             // and the 2x2 tile picture hangs off it
-            { assertEquals("-12px", computedLeft(image)) },
-            { assertEquals("48px", computedWidth(image)) },
+            { assertEquals((-12).px, getComputedStyle(image).left) },
+            { assertEquals(48.px, getComputedStyle(image).width) },
         )
     }
 
@@ -184,7 +175,10 @@ class BlueprintSpriteTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
                     .image("assembling-machine-3"),
             )
 
-        assertEquals("matrix(0, 1, -1, 0, 0, 0)", computedTransform(image.parentElement))
+        assertEquals(
+            normalizedTransform(matrix(0.0, 1.0, -1.0, 0.0, 0.0, 0.0)),
+            getComputedStyle(assertNotNull(image.parentElement)).transform,
+        )
     }
 
     @Test
@@ -212,8 +206,15 @@ class BlueprintSpriteTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
         val body = assertNotNull(result.image("assembling-machine-3"))
         val shadow = assertNotNull(result.container.querySelector("img[alt=\"\"]"))
         assertAll(
-            { assertEquals("matrix(0, 1, -1, 0, 0, 0)", computedTransform(body.parentElement)) },
-            { assertEquals("none", computedTransform(shadow.parentElement)) },
+            {
+                assertEquals(
+                    normalizedTransform(matrix(0.0, 1.0, -1.0, 0.0, 0.0, 0.0)),
+                    getComputedStyle(assertNotNull(body.parentElement)).transform,
+                )
+            },
+            {
+                assertEquals(none, getComputedStyle(assertNotNull(shadow.parentElement)).transform)
+            },
         )
     }
 
@@ -239,7 +240,7 @@ class BlueprintSpriteTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
                     .image("assembling-machine-3"),
             )
 
-        assertEquals("none", computedTransform(image.parentElement))
+        assertEquals(none, getComputedStyle(assertNotNull(image.parentElement)).transform)
     }
 
     @Test
@@ -281,8 +282,8 @@ class BlueprintSpriteTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest
 
         assertAll(
             // a picture reaching a tile past each side makes the view three tiles wide
-            { assertEquals("72px", computedWidth(view)) },
-            { assertEquals("72px", computedHeight(view)) },
+            { assertEquals(72.px, getComputedStyle(view).width) },
+            { assertEquals(72.px, getComputedStyle(view).height) },
             { assertEquals(viewRect.left, pictureRect.left, 0.5) },
             { assertEquals(viewRect.top, pictureRect.top, 0.5) },
             { assertEquals(viewRect.right, pictureRect.right, 0.5) },

@@ -77,9 +77,6 @@ abstract class OptimizationResultTestBase : ComponentTest() {
         return (0 until blocks.length).map { blocks.item(it)!!.getBoundingClientRect().width }
     }
 
-    protected fun computedStyle(element: Element, property: String): String =
-        js("(function (el, prop) { return getComputedStyle(el)[prop]; })")(element, property)
-
     /** The bordered group boxes: `block > column > material group`. */
     protected fun materialGroups(container: Element) =
         container.querySelectorAll(":scope > div > div > div")

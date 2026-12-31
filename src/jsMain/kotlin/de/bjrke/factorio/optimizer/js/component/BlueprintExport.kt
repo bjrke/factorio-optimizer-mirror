@@ -60,6 +60,7 @@ import web.cssom.relative
 import web.cssom.solid
 import web.html.InputType
 import web.html.checkbox
+import web.navigator.navigator
 
 private const val TILE = 24.0
 
@@ -73,30 +74,12 @@ internal fun blueprintOverlay(entity: LayoutEntity): String? =
     }
 
 /**
- * Copies [text] to the clipboard. The async Clipboard API is missing outside a secure context and
- * can reject when the document is not focused, so a rejected or absent API falls back to the
- * textarea + `execCommand` path instead of silently doing nothing.
+ * Copies [text] to the clipboard with the async Clipboard API alone. A rejected write is ignored:
+ * no fallback is wanted for insecure contexts, outdated browsers, blocked permissions or an
+ * unfocused document, and the one-line wrapper is deliberately not tested.
  */
 private fun copyToClipboard(text: String) {
-    js(
-        """
-        function fallbackCopy(value) {
-            var area = document.createElement("textarea");
-            area.value = value;
-            area.setAttribute("readonly", "");
-            area.style.position = "fixed";
-            area.style.opacity = "0";
-            document.body.appendChild(area);
-            area.select();
-            try { document.execCommand("copy"); } finally { document.body.removeChild(area); }
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).catch(function () { fallbackCopy(text); });
-        } else {
-            fallbackCopy(text);
-        }
-        """,
-    )
+    navigator.clipboard.writeTextAsync(text).then({}, {})
 }
 
 external interface BlueprintViewProps : Props {

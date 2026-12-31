@@ -204,7 +204,10 @@ whenever they apply.
 - Facade + `ComponentTest` base live in
   `src/jsTest/kotlin/de/bjrke/test/ReactTestingLibrary.kt`: `render(...)`, `screen`,
   `fireEvent`, `within(...)`, `changeTo(...)` / `key(...)`, per-test
-  `IS_REACT_ACT_ENVIRONMENT` setup + RTL `cleanup()`. Extend `ComponentTest`.
+  `IS_REACT_ACT_ENVIRONMENT` setup + RTL `cleanup()`. Extend `ComponentTest`. CSS checks call
+  `web.cssom.getComputedStyle` directly and compare its typed `CSSStyleDeclaration` fields;
+  `normalizedColor`/`normalizedTransform` in `de.bjrke.test.CssValues.kt` give `rgb(...)` and
+  `matrix(...)` the legacy serialization that computed styles return.
 - Inner component `FC`s are `internal` so tests render them via
   `component.create { ... }`, not the `url...` wrappers (which drag in
   router/recipe context).

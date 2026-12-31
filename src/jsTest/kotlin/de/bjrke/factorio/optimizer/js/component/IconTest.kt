@@ -4,12 +4,18 @@ import de.bjrke.test.ComponentTest
 import de.bjrke.test.RenderResult
 import de.bjrke.test.assertAll
 import de.bjrke.test.assertTableOf
+import de.bjrke.test.normalizedTransform
 import de.bjrke.test.render
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import react.FC
 import react.Props
 import react.create
+import web.cssom.constants.none
+import web.cssom.functions.matrix
+import web.cssom.getComputedStyle
+import web.cssom.px
 import web.dom.Element
 
 private external interface IconHostProps : Props {
@@ -187,14 +193,16 @@ class IconTest : ComponentTest() {
 
         assertAll(
             { assertEquals("64", plain.images().single().getAttribute("width")) },
-            { assertEquals("100px", computedWidth(layered.container.querySelector("span"))) },
+            {
+                assertEquals(
+                    100.px,
+                    getComputedStyle(assertNotNull(layered.container.querySelector("span"))).width,
+                )
+            },
             // the recycled item is scaled to 0.6 of the icon size
-            { assertEquals("60px", computedWidth(layered.images()[1])) },
+            { assertEquals(60.px, getComputedStyle(layered.images()[1]).width) },
         )
     }
-
-    private fun computedWidth(element: Element?) =
-        js("(function (el) { return getComputedStyle(el).width; })")(element)
 
     @Test
     fun explicitWidthAndHeightAllowNonSquareIcons() {
@@ -204,33 +212,41 @@ class IconTest : ComponentTest() {
         assertAll(
             { assertEquals("48", single.images().single().getAttribute("width")) },
             { assertEquals("24", single.images().single().getAttribute("height")) },
-            { assertEquals("60px", computedWidth(layered.container.querySelector("span"))) },
+            {
+                assertEquals(
+                    60.px,
+                    getComputedStyle(assertNotNull(layered.container.querySelector("span"))).width,
+                )
+            },
             // the recycled item layer keeps the 0.6 scale in both dimensions
-            { assertEquals("36px", computedWidth(layered.images()[1])) },
+            { assertEquals(36.px, getComputedStyle(layered.images()[1]).width) },
         )
     }
-
-    private fun computedTransform(element: Element?) =
-        js("(function (el) { return getComputedStyle(el).transform; })")(element)
 
     @Test
     fun rotationTurnsTheIconClockwise() {
         val rotated = renderIcon("transport-belt", rotation = 90)
 
-        assertEquals("matrix(0, 1, -1, 0, 0, 0)", computedTransform(rotated.images().single()))
+        assertEquals(
+            normalizedTransform(matrix(0.0, 1.0, -1.0, 0.0, 0.0, 0.0)),
+            getComputedStyle(rotated.images().single()).transform,
+        )
     }
 
     @Test
     fun flipHorizontalMirrorsTheIconAcrossTheVerticalAxis() {
         val mirrored = renderIcon("inserter", flipHorizontal = true)
 
-        assertEquals("matrix(-1, 0, 0, 1, 0, 0)", computedTransform(mirrored.images().single()))
+        assertEquals(
+            normalizedTransform(matrix(-1.0, 0.0, 0.0, 1.0, 0.0, 0.0)),
+            getComputedStyle(mirrored.images().single()).transform,
+        )
     }
 
     @Test
     fun anUprightIconIsNotTransformed() {
         val plain = renderIcon("transport-belt")
 
-        assertEquals("none", computedTransform(plain.images().single()))
+        assertEquals(none, getComputedStyle(plain.images().single()).transform)
     }
 }
