@@ -175,8 +175,10 @@ class Optimizer(
      * A fluid the surface cannot make has to arrive in barrels: the plan first solves without the
      * unbarrel recipes, and every imported barrellable fluid it finds enables its unbarrel recipe
      * for the next solve. Only a fluid the plan actually imports is unbarrelled, so a plan that
-     * satisfies its demand locally keeps its recipes. The loop ends because each pass adds a recipe
-     * and there are finitely many.
+     * satisfies its demand locally keeps its recipes. Keeping the first solve unbarrel-free and the
+     * enabling lazy is the guardrail: enabling the unbarrels up front would let an imported barrel
+     * chain beat a local chain. The loop ends because each pass adds a recipe and there are
+     * finitely many.
      */
     private fun compute(target: Material): OptimizationResult {
         // an excluded material is imported: drop its producers, but keep a recipe that produces the

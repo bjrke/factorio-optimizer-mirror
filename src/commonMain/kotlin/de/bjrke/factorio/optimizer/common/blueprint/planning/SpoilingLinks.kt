@@ -15,7 +15,9 @@ internal data class SpoilingLinks(
 /**
  * The spoiling productions whose every placed chest has its input or result inserted directly. A
  * chest that still uses a belt on that side must stay sized for belt placement, and using a
- * conservative belt rate for a split row keeps every copy valid.
+ * conservative belt rate for a split row keeps every copy valid. `BlueprintPlan` re-reads this
+ * after each band settle and re-sizes the chests, so a side that became direct gets direct inserter
+ * throughput while a belt side never exceeds its placing rate.
  */
 internal fun spoilingLinks(rows: List<PlannedRow>): SpoilingLinks {
     val inputs = mutableMapOf<RecipeIndex, Boolean>()

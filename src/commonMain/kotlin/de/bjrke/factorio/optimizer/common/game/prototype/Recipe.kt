@@ -36,6 +36,11 @@ data class ParsedRecipe(
     /**
      * The pseudo nutrient fuel owned by this parsed run. Creating it here keeps optimizer
      * construction from mutating the registry; it stays out of [materials], so it is not a target.
+     *
+     * Nothing produces this material, so the optimizer counts every biochamber's nutrient need as
+     * an import. That import cost is what makes the Gleba spoiling choice pick jelly over yumako
+     * mash (one processing biochamber makes twice the spoilable rate). Without this pseudo import
+     * the LP's machine-count stage would prefer the faster 180 s mash over jelly's higher yield.
      */
     internal val biochamberFuel: Material =
         gameCtx.materialRegistry.Material(BIOCHAMBER_FUEL_NAME, prototypeName = "nutrients")

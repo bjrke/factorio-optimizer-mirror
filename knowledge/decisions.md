@@ -14,42 +14,6 @@ points at the owning symbol instead of restating it. No constant values, no layo
 test-function names. Keep an entry under ~10 lines and prepend a new one. A change that supersedes
 an entry rewrites or deletes it — never add a "supersedes" note.
 
-## 2026-12-27 — Spoiling offers the two fastest sources per result
-
-**Decision.** The surface recipe filter keeps only the two fastest spoiling recipes for each
-spoiling result, and the intermediate limit neither drops a spoiling recipe nor its source nor
-counts either. The LP then chooses between the remaining sources; on Gleba its biochamber-fuel
-import objective picks jelly over yumako mash because one biochamber produces twice the spoilable
-rate.
-
-**Guardrail.** Keep the source chain out of the intermediate limit, or spoilage turns into an
-imported mash or jelly while the spoiling row could build it locally. Keep the biochamber fuel
-pseudo import; without it the LP's machine-count stage prefers the faster 180 s mash over jelly's
-higher yield. Slower spoiling recipes include the nutrients→spoilage recipe whose cycle made
-spoilage importable.
-
-**See.** `game/prototype/SurfaceRecipes.kt`, `optimize/Optimizer.kt`,
-`game/production/spoilageRecipes.kt`.
-
-## 2026-12-27 — Spoiling is a filtered chest body
-
-**Decision.** A synthetic spoiling recipe is built as a one-tile chest and participates in
-direct-feed bands like any other production. `MachineBody` in `planning/plan` owns the physical
-body facts (footprint, blueprint name, fluid ports and inserter filters) for both factory machines
-and `SpoilingChestMachine`; planning and placement never branch on the pseudo factory.
-`SpoilingPlan` sizes a chest from its inventory and its input/output interface capacities, using
-direct inserter throughput for directly linked sides and belt-placing throughput otherwise.
-
-**Guardrail.** Keep the spoiling chest's input and output inserters explicitly filtered: the input
-accepts the source and an already-spoiled result, the output only the result. Re-read
-`SpoilingLinks` after the band search so a direct side uses direct throughput without letting a
-belt side exceed its placing rate. Never emit the pseudo `spoilage` entity or a chest `recipe`
-field.
-
-**See.** `blueprint/planning/plan/MachineBody.kt`, `blueprint/planning/SpoilingPlan.kt`,
-`blueprint/planning/SpoilingLinks.kt`, `blueprint/planning/row/{RowPlacement,BandInterfacePlacer,MachineInserterPlacer}.kt`,
-`blueprint/layout/entity/LayoutTransportEntities.kt`, `game/prototype/SpoilingChest.kt`.
-
 ## 2026-12-12 — The preview bakes static game art
 
 **Decision.** The blueprint preview draws the game's own entity art, baked once by
@@ -66,20 +30,6 @@ sheet at runtime, and never bake a `draw_as_shadow` layer into the entity's pict
 
 **See.** `blueprint/preview/SpriteVariant.kt`, `blueprint/preview/SpritePlacement.kt`,
 `buildSrc/.../spriteResolver.kt`, `updateSprites`.
-
-## 2026-12-06 — A fluid the surface cannot make arrives in barrels
-
-**Decision.** A fluid cannot be sent between surfaces, so a plan never imports one directly: the
-parser keeps the dump's unbarrel recipes only for fluids the surface cannot produce itself, and the
-optimizer enables an unbarrel only for a fluid its unbarrel-free plan actually imported. The solid
-barrel item is the interplanetary import; filling a barrel stays dropped.
-
-**Guardrail.** Keep the first solve unbarrel-free and the enabling lazy, or a local chain loses to
-an imported barrel chain. `produces` ignores an unbarrel recipe, the intermediate limit never drops
-one or counts its fluid, and the fluid is non-excludable. A blueprint lays out an unbarrel only as
-the selected target; a non-target fluid keeps its marker because rows do not pipe fluids.
-
-**See.** `game/prototype/SurfaceRecipes.kt`, `optimize/Optimizer.kt`, `Recipe.isUnbarrel`.
 
 ## 2026-11-13 — An unproducible target is refused, not hidden from the picker
 
@@ -114,24 +64,6 @@ the limit. `plannedSources` sums whole machines and must not multiply by `scale`
 
 **See.** `blueprint/planning/BlueprintPlan.kt`, `blueprint/planning/band/DirectFeed.kt`,
 `blueprint/planning/BlueprintSelection.kt`, `blueprint/planning/row/RowPlanner.kt`.
-
-## 2026-11-12 — Excluded materials are imported, never built
-
-**Decision.** The optimizer takes `excludedMaterials`; every recipe producing one is dropped before
-reachability and the LP, so the material becomes an import and the plan neither calculates nor lays
-out its production. A material a map-extraction recipe supplies is never excluded: it is taken
-from the map, so the exclusion is dropped and the result view hides its checkbox. The exclusions
-travel in the URL's `excluded` segment and the CLI's `--exclude`, and the result view offers a
-checkbox on every built row plus a checked one on the import row that replaces an excluded
-material.
-
-**Guardrail.** The target is never excluded, and a recipe that produces the target keeps running
-even when it also produces an excluded material, so that material can still appear as a byproduct.
-Excluding a material drops all its producers, not just the row that was clicked — except an
-extraction recipe, which stays so the material is still taken from the map.
-
-**See.** `optimize/Optimizer.kt`, `game/selection/ExcludedSelection.kt`,
-`js/component/OptimizationResultPresenter.kt`.
 
 ## 2026-11-11 — A band keeps a shared product on the belt
 

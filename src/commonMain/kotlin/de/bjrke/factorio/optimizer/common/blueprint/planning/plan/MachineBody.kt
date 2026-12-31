@@ -29,6 +29,7 @@ sealed interface MachineBody {
     /** Whether a power pole must cover this body. */
     val isPowered: Boolean
 
+    /** Whether the blueprint writes a recipe onto the entity; a chest has no recipe field. */
     val writesRecipe: Boolean
 
     fun blueprintName(spoilingChest: SpoilingChest): String
@@ -92,6 +93,9 @@ data class FactoryMachine(val factory: Factory) : MachineBody {
  * A spoiling chest. It has no recipe in the game: it stores the source item until it spoils. Its
  * input inserter accepts both the source and an already-spoiled result, while its output inserter
  * accepts only the result so unspoiled items stay in the chest.
+ *
+ * The blueprint emits the selected chest prototype by name, never the pseudo `spoilage` factory and
+ * never a `recipe` field; [writesRecipe] stays false.
  */
 data object SpoilingChestMachine : MachineBody {
     override val size = Dimension(1, 1)

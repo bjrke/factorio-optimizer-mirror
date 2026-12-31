@@ -233,11 +233,11 @@ private val COLUMN_WIDTH = 24.rem
 /**
  * The exclusion checkbox of one production row. A built row offers to exclude its material; an
  * import row only unchecks to build the material again. The target is never excludable, and a
- * material a map-extraction recipe supplies is taken from the map rather than imported, so a hidden
- * box keeps its space for the target, an already imported material and an extracted one; the
- * wrapper carries the reason on hover, because a hidden box cannot be hovered. Keeping the space
- * matters: a missing box would narrow the row's inline group and break the alignment of the
- * columns.
+ * material a map-extraction recipe supplies or an unbarrel recipe supplies is taken from the map or
+ * a barrel rather than built, so a hidden box keeps its space for the target, an already imported
+ * material, an extracted one and a barrelled fluid; the wrapper carries the reason on hover,
+ * because a hidden box cannot be hovered. Keeping the space matters: a missing box would narrow the
+ * row's inline group and break the alignment of the columns.
  */
 private fun ChildrenBuilder.exclusionCheckbox(
     props: OptimizationResultPresenterProps,

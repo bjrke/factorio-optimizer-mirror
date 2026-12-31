@@ -65,7 +65,11 @@ fun ParsedRecipe.forSurface(surface: Surface): ParsedRecipe {
     )
 }
 
-/** How many spoiling recipes per result the optimizer may choose between. */
+/**
+ * How many spoiling recipes per result the optimizer may choose between. The surface filter keeps
+ * this many fastest recipes, ties broken by name so the kept set is deterministic; slower recipes
+ * and the nutrients-to-spoilage cycle stay out of the reachable graph.
+ */
 private const val SPOILING_RECIPE_CHOICES = 2
 
 /** Whether this recipe can run on [surface], whose physical properties are [properties]. */

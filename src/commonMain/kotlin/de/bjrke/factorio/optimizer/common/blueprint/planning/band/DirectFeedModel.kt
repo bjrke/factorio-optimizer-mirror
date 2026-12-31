@@ -271,9 +271,13 @@ internal data class DirectFeedContext(
             .filterKeys { !it.isFluid }
 
     /**
-     * The target plus every production that alone supplies a material. The target is seeded even
-     * when the optimizer runs several recipes for its material: it is always built, and its inputs
-     * must still be reported as sources.
+     * The target plus every production that alone supplies a solid material. The target is seeded
+     * even when the optimizer runs several recipes for its material: it is always built, and its
+     * inputs must still be reported as sources.
+     *
+     * Fluid producers other than the target do not appear in [producers], so they are never
+     * included: rows do not pipe fluids, so a non-target fluid keeps its source marker. An unbarrel
+     * recipe is therefore laid out only when its fluid is the selected target.
      */
     val included =
         SparseProductionMap<FactoryProduction>(arraySize) {
