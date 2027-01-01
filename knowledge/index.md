@@ -21,11 +21,11 @@ agent does not need on every turn lives here instead.
 ## Where a fact lives
 
 Every fact has one home; other files cross-reference it instead of restating it. A local decision,
-invariant or symbol-specific trap lives in the KDoc of the symbol or file it governs. The files
-below stay as lookup aids for cross-file constraints, workflows and the area map: move local text
-into code and shorten the section rather than dropping the file. A trap that spans symbols goes
-into the `## Traps` section of the file that owns the area. A superseded decision is rewritten or
-deleted where it lives, never kept as history.
+invariant or symbol-specific constraint lives in the KDoc of the symbol or file it governs. The
+files below stay as lookup aids for behavior, workflows and the area map: move local text into
+code and shorten the section rather than dropping the file. A constraint that spans symbols lives
+in the KDoc of the entry point that enforces it; knowledge files never keep a `## Traps` section.
+A superseded decision is rewritten or deleted where it lives, never kept as history.
 
 - `code.md` — where the code lives and which package may import which.
 - `layout.md` — the pipeline, the grid, routing, compaction and the output.
@@ -38,8 +38,8 @@ deleted where it lives, never kept as history.
   refactors, Git.
 
 Promote a finding to the file that owns it, then delete the duplicate. A decision
-keeps the constraint and its rationale; the mechanism is the code, the symptom is
-a trap.
+keeps the constraint and its rationale; the mechanism is the code. Build-environment symptoms
+and their cures go in the troubleshooting section of `build.md`, not in a trap list.
 
 ## Compaction
 

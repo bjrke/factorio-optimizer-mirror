@@ -2,8 +2,8 @@
 
 The Gradle build, the web UI dev loop, generated game data, profiling and the JDK. Load this file
 when a build/test task misbehaves, when running the web UI locally, when regenerating prototypes or
-icons, or when profiling. Build-script and buildSrc KDoc/comments own the mechanisms and trap
-rationale; this file is the entry map.
+icons, or when profiling. Build-script and buildSrc KDoc/comments own the mechanisms and
+troubleshooting rationale; this file is the entry map.
 
 ## Web UI dev loop
 
@@ -91,39 +91,23 @@ a local JDK 25 must exist or the build fails with a cryptic error. CI image:
 
 `.gitlab-ci.yml` runs `gradle --no-daemon -PCI … check jsBrowserDistribution` on every pipeline
 with `.gradle` as `GRADLE_USER_HOME`; its header comment is the authoritative description of the
-cache layout, keys and configuration-cache keystore, and the traps below record the environment
-failures that layout causes when it drifts. `build.gradle.kts` owns the `-PCI` cache opt-out,
-`BuildInfo` date/inputs, esbuild minification and in-process compile notes.
+cache layout, keys and configuration-cache keystore. `build.gradle.kts` owns the `-PCI` cache
+opt-out, `BuildInfo` date/inputs, esbuild minification and in-process compile notes. A genuine
+`cannot be reused because …` configuration-cache failure names the file; read that reason instead
+of deleting the entry locally.
+
+## Troubleshooting
+
+| Symptom | Cure |
+| --- | --- |
+| `no cached configuration`, missing `cc-keystore`, `.gradle/caches/<version>/…`, Spotless `.git/HEAD` or glob fingerprint failures | Read the owning comment in `.gitlab-ci.yml` or `build.gradle.kts` (`spotless`, `target`); `cache: archive` is not a GitLab keyword and `cache:key:files` takes at most two files. |
+| Cold or stale Gradle daemon reports `buildlogic.*` imports unresolved although `buildSrc.jar` has the classes | Stale script classpath: retry, rerun the task with `--rerun-tasks`, or clear `.gradle/<version>` plus `buildSrc/build`; do not edit `build.gradle.kts` over it. |
+| `Could not close incremental caches` or `Failed to clean up output files` after deleting `buildSrc/build/kotlin` | A Kotlin compile daemon outlived the Gradle daemon: `./gradlew --stop`, `pkill -f '[K]otlinCompileDaemon'`, `rm -rf buildSrc/build`, then rerun. Never delete `buildSrc/build/kotlin` while that daemon is alive. |
+| `Failed to clean up output files` or `Cannot access output property 'destinationDirectory'` on a virtiofs checkout, entries listed by `ls` as `d?????????` that `stat` rejects | Rename the shallowest ancestor that accepts a rename (`de` → `de_`, `META-INF` → `META-INF_`) to detach the phantom parent, then remove the tree. |
+| Detekt `compiler errors found during analysis` for `expect`/`actual`, or `FileNotFoundException` after a package move | Analysis noise or stale index: see the comment above the `detekt` block in `build.gradle.kts`; stop the daemon and rerun rather than editing code. |
 
 ## Related tooling
 
 - `buildSrc/` — Gradle build logic (`dumpPrototypes`, `sanitizePrototypes`, `updateImages` in the
   `factorio` group; `devServer`/`stopDevServer` in `application`; task actions call helpers).
 - `.opencode/skills/` — Factorio blueprint, optimizer and JFR profiling skills.
-
-## Traps
-
-- **CI cache/configuration-cache failures are described by file.** `no cached configuration` /
-  missing `cc-keystore` / `.gradle/caches/<version>/…` / Spotless `.git/HEAD` / glob fingerprints
-  are all owned by comments in `.gitlab-ci.yml` and `build.gradle.kts` (`spotless` and `target`).
-  A genuine `cannot be reused because …` names the file; read that reason instead of deleting the
-  entry locally. `cache: archive` is not a GitLab keyword and `cache:key:files` takes at most two
-  files (both explained in the header).
-- **A cold or stale Gradle daemon can fail build-script compilation with an unresolved `de`
-  import.** After `--stop`, `./gradlew` reported the `buildlogic.*` imports unresolved even though
-  `buildSrc.jar` had the classes. It is a stale script classpath: retry, rerun the underlying task
-  with `--rerun-tasks`, or clear `.gradle/<version>` plus `buildSrc/build` (do not edit
-  `build.gradle.kts` over it).
-- **Never delete `buildSrc/build/kotlin` while a Kotlin daemon from an earlier run is alive.** A
-  compile daemon outlives the Gradle daemon; removing the cache makes the next builds fail with
-  `Could not close incremental caches` / `Failed to clean up output files`. Cure in order:
-  `./gradlew --stop`, `pkill -f '[K]otlinCompileDaemon'`, `rm -rf buildSrc/build`, then run again.
-- **Host-share phantoms recur and block every build.** On a virtiofs checkout an interrupted
-  Gradle run can leave entries that `stat` rejects while `ls` lists them as `d?????????`;
-  renaming their *immediate* parent fails too, so detach at the shallowest ancestor that accepts
-  the rename (`de` → `de_`, `META-INF` → `META-INF_`), then remove the tree. Recognize it by
-  `Failed to clean up output files` or `Cannot access output property 'destinationDirectory'`.
-- **Detekt analysis noise and daemon recovery** are documented at the `detekt` block in
-  `build.gradle.kts`: `compiler errors found during analysis` for `expect`/`actual` pairs is
-  analysis-only; a stale-index `FileNotFoundException` after a package move is cured by
-  `./gradlew --stop` and a rerun.

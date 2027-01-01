@@ -34,6 +34,10 @@ in the fixture KDoc, and shared assertion rules in `src/commonTest/.../de/bjrke/
   fixture that wraps it; `Layout` and `LayoutResult` KDoc own the lazy build, read-back and wrapper
   rules. No production type widens visibility for tests; a new layout fact is a property on
   `Layout`, not a second dump function.
+- **Gradle runs tests with the project root as the working directory**, so a test that shells out
+  can resolve repository files from `System.getProperty("user.dir")`. `commonTest` cannot walk the
+  source tree: put file-reading tests in `jvmTest` and locate the root by walking up from the
+  working directory (see `IconCoverageTest`); prefer a Gradle task for guarding the build itself.
 - The fixture KDoc owns the current details: `BaseGameCtxTest`/`GameCtxTestMixin` (registry
   isolation), `Layout` (read-back and failure assertion), `assertions.kt` (collection, `assertAll`
   and table rules), `ReactTestingLibrary.kt`/`FakeTimers.kt` (component harness).
@@ -102,26 +106,10 @@ in the fixture KDoc, and shared assertion rules in `src/commonTest/.../de/bjrke/
   computed styles return.
 - Inner component `FC`s are `internal` so tests render them via `component.create { ... }`, not
   `url...` wrappers (which drag in router/recipe context).
+- A component suite that grows past Detekt's `LargeClass` belongs in a new suite by scenario, never
+  under a suppression; an over-long non-component suite splits the same way.
 - Debounced UI work is fired, not slept on: `withFakeTimers` from `de.bjrke.test` (`FakeTimers.kt`)
   captures the page timers and runs pending callbacks. Keep tests synchronous; see `ComponentTest`
   KDoc for the Promise/cleanup trap.
 - npm test deps use `implementation(npm("<pkg>", "<version>"))` in `jsTest` (refresh lock with
   `./gradlew kotlinUpgradeYarnLock`), e.g. `./gradlew jsBrowserTest --tests "*MaterialSelectorTest*"`.
-
-## Traps
-
-- **`gradlew` tests run with the project root as the working directory**; tests that shell out can
-  resolve repository files from `System.getProperty("user.dir")`. `commonTest` cannot walk the
-  source tree: put file-reading tests in `jvmTest` and locate the root by walking up from the
-  working directory (see `IconCoverageTest`); prefer a Gradle task for guarding the build itself.
-- **A component suite that grows past Detekt's `LargeClass` belongs in a new suite by scenario, not
-  under a suppression.** `BlueprintExportTest` was split into the icon/issues/panel suite and
-  `BlueprintSpriteTest` (baked picture, box, rotation fallback, shadow pass). Same rule as an
-  over-long non-component suite.
-- **`matchRoutes` does not predict the live render's params.** Probing
-  `createAppRouter(history).matchRoutes(path)` reported the catch-all with undefined params for a
-  URL with an empty segment, while the rendered app (`memory history` + `RouterProvider`) settled
-  on another route: empty segments make later values slide into earlier params or fall back to a
-  shorter route. Test route parsing by rendering and reading `useParams`, waiting for the render to
-  settle; an initial load can render two or three different param sets. (Verified 2026-12-22 with a
-  throwaway jsBrowserTest probe.)

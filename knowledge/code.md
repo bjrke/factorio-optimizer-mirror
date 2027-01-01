@@ -148,17 +148,3 @@ unless its row says so. Resolve a package that is both a directory and a symbol 
 
 When the compiler rejects a symbol, the edge is missing from the table: add a package or a
 dependency row deliberately.
-
-## Traps
-
-- **Edges stay intentional and reviewable.** The compiler (`internal`) and review enforce them;
-  `ForbiddenImport` cannot express per-package edges (see `config/detekt/detekt.yml`). If an edge
-  checker is ever automated, it belongs at the Gradle/build level and must read the build output,
-  not a source scan; prove it by injecting the violation it should reject. Classycle, Konture and
-  bespoke scanners were evaluated and rejected (wrong Java assumptions, mislabeled
-  local/private/library types).
-- **A moved symbol needs an explicit import at every use site.** After `git mv` and changing the
-  package, let the compiler list the missing imports and fix only those, one symbol at a time;
-  never rebuild an import block from a name-based scan. Move `expect`/`actual` pairs together and
-  create their source-set directories too. The compiler is the arbiter: run
-  `./gradlew compileKotlinJvm compileTestKotlinJvm` after every move.

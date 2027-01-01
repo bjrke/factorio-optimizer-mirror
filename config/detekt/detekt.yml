@@ -67,7 +67,10 @@ style:
   # `plan`, `route`),
   # and the drivers and tests import the read-back packages, so no package qualifies: measured,
   # every `pkg.**` entry either forbids an allowed edge or is unreachable. The edges stay enforced
-  # by the compiler (`internal` symbols) and by review. `pkg.**` matches members of `pkg` and all
+  # by the compiler (`internal` symbols) and by review. An automated edge checker belongs at the
+  # Gradle/build level and must read the build output, not a source scan; Classycle, Konture and
+  # bespoke scanners were evaluated and rejected (wrong Java assumptions, mislabeled
+  # local/private/library types). `pkg.**` matches members of `pkg` and all
   # nested packages; a bare `pkg` matches nothing.
   ForbiddenImport:
     active: true

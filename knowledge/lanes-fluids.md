@@ -46,29 +46,3 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   `FluidFeedLinker` moves fluid blocks with it and joins each to its lane head by a validated
   pipe-to-ground run; `DeliveryPreparation` reserves sinks, approach tiles and sources and builds
   the import and produced deliveries, pinning mixed merges and U-turn feeds.
-
-## Traps
-
-- **A feed side is a whole-material network decision, not a per-row half split.** The product side
-  is the opposite of the feed side; do not reintroduce a per-row outlet order.
-- **A lane load lives in the belt's own left/right frame, not the compass.** `LaneLoad.laneAt` is
-  the one mapping; a turn keeps the slots, and a perpendicular meeting compares the receiving lane
-  rather than the material set.
-- **A produced output keeps its half load through its route and consumer handoff.** The planner caps
-  each solid product at one lane; `validateLaneCoverage` reports a connected tile that claims a lane
-  no compatible feed supplies, and the stretcher never swallows a mixed or half belt.
-- **Never merge a row's fluid lanes by material alone.** Keep one lane per `(material, flow)`;
-  `FluidFeeder.connectLanes` joins a drain to its feed. Fluid validation compares materials, not
-  only occupied tiles.
-- **Every unreused fluid drain leaves on the shared output column, and that column is the
-  connector's.** Fluid markers go in before compaction, the product connector after it;
-  `BeltEnd.fluidMarkerWidth` is the one marker width.
-- **The import trim only moves markers east of `IMPORT_FEED`, and only the straight prefix is
-  import-owned.** A mixed feed that turns before its merge stays inline; every marker strip stays
-  left of every foreign entity and underground entry.
-- **A pipe-to-ground's stored direction is the run's travel direction; the blueprint writes its
-  mouth.** Only an input end flips on the wire. Adjacent ends are a run, not a plain pipe, and only a
-  plain pipe joins on every side.
-- **The budget is belt rows, not materials.** A row needing more pairs than its inputs can form is
-  reported; a wide band forces crossings, and a multi-link band longer than nine machines can leave
-  inserters outside pole coverage (`DirectFeedModel`).

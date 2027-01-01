@@ -54,26 +54,3 @@ documented in `customRecipes`, `MachineBody`/`SpoilingPlan` and `SurfaceRecipes`
 `MachineCatalog.fuelled`, `FactorySpec.fuel` and `ParsedRecipe.biochamberFuel` own fuel demand.
 `Factory.chainedFluid`, `Surface.accepts` and `FactoryConfig` own the steam machines and their
 surface gating.
-
-## Traps
-
-- **Recipe cycles are excluded by the optimizer, not by `buildable`.** `unplannedRecipes` removes
-  them even when one produces the target; `FeedNode.traverse` only guards its walk, and
-  `RecipeGraph.importableMaterials` applies the target exception after the removal.
-- **A shared product cannot be internalized while another plan consumer needs it.**
-  `FeedCandidates.internalizesSharedOutput`, `FeedLink.candidateScore` and
-  `DirectFeedContext.consumerScope` keep it on the belt, including in the belted pass; a row's
-  sources remain its exported belts plus the links that reach each consuming machine.
-- **Plan imports come from the placed rows, not from `DirectFeedContext.included`.** `plannedSources`
-  derives `BlueprintPlan.sources`, and the layout reads `sourceMaterials`; never recompute imports
-  in the layout. The import rate is not reported because the laid-out rows already carry it.
-- **Belt capacity is judged by delivered demand at the drawn scale, not by `rowOutputs`.** An
-  underbuilt row does not shrink the plan; a product lane or a forced band over budget shrinks the
-  whole plan, never one row.
-- **One belt source per material.** A band's linked product is never belt output and a fully linked
-  recipe gets no belted row, so its surplus cannot leave the row while the belted row covers every
-  outside consumer.
-- **A row is an occurrence, not a recipe index.** Structurally equal rows are separate,
-  interchangeable occurrences; never add a row allocation index or collapse rows by `RecipeIndex`.
-- **Direct feed keeps one node per production and one link per triple.** A path-local copy or parent
-  edge would size a shared producer once per path; fluids are never links.

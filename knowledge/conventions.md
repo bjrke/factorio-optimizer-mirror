@@ -54,6 +54,10 @@ files, and the package map in `code.md`.
 - Keep the ordered pipeline explicit: no stage interface, no DI container. A stage owns its state
   and exposes it to later stages; shared mutable state stays in the one holder documented by
   `ImportExtension`, not in a copied value or a `var` on `LayoutResult`.
+- After `git mv` and changing a package, let the compiler list the missing imports and fix only
+  those, one symbol at a time; never rebuild an import block from a name-based scan. Move
+  `expect`/`actual` pairs together and create their source-set directories too. The compiler is
+  the arbiter: run `./gradlew compileKotlinJvm compileTestKotlinJvm` after every move.
 
 ## Git
 
@@ -97,12 +101,13 @@ files, and the package map in `code.md`.
 - Promote a finding into `knowledge/` only when it is reusable, stable and verified, and only
   when it is cross-file, a workflow, or a lookup map; the knowledge files remain lookup aids and
   are shortened in place, never dropped. Put a local decision, invariant, value reason or
-  symbol-specific trap in the KDoc of the symbol or file it governs; a constraint that spans files
-  goes in the owning `knowledge/` file's `## Traps` section.
+  constraint in the KDoc of the symbol that enforces it; a constraint that spans symbols goes in
+  the KDoc of the entry point both share. Never add a `## Traps` section or trap list to a
+  knowledge file: a knowledge section states behavior, workflow or lookup facts.
 - Put the finding in the file that owns the area: a map fact in `code.md`, layout behavior in
   `layout.md` or `lanes-fluids.md`, planning in `planning.md`, a build fact in `build.md`, a test
-  fact in `testing.md`, or a way of working here. A cross-symbol trap goes into that file's
-  `## Traps` section with evidence that proves it.
+  fact in `testing.md`, or a way of working here. Cite the evidence (file path, test name,
+  command) where practical.
 - Mark uncertain items as hypotheses until verified; cite the evidence (file path, test name,
   command) where practical.
 - Prefer updating the existing authoritative file over adding a new one; check for duplication and

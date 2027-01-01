@@ -63,39 +63,3 @@ fluid, band, belt end, spoiling, power, serialization). `BlueprintLayoutSnapshot
 serialized JSON of representative plans, so any geometry, entity-order or wire-format change is
 deliberate. Run `find src/jvmTest -name '*Blueprint*Test.kt'` for the current list; the
 `./gradlew check` gate is in `conventions.md`.
-
-## Traps
-
-- **The pipeline order and failure gates are one contract.** `rowLayout` KDoc holds the order, the
-  single issue list and the rule that each gate reads `failures.isEmpty()` at its own point; never
-  freeze an earlier snapshot, and never translate issue areas after a skipped trim or compaction.
-- **Do not expose the tile grid again.** `LayoutBoard` is private; new stages take the placer.
-  Out-of-board queries look empty, so placement searches clip both axes and the full footprint to
-  `LayoutPlacer.bounds` before writing.
-- **Rollback restores reservations, not just entities.** Failed trim, link, merge and compaction
-  attempts use `LayoutPlacer.snapshot`/`restore`; `replaceAll` drops tile reservations by design.
-- **Underground pairing, validation and flow share one rule.** Match the far end by material and
-  direction, never position (two runs may share a column); the reach comes from the entity, never
-  its name; the tunnel index kind is `material.isFluid`.
-- **A route belt faces the tile it turns into.** `BeltRouteRules` does not judge arrival direction,
-  except the reserved-feed approach check that must stay pinned; a route must stay a simple path
-  (`PathPlacer`), because a revisit drops the belt a tunnel exit emptied onto.
-- **A tunnel landing beside the goal must head into it.** `RouteSearch.tunnelTargetAllowed` enforces
-  the landing heading when `minLandingStraightTiles > 0`.
-- **Compaction validates all-or-nothing over the whole layout.** A pre-existing error rejects every
-  candidate; `rowLayout` appends `validateLayout` errors so a silently disabled compaction is
-  visible. A seam runs along an underground span as a wall, and a post-stretch failure rules out
-  that seam rather than aborting the pass.
-- **Power is a factory fact, not the negation of fuel.** `FactorySpec.needsPower` decides coverage;
-  a pole may borrow a belt tile (rewriting it as a one-tile tunnel) but never an inserter end, and
-  the stretcher runs once more after poles. `PoleBridge` follows free tiles, never a straight line.
-- **A chest marker is powered.** `poleWestBound` is skipped when `beltEnd.isChest`; a blueprint
-  stores its wires explicitly in `wires` and pole `neighbours`, since the game does not rebuild
-  them.
-- **Scaled belt rates drive strips, not topology.** `RowTopology` ranks producers with whole-machine
-  rates; the target stays southmost so a mirrored copy can share its product belt.
-- **Target connector and fluid drain share one output column.** Drains go in before compaction, the
-  connector after; `placeTargetOutput` keeps the connector clear of every inserter end on its row.
-- **Perpendicular belt flow compares the receiving lane.** A single-material perpendicular feed
-  emits both the preserved and near-lane candidates for a turn head; a mixed source never
-  side-loads. See `ConveyorFlow` and `takesPerpendicular`.

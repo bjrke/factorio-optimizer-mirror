@@ -63,7 +63,8 @@ internal fun LayoutPlacer.placePath(
 
 /**
  * The tiles a belt route in [nodes] uses twice, so the caller can rule them out and search again. A
- * pipe route may reuse a tile: a pipe tile is a junction.
+ * revisit would drop the belt a tunnel exit emptied onto, so a belt route must stay a simple path;
+ * a pipe route may reuse a tile: a pipe tile is a junction.
  */
 internal fun pathConflicts(material: Material, nodes: List<Coordinate>) =
     if (material.isFluid) emptySet()

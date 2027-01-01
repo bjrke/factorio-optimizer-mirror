@@ -29,10 +29,10 @@ the rules that must apply to every prompt.
 - Read `knowledge/index.md` first, then only the files it points to for this work.
   Verify its claims against current code, tests and Git state — notes go stale.
 - Promoted findings belong in the owning `knowledge/` file; lookup files stay
-  and shrink in place. A local decision, invariant or symbol-specific trap goes
-  in the KDoc of the symbol/file it governs; a cross-file constraint goes in the
-  owning `knowledge/` file's `## Traps` section. Put the reason for a value,
-  order or shape in its KDoc.
+  and shrink in place. A local decision, invariant or symbol-specific constraint goes
+  in the KDoc of the symbol/file it governs; a constraint that spans symbols goes in
+  the KDoc of the entry point that enforces it. Never add a `## Traps` section to a
+  knowledge file. Put the reason for a value, order or shape in its KDoc.
 - Before `/compact` or a pause, run `/handoff` (or state the same points). See
   `knowledge/index.md` §Compaction. Before changing tests, read
   `knowledge/testing.md`.
