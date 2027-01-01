@@ -15,7 +15,6 @@ import de.bjrke.factorio.optimizer.common.core.model.west
 /** A run end is stored as an offset into [SeamGrid.secondaryRange], or this sentinel. */
 private const val NO_RUN = -1
 
-/** Sentinel for an absent tile offset. */
 private const val NO_TILE = -1
 
 internal fun tileAt(orientation: SeamOrientation, primary: Int, secondary: Int) =
@@ -180,7 +179,6 @@ private class SeamSearch(private val grid: SeamGrid) {
         return CompactedSeam(grid.orientation, pathTo(best), bottleneck[best])
     }
 
-    /** Seeds the first primary row: every removable run is a candidate seam start. */
     private fun seed(primary: Int) {
         for (secondary in grid.secondaryRange) {
             val offset = grid.offset(primary, secondary)

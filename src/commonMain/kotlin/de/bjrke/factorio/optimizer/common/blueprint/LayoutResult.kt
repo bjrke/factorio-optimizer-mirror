@@ -59,14 +59,13 @@ internal class LayoutResult(
             }
         return buildList {
             add(BlueprintIcon(plan.target.name, fluid = plan.target.isFluid))
-            targetFactory()?.let { add(BlueprintIcon(it)) }
+            targetFactoryIdentifier()?.let { add(BlueprintIcon(it)) }
             if (beltNames.any { it in placedNames }) add(BlueprintIcon(belt.identifier))
             usedInserter?.let { add(BlueprintIcon(it)) }
         }
     }
 
-    /** The prototype that makes the target, or null when the plan imports it. */
-    private fun targetFactory(): String? {
+    private fun targetFactoryIdentifier(): String? {
         val production = plan.producerOf(plan.target)?.producerOf(plan.target) ?: return null
         val body = production.machineBody()
         return when (body) {

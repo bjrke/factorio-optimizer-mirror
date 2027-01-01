@@ -18,8 +18,7 @@ import web.html.HtmlTagName
 private val iconColorScope = CoroutineScope(Dispatchers.Default)
 private val iconColorCache = mutableMapOf<String, Promise<String?>>()
 
-/** Returns the prominent icon color as CSS, or null when the icon cannot be read. */
-internal fun iconColor(name: String): Promise<String?> =
+internal fun iconColorCss(name: String): Promise<String?> =
     iconColorCache.getOrPut(name) {
         Promise<String?> { resolve ->
             iconColorScope.launch {
@@ -71,7 +70,7 @@ internal fun useIconColor(name: String): String? {
     val (color, setColor) = useState<String?>(null)
     useEffect(name) {
         setColor(null)
-        setColor(iconColor(name).await())
+        setColor(iconColorCss(name).await())
     }
     return color
 }

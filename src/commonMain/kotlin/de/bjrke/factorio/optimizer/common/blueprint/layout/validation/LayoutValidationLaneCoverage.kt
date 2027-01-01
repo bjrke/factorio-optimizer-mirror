@@ -22,7 +22,6 @@ import de.bjrke.factorio.optimizer.common.core.model.Coordinate
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.core.model.directionBetween
 
-/** One material claimed on one covered tile's geometric lane. */
 private data class FedLane(val node: Int, val lane: FlowLane, val material: Material)
 
 /**

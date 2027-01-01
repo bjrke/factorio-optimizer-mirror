@@ -12,10 +12,8 @@ enum class SurfaceProperty(val identifier: String) {
 
 private val surfacePropertyMap = SurfaceProperty.entries.associateBy { it.identifier }
 
-/** Resolves a prototype surface-property identifier, or `null` when it is unknown. */
 fun surfaceProperty(identifier: String) = surfacePropertyMap[identifier]
 
-/** The range a recipe needs a [SurfaceProperty] to fall into. */
 data class SurfaceCondition(
     val property: SurfaceProperty,
     val range: IntRange = Int.MIN_VALUE..Int.MAX_VALUE,
@@ -102,7 +100,6 @@ private val subgroupSurfaces =
         "space-processing" to Surface.SPACE,
     )
 
-/** The surface a planet-labelled subgroup belongs to, or `null` when it is not surface-gated. */
 fun subgroupSurface(subgroup: String) = subgroupSurfaces[subgroup]
 
 /**

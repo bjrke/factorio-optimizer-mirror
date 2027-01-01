@@ -12,11 +12,9 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction.NORTH
 import de.bjrke.factorio.optimizer.common.core.model.Direction.SOUTH
 import de.bjrke.factorio.optimizer.common.core.model.Material
 
-/** Whether a routed pipe of [fluid] may use [coordinate]: it fits and no route has reserved it. */
 internal fun LayoutPlacer.pipeAllowed(coordinate: Coordinate, fluid: Material) =
     canPlacePipes(coordinate, fluid) && !isReserved(coordinate)
 
-/** Routes a fluid pipe from [from] toward [target] with the router's pipe profile, or null. */
 internal fun LayoutPlacer.fluidRoute(
     router: LayoutRouter,
     from: Coordinate,

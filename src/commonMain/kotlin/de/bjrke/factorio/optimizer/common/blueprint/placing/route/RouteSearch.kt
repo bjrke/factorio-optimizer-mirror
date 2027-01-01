@@ -144,7 +144,6 @@ internal class RouteSearch(
     fun isReversed(current: RouteNode, direction: Direction) =
         direction == current.heading.opposite() && grid.predecessor(current) != null
 
-    /** Offers the surface step from [current] in [direction], if the profile allows it. */
     private fun expandSurface(current: RouteNode, direction: Direction, g: Int) {
         if (isReversed(current, direction)) return
         val surface = current.tile + direction.step
@@ -168,7 +167,6 @@ internal class RouteSearch(
         relax(current, next, cost, g)
     }
 
-    /** Offers every underground run from [current] in [direction], if the profile allows one. */
     private fun expandTunnel(current: RouteNode, direction: Direction, g: Int) {
         if (!canTunnel(current, direction)) return
         val step = direction.step
@@ -208,7 +206,6 @@ internal class RouteSearch(
             (profile.tunnels.minLandingStraightTiles == 0 ||
                 (towardGoal(target)?.let { it == direction } ?: true))
 
-    /** Records [next] when it improves the best known cost to it. */
     private fun relax(current: RouteNode, next: RouteNode, cost: Int, g: Int) {
         val tentative = g + cost
         if (grid.setScore(next, tentative, current)) {

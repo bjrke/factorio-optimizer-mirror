@@ -41,7 +41,6 @@ internal fun LayoutPlacer.touchesForeignAt(
 internal fun LayoutPlacer.canPlacePipes(coordinate: Coordinate, fluid: Material) =
     isFree(coordinate) && !touchesForeign(coordinate, fluid)
 
-/** Whether a pipe-to-ground end with [mouth] may sit at [coordinate] carrying [fluid]. */
 internal fun LayoutPlacer.canPlacePipeEnd(
     coordinate: Coordinate,
     fluid: Material,

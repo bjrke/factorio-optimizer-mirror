@@ -130,7 +130,6 @@ internal class LayoutPlacer(
      */
     fun replaceAt(index: Int, entity: LayoutEntity) = board.replaceAt(index, entity)
 
-    /** Removes the entity covering [tile], if any, from the placed entities and the grid. */
     fun removeAt(tile: Coordinate) = board.removeAt(tile)
 
     /** A new point-in-time copy, including every reservation, for a failed-stage rollback. */
@@ -284,19 +283,16 @@ private class TileGrid(private val width: Int, private val height: Int) {
     private val reserved = BooleanArray(width * height)
     private val reservedFor = arrayOfNulls<Material>(width * height)
 
-    /** Whether ([x], [y]) lies in the rectangle; a query on any other tile is empty. */
     fun contains(x: Int, y: Int) = x in 0 until width && y in 0 until height
 
     private fun slot(x: Int, y: Int) = x + y * width
 
     fun entityAt(x: Int, y: Int): LayoutEntity? = if (contains(x, y)) entities[slot(x, y)] else null
 
-    /** Records [entity] on one tile; the board walks the entity's area. */
     fun setEntity(x: Int, y: Int, entity: LayoutEntity) {
         entities[slot(x, y)] = entity
     }
 
-    /** Clears one tile, keeping any reservation it carries. */
     fun clearEntity(x: Int, y: Int) {
         entities[slot(x, y)] = null
     }

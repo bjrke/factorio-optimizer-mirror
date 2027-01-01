@@ -27,7 +27,6 @@ internal class LayoutIndex(
     val minY: Int
     val maxY: Int
 
-    /** The extent's width, or 0 when no entity covers a tile. */
     private val width: Int
 
     /**

@@ -5,7 +5,6 @@ import de.bjrke.factorio.optimizer.common.core.model.Direction
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import kotlin.math.abs
 
-/** One material's belt network: its route weight, sort order and whether it is imported. */
 internal data class FeedNetwork(
     val material: Material,
     val weight: Int,

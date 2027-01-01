@@ -47,7 +47,6 @@ data class FactoryProduction(
 
     internal fun inputPerMachine(itemsPerCraft: Double) = itemsPerCraft * craftsPerSecond
 
-    /** Items of [material] one machine of this production takes per second. */
     internal fun inputPerMachine(material: Material) =
         inputPerMachine(recipe.ingredients[material] ?: 0.0)
 

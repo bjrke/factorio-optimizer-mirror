@@ -30,7 +30,6 @@ internal class PoleBridge(
      */
     private val maxJumpTiles = wireReach.toInt()
 
-    /** The free tiles to pole so [start] reaches [target], or null when no free path exists. */
     fun path(start: Set<Coordinate>, target: Set<Coordinate>): List<Coordinate>? {
         val heap = MinHeap<BridgeEntry>()
         val parents = mutableMapOf<Coordinate, Coordinate?>()

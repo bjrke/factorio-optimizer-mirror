@@ -50,7 +50,6 @@ internal class DeliveryRouter(
     private val rules = BeltRouteRules(placer)
     private val splits = SplitDeliveryRouter(placer, router, networks, rules, failures)
 
-    /** Places the sinks and sources; [prepareDeliveries] delegates to it. */
     private val preparation = DeliveryPreparation(placer, plan, connector, imports, failures)
 
     fun prepareDeliveries(rows: List<Row>): SolidDeliveries = preparation.prepareDeliveries(rows)
@@ -250,10 +249,8 @@ internal class DeliveryRouter(
     }
 }
 
-/** One solid sink's placed output belt and the row its connector goes on. */
 private data class SinkBelt(val material: Material, val endBelt: BeltEntity, val rowY: Int)
 
-/** Finds the placed output belt of every solid sink, one per row that exports a by-product. */
 private class SinkCollector(
     private val placer: LayoutPlacer,
     private val plan: BlueprintPlan,

@@ -18,7 +18,6 @@ object RecipeLoader {
 
     private val surfaceCache = mutableMapOf<Pair<Boolean, Surface>, ParsedRecipe>()
 
-    /** Parses the base-game or Space-Age dump, depending on whether Space Age is active. */
     fun forActiveMods(spaceAge: Boolean = true) =
         cache.getOrPut(spaceAge) { PrototypeDump.load(spaceAge).parse(null) }
 

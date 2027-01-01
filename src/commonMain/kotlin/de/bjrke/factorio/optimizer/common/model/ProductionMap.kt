@@ -117,7 +117,6 @@ internal value class IndexSet private constructor(private val content: ByteArray
         content[index.value] = if (value) TRUE else FALSE
     }
 
-    /** Marks [index] and answers whether it was unset before, so a walk can stop on a repeat. */
     fun add(index: RecipeIndex): Boolean {
         val result = content[index.value] == FALSE
         content[index.value] = TRUE

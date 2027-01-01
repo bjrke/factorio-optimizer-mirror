@@ -28,7 +28,6 @@ data class BeltEntity(
     override fun withArea(area: Area) = copy(area = area)
 }
 
-/** Whether this conveyor carries only [material]; a mixed belt carries two materials. */
 fun ConveyorEntity.isSingleMaterial(material: Material): Boolean =
     !load.isMixed && load.has(material)
 

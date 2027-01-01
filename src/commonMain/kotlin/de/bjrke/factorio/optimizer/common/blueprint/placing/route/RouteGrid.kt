@@ -22,7 +22,6 @@ internal class RouteGrid(
 
     fun score(node: RouteNode) = scores[index(node)]
 
-    /** Stores [value] and [predecessor] when they improve [node]; returns whether they did. */
     fun setScore(node: RouteNode, value: Int, predecessor: RouteNode?): Boolean {
         val slot = index(node)
         if (value >= scores[slot]) return false

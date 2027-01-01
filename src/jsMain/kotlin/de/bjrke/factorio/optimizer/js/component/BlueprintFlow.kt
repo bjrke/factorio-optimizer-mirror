@@ -58,7 +58,7 @@ private const val UNDERGROUND_DASH_PATTERN = "6 16"
  */
 internal fun useFlowColors(
     flow: MaterialFlow,
-    loadColor: (String) -> Promise<String?> = ::iconColor,
+    loadColor: (String) -> Promise<String?> = ::iconColorCss,
 ): Map<String, FlowColor> {
     val materials =
         useMemo(flow) {

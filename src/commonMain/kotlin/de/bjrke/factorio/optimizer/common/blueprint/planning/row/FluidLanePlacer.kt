@@ -186,8 +186,6 @@ internal class FluidLanePlacer(
      * ground that no other run already occupies.
      */
     private fun shaftFits(top: Coordinate, bottom: Coordinate, material: Material): Boolean {
-        // a run longer than the pipe's reach cannot be built as one tunnel, and a shaft is never
-        // split, so the port is left out and the feeder reports it instead
         if (abs(bottom.y - top.y) > placer.rangeOf(material)) return false
         if (!placer.isFree(top) || !placer.canPlacePipes(bottom, material)) return false
         val pipe = material.isFluid

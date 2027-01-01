@@ -39,6 +39,5 @@ const val DEFAULT_SPRITE_VARIANT = "default"
  */
 class SpriteCatalog(private val entities: Map<String, Map<String, SpriteEntry>>) {
 
-    /** The entry baked for exactly this [name] and [variant], or null when the bake has none. */
     fun entry(name: String, variant: String): SpriteEntry? = entities[name]?.get(variant)
 }

@@ -125,7 +125,7 @@ class OptimizationResultPresenterTest :
 
     @Test
     fun factoryBlockChangesFromFallbackToIconTint(): dynamic =
-        iconColor(gear.prototypeName).then {
+        iconColorCss(gear.prototypeName).then {
             val rendered =
                 renderResult(
                     optimizationResult(ironGearWheelRecipe, Factory.ASSEMBLING_MACHINE_1),

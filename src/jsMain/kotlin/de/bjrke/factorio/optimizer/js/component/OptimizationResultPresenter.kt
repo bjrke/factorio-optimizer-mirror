@@ -308,7 +308,6 @@ private fun ChildrenBuilder.groupBox(inline: Boolean = false, content: ChildrenB
     }
 }
 
-/** A material's amount plus its belt and inserter counts, boxed together. */
 private fun ChildrenBuilder.materialGroup(
     props: OptimizationResultPresenterProps,
     factory: Factory,

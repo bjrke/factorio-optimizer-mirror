@@ -111,10 +111,8 @@ class LogisticsCalculator(
             lanes *
             stack
 
-    /** Items per second a single inserter moves between storages, one turn being one cycle. */
     fun inserterThroughput() = rates.inserterThroughput()
 
-    /** Items per second a single inserter drops onto a belt. */
     fun placingThroughput() = rates.placingThroughput()
 
     /** Fluid per second a single pump moves; the pipe network itself is not the limit. */

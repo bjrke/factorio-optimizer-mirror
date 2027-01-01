@@ -54,7 +54,6 @@ sealed interface MachineBody {
     ): InserterFilter
 }
 
-/** A regular recipe machine, built as its selected [factory]. */
 data class FactoryMachine(val factory: Factory) : MachineBody {
     override val size: Dimension
         get() = factory.size

@@ -63,7 +63,6 @@ internal class Delivery(
 /** The prepared solid routes, imports before produced trunks, because imports route first. */
 internal class SolidDeliveries(val imports: List<Delivery>, val produced: List<Delivery>)
 
-/** A sink of one solid input, with the material it carries. */
 private data class SolidSink(val material: Material, val sink: Sink)
 
 /**
@@ -80,7 +79,6 @@ internal class DeliveryPreparation(
 
     private val turnFeeds = MixedTurnFeeds(placer)
 
-    /** Places every solid source up front, reserving sink feeds first, and returns the routes. */
     fun prepareDeliveries(rows: List<Row>): SolidDeliveries {
         val sinks = allSolidSinks(rows)
         for ((material, sink) in sinks) {
@@ -249,8 +247,7 @@ internal class DeliveryPreparation(
         )
     }
 
-    /** A produced source: the first free tile past the product belt, and the way it leaves. */
-    private class Source(val start: Coordinate, val direction: Direction)
+    private class ProducedSource(val start: Coordinate, val direction: Direction)
 
     /**
      * The first free belt tile beyond [row]'s output lane, in the lane's own direction, reserved as
@@ -264,7 +261,7 @@ internal class DeliveryPreparation(
                     start = start.east()
                 }
                 reserve(start, material)
-                Source(start, EAST)
+                ProducedSource(start, EAST)
             }
             WEST -> {
                 var start = Coordinate(row.left - 1, outputBelt.y)
@@ -272,7 +269,7 @@ internal class DeliveryPreparation(
                     start = start.west()
                 }
                 reserve(start, material)
-                Source(start, WEST)
+                ProducedSource(start, WEST)
             }
             else -> {
                 failures += row.box.issue("did not expect a belt to $direction")

@@ -92,7 +92,6 @@ internal val footer =
         }
     }
 
-/** Renders [footer] with the real build info and the bundled LICENSE. */
 internal val appFooter =
     FC<Props>("appFooter") {
         footer {

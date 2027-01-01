@@ -19,7 +19,6 @@ data class TileBox(
     val bottom: Double,
 ) {
 
-    /** The smallest box covering both this one and [other]. */
     fun union(other: TileBox) =
         TileBox(
             left = minOf(left, other.left),

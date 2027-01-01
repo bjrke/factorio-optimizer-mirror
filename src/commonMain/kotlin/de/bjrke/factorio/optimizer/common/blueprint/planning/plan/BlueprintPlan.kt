@@ -80,7 +80,6 @@ data class BlueprintPlan(
     val sources: List<PlannedSource>,
     val scale: Double = 1.0,
     val label: String,
-    /** The chest used by every spoiling row in this plan. */
     val spoilingChest: SpoilingChest = SpoilingChest.STEEL,
 ) {
 

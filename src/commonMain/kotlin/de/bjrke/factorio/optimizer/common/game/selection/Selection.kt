@@ -22,7 +22,8 @@ enum class SelectionFlag(val code: Char) {
      */
     SPACE_AGE_CAPTURED('K');
 
-    internal fun enabledIn(selection: String?) = selection != null && code in selection
+    internal fun enabledIn(combinedSelection: String?) =
+        combinedSelection != null && code in combinedSelection
 }
 
 /**
@@ -30,17 +31,14 @@ enum class SelectionFlag(val code: Char) {
  * present segment turns it on only when it carries [SelectionFlag.SPACE_AGE], so the `-`
  * placeholder selects the base game. Both entry points read this one rule.
  */
-fun spaceAgeIn(selection: String?) =
-    selection == null || SelectionFlag.SPACE_AGE.enabledIn(selection)
+fun spaceAgeIn(combinedSelection: String?) =
+    combinedSelection == null || SelectionFlag.SPACE_AGE.enabledIn(combinedSelection)
 
-/**
- * Whether the `selection` parameter asks for both belt lanes instead of the single default lane.
- */
-fun fullBeltIn(selection: String?) = SelectionFlag.FULL_BELT.enabledIn(selection)
+fun fullBeltIn(combinedSelection: String?) = SelectionFlag.FULL_BELT.enabledIn(combinedSelection)
 
 /** Whether the URL carries a captured Space Age selection, on or off. */
-fun spaceAgeCapturedIn(selection: String?) =
-    spaceAgeIn(selection) || SelectionFlag.SPACE_AGE_CAPTURED.enabledIn(selection)
+fun spaceAgeCapturedIn(combinedSelection: String?) =
+    spaceAgeIn(combinedSelection) || SelectionFlag.SPACE_AGE_CAPTURED.enabledIn(combinedSelection)
 
 /**
  * Placeholder for the `selection` URL segment when every choice is at its default. It is not a code
@@ -68,17 +66,17 @@ data class Selection(
  * Decodes a stored selection from a `selection` parameter: choices are kept even when the current
  * game version or surface cannot use them, so toggling Space Age or changing planet restores them.
  */
-fun selectionFromUrl(selection: String?): Selection {
-    val spaceAge = spaceAgeIn(selection)
+fun selectionFromUrl(combinedSelection: String?): Selection {
+    val spaceAge = spaceAgeIn(combinedSelection)
     return Selection(
-        factories = FactoryConfig.decodeStored(selection, spaceAge),
+        factories = FactoryConfig.decodeStored(combinedSelection, spaceAge),
         spaceAge = spaceAge,
-        surface = surfaceFromUrl(selection) ?: Surface.NAUVIS,
-        fullBelt = fullBeltIn(selection),
-        belt = BeltTier.fromSelection(selection),
-        inserter = InserterTier.fromSelection(selection),
-        beltEnd = beltEndChoiceFromSelection(selection) ?: BeltEnd.CONSTANT_COMBINATOR,
-        spaceAgeCaptured = spaceAgeCapturedIn(selection),
+        surface = surfaceFromUrl(combinedSelection) ?: Surface.NAUVIS,
+        fullBelt = fullBeltIn(combinedSelection),
+        belt = BeltTier.fromSelection(combinedSelection),
+        inserter = InserterTier.fromSelection(combinedSelection),
+        beltEnd = beltEndChoiceFromSelection(combinedSelection) ?: BeltEnd.CONSTANT_COMBINATOR,
+        spaceAgeCaptured = spaceAgeCapturedIn(combinedSelection),
     )
 }
 

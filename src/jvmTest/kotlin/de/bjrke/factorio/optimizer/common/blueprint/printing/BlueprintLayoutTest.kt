@@ -303,7 +303,6 @@ class BlueprintLayoutTest : BaseGameCtxTest() {
                 label = "electronic-circuit",
             )
 
-        // one producer feeding two recipes needs a splitter on its belt
         val layout = Layout(shared)
         val names = layout.blueprint.entities.map { it.name }
         assertAll(
@@ -478,7 +477,6 @@ class BlueprintLayoutTest : BaseGameCtxTest() {
                 .filter { it.name == "constant-combinator" }
                 .map { it.signal.material }
 
-        // the product leaves the target on a belt labelled with the target signal
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertContains(markers, gear) },

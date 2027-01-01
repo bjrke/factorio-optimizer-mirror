@@ -64,8 +64,7 @@ import web.navigator.navigator
 
 private const val TILE = 24.0
 
-/** The recipe or material signal an entity displays, or null when it shows nothing. */
-internal fun blueprintOverlay(entity: LayoutEntity): String? =
+internal fun overlaySignalName(entity: LayoutEntity): String? =
     when (entity) {
         is MachineEntity -> entity.recipe
         is MarkerEntity -> entity.signal.material.name
@@ -282,7 +281,7 @@ internal val blueprintView =
                     }
                     for (index in drawOrder) {
                         val entity = entities[index]
-                        val overlay = blueprintOverlay(entity) ?: continue
+                        val overlay = overlaySignalName(entity) ?: continue
                         val cell = entity.area
                         val cellWidth = cell.width * TILE
                         val cellHeight = cell.height * TILE
@@ -333,7 +332,6 @@ internal val blueprintView =
         }
     }
 
-/** The blueprint a plan produces, its layout issues, and null when the plan cannot be built. */
 internal data class BlueprintPreview(
     val outcome: BlueprintPlanResult,
     val blueprint: Blueprint?,

@@ -13,7 +13,7 @@ fun Coordinate.distanceSq(b: Coordinate): Long {
 val Coordinate.chebyshevLen: Int
     get() = maxOf(abs(x), abs(y))
 
-/** The tile distance without a subtraction, so the route search does not allocate per estimate. */
+/** The tile distance without allocating a [Coordinate] per estimate. */
 fun Coordinate.manhattanDist(b: Coordinate) = abs(x - b.x) + abs(y - b.y)
 
 fun Coordinate.adjacent(to: Coordinate) = manhattanDist(to) == 1

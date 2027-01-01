@@ -414,7 +414,6 @@ class FactoryConfig(val spaceAge: Boolean = true, val surface: Surface = Surface
         if (factory in singles && factory in current) remove(current, factory)
         else add(current, factory)
 
-    /** Adds the independently toggled machines that are on by default for this config. */
     fun addDefaultSingles(current: Set<Factory>) = current + singles.filter { it in defaults }
 
     /**
@@ -439,7 +438,8 @@ class FactoryConfig(val spaceAge: Boolean = true, val surface: Surface = Surface
      * means the Space Age default set and an empty or code-less one the base-game group defaults; a
      * present parameter restores the Space Age singles whose codes appear.
      */
-    fun fromUrl(selection: String?) = resolveStored(decodeStored(selection, spaceAge))
+    fun fromUrl(combinedSelection: String?) =
+        resolveStored(decodeStored(combinedSelection, spaceAge))
 
     companion object {
         private val steamFactories = setOf(Factory.BOILER, Factory.HEAT_EXCHANGER)
@@ -467,7 +467,6 @@ class FactoryConfig(val spaceAge: Boolean = true, val surface: Surface = Surface
             factory in it
         }
 
-        /** The stored selection a default URL represents for [spaceAge]. */
         fun storedDefaults(spaceAge: Boolean) =
             canonicalGroupDefaults +
                 if (spaceAge) FactoryConfig(true, Surface.NAUVIS).singles else emptySet()
@@ -477,9 +476,9 @@ class FactoryConfig(val spaceAge: Boolean = true, val surface: Surface = Surface
          * the defaults, otherwise group choices start at the canonical Space Age defaults and
          * independently toggled machines are present only through their codes.
          */
-        fun decodeStored(selection: String?, spaceAge: Boolean): Set<Factory> {
-            if (selection.isNullOrEmpty()) return storedDefaults(spaceAge)
-            return selection
+        fun decodeStored(combinedSelection: String?, spaceAge: Boolean): Set<Factory> {
+            if (combinedSelection.isNullOrEmpty()) return storedDefaults(spaceAge)
+            return combinedSelection
                 .mapNotNull { Factory.factoriesByCode[it] }
                 .fold(canonicalGroupDefaults) { current, factory ->
                     val group = canonicalGroupOf(factory)

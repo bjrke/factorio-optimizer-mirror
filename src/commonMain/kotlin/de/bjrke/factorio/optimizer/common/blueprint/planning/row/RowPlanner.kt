@@ -61,7 +61,6 @@ internal const val EAST_MERGE_OFFSET = 3
 /** How far east of the row a west-fed mixed lane starts its T merge, clear of the product end. */
 private const val WEST_MERGE_OFFSET = 8
 
-/** One row to place, north to south, with the side its own producers sit on. */
 internal data class RowUnit(val index: Int, val row: PlannedRow, val side: LineSide?)
 
 /**

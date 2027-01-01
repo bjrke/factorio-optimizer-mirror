@@ -205,9 +205,8 @@ class RowGeometryTest : BaseGameCtxTest() {
 
     /**
      * A row of differently sized machines, planned from a hand-built plan so the geometry is pinned
-     * independently of the band search: the tall machine fills the band, the short one stays inside
-     * it, and the linked gap keeps its column. Only the geometry is checked; the inserters are
-     * P3b2.
+     * independently of the band search: the tall machine fills the band and the short one stays
+     * inside it, while the linked gap keeps its column.
      */
     @Test
     fun aMixedSizeRowKeepsEveryMachineInItsBand() {

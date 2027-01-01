@@ -11,14 +11,14 @@ import kotlin.test.assertTrue
 class IconColorTest {
     @Test
     fun pngColorsAreLoadedAndCached(): dynamic {
-        val iron = iconColor("iron-gear-wheel")
-        val copper = iconColor("copper-plate")
+        val iron = iconColorCss("iron-gear-wheel")
+        val copper = iconColorCss("copper-plate")
         return iron.flatThen { ironColor ->
             copper.then { copperColor ->
                 val ironCss = assertNotNull(ironColor)
                 val copperCss = assertNotNull(copperColor)
                 assertAll(
-                    { assertSame(iron, iconColor("iron-gear-wheel")) },
+                    { assertSame(iron, iconColorCss("iron-gear-wheel")) },
                     { assertEquals(0.0, ironCss.cssChroma()) },
                     { assertTrue(copperCss.cssChroma() > 0.04) },
                 )
@@ -29,14 +29,14 @@ class IconColorTest {
 
     @Test
     fun ironPlatePngStaysGray(): dynamic =
-        iconColor("iron-plate").then { color ->
+        iconColorCss("iron-plate").then { color ->
             assertEquals(0.0, assertNotNull(color).cssChroma())
             null
         }
 
     @Test
     fun anUnreadableIconFallsBackToNoColor(): dynamic =
-        iconColor("not-a-real-icon").then { color ->
+        iconColorCss("not-a-real-icon").then { color ->
             assertNull(color)
             null
         }

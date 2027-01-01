@@ -49,7 +49,6 @@ external interface IconProps : Props {
     var flipHorizontal: Boolean?
 }
 
-/** The CSS transform that turns an upright icon into the [rotation]/[flipHorizontal] variant. */
 private fun iconTransform(rotation: Int?, flipHorizontal: Boolean?): Transform? =
     when {
         rotation != null -> rotate(rotation.deg)

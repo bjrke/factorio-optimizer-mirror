@@ -58,7 +58,6 @@ data class InserterStats(
      */
     val stacksOnBelt: Boolean,
 ) {
-    /** The items per hand to use for [requested], clamped to what this inserter can carry. */
     fun stackSize(requested: Int) = requested.coerceIn(minStack, maxStack)
 }
 
@@ -90,8 +89,9 @@ enum class BeltTier(val code: Char?, val identifier: String, val spaceAgeOnly: B
 
         private val byCode = entries.filter { it.code != null }.associateBy { it.code }
 
-        /** Picks the tier whose code appears in the combined `selection` parameter. */
-        fun fromSelection(selection: String?) = selection?.firstNotNullOfOrNull { byCode[it] }
+        fun fromSelection(combinedSelection: String?) = combinedSelection?.firstNotNullOfOrNull {
+            byCode[it]
+        }
     }
 }
 
@@ -121,8 +121,9 @@ enum class InserterTier(
     companion object {
         private val byCode = entries.filter { it.code != null }.associateBy { it.code }
 
-        /** Picks the tier whose code appears in the combined `selection` parameter. */
-        fun fromSelection(selection: String?) = selection?.firstNotNullOfOrNull { byCode[it] }
+        fun fromSelection(combinedSelection: String?) = combinedSelection?.firstNotNullOfOrNull {
+            byCode[it]
+        }
     }
 }
 
@@ -163,11 +164,11 @@ data class LogisticsConfig(val logistics: Logistics, val spaceAge: Boolean = tru
     fun maxStack(inserter: InserterTier) =
         logistics.inserters.getValue(inserter.identifier).maxStack
 
-    fun belt(selection: String?): BeltTier =
-        BeltTier.fromSelection(selection)?.takeIf { it in availableBelts } ?: defaultBelt
+    fun belt(combinedSelection: String?): BeltTier =
+        BeltTier.fromSelection(combinedSelection)?.takeIf { it in availableBelts } ?: defaultBelt
 
-    fun inserter(selection: String?) =
-        InserterTier.fromSelection(selection)?.takeIf { it in availableInserters }
+    fun inserter(combinedSelection: String?) =
+        InserterTier.fromSelection(combinedSelection)?.takeIf { it in availableInserters }
             ?: defaultInserter
 
     /**

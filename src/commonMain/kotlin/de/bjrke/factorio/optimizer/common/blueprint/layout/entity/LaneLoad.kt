@@ -97,7 +97,6 @@ data class LaneLoad(val left: Material?, val right: Material?) {
 
         fun mixed(left: Material, right: Material) = LaneLoad(left, right)
 
-        /** A belt whose inserters fill only one lane, e.g. a row's output belt. */
         fun half(material: Material, left: Boolean) =
             if (left) LaneLoad(material, null) else LaneLoad(null, material)
 

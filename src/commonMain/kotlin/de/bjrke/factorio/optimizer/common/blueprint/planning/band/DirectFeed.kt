@@ -213,7 +213,6 @@ private fun DirectFeedContext.beltDemand(bandPlans: List<BandPlan>): BeltDemand 
     )
 }
 
-/** The belted production rates by recipe and material and the delivered rates by material. */
 private data class BeltDemand(
     val perRecipe: Map<RecipeIndex, Map<Material, Double>>,
     val perMaterial: Map<Material, Double>,

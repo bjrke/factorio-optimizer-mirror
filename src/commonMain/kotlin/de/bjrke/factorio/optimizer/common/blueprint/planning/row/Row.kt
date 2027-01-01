@@ -20,7 +20,6 @@ import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
 
-/** One machine of a row: the production it builds, the tile it starts on and its facing. */
 internal class PlacedMachine(
     val production: FactoryProduction,
     val area: Area,

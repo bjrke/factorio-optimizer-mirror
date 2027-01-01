@@ -62,7 +62,6 @@ val extractionCategories =
  */
 val mapExtractionCategories = extractionCategories - Category.IMPORT
 
-/** Whether this recipe takes its results from the map instead of building them. */
 val Recipe.extractsFromMap: Boolean
     get() = categories.any(mapExtractionCategories::contains)
 

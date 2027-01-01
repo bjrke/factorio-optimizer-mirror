@@ -34,7 +34,6 @@ internal fun rowOutputs(
     machineRate: (FactoryProduction) -> Double = { 1.0 },
 ) = solidRates(machines, ::outputRates, machineRate)
 
-/** The solid input/output rates of one row and the belt rows they pack into. */
 internal data class RowBeltPacking(
     val inputs: Map<Material, Double>,
     val outputs: Map<Material, Double>,

@@ -4,7 +4,6 @@ import de.bjrke.factorio.optimizer.common.core.model.BIOCHAMBER_FUEL_NAME
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.context.GameContext
 
-/** The parsed prototype data: every known material and recipe plus the machine and belt stats. */
 data class ParsedRecipe(
     val materials: List<Material>,
     val recipes: List<Recipe>,
@@ -107,7 +106,6 @@ data class ParsedRecipe(
     fun produces(material: Material): Boolean = material.prototypeName in producedPrototypeNames
 }
 
-/** The crafting-relevant stats of a machine prototype. */
 data class MachineStats(
     val categories: Set<Category>,
     val speed: Double,
@@ -116,7 +114,6 @@ data class MachineStats(
     val energyUsage: Double = 0.0,
 )
 
-/** A recipe: its inputs, outputs, crafting time and the machine categories that can run it. */
 data class Recipe(
     val name: String,
     val ingredients: Map<Material, Double>,

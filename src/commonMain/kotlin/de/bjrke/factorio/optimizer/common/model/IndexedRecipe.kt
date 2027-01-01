@@ -69,7 +69,6 @@ private constructor(
 
     companion object {
 
-        /** The indexed form of [recipe] in slot [index]; the optimizer mints the slot. */
         internal fun of(index: RecipeIndex, recipe: Recipe) =
             IndexedRecipe(
                 index = index,

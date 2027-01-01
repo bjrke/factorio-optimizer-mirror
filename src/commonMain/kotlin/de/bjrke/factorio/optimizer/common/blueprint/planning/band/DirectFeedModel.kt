@@ -48,10 +48,8 @@ internal const val UNDERFEED_PENALTY = 3.0
 /** How much an overfed pattern costs against an exact ratio; overfeed is allowed. */
 internal const val OVERFEED_PENALTY = 0.5
 
-/** The producer-to-consumer machine ratio `producer:consumer` of one scoring cycle. */
 internal data class CycleRatio(val producer: Int, val consumer: Int)
 
-/** A preferred small cycle for a link ratio and the score [penalty] of using it. */
 internal data class CycleFit(val machines: CycleRatio?, val penalty: Double)
 
 /**
@@ -79,10 +77,8 @@ internal fun cycleFit(ratio: Double): CycleFit {
     return CycleFit(best, bestPenalty)
 }
 
-/** The preferred small cycle for [ratio], or null when the ratio is not positive. */
 internal fun cycleRatio(ratio: Double) = cycleFit(ratio).machines
 
-/** The cost of the preferred small cycle for [ratio]. */
 internal fun cyclePenalty(ratio: Double) = cycleFit(ratio).penalty
 
 /** The belt rows [links] need, ignoring lane capacity: the quick pre-filter for growth. */

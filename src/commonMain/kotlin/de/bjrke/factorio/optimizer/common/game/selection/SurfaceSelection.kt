@@ -11,10 +11,12 @@ private val surfacesByCode = Surface.entries.filter { it.code != null }.associat
 private val cliSurfaceCodes = mapOf('n' to Surface.NAUVIS)
 
 /**
- * The surface whose code appears in the combined `selection` parameter, or null; Nauvis is the
- * default surface and carries no code.
+ * The surface whose code appears in [combinedSelection], or null; Nauvis is the default surface and
+ * carries no code.
  */
-fun surfaceFromUrl(selection: String?) = selection?.firstNotNullOfOrNull { surfacesByCode[it] }
+fun surfaceFromUrl(combinedSelection: String?) = combinedSelection?.firstNotNullOfOrNull {
+    surfacesByCode[it]
+}
 
 /**
  * Resolves the CLI's `--planet=` value strictly: an exact [Surface.identifier] or exactly one code

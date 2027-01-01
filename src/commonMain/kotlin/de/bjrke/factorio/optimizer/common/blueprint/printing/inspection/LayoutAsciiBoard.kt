@@ -28,7 +28,6 @@ private const val MATERIAL_CODES = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQR
 /** Columns per ruler digit in the layout header. */
 private const val RULER_STEP = 10
 
-/** The size line and the ruler-columned tile grid of a layout, ready to be printed. */
 internal class AsciiBoard(val header: String, val grid: String)
 
 /** Draws the tiles of [entities] below a size line and an x ruler, so a failure can be located. */
@@ -146,7 +145,6 @@ private fun arrow(direction: Direction) =
         Direction.WEST -> '<'
     }
 
-/** The glyph of a chest marker, one letter per chest type. */
 private fun chestGlyph(name: String) =
     when {
         name.startsWith("buffer") -> 'B'

@@ -125,7 +125,7 @@ internal fun runCli(
     // a material an extraction recipe supplies or a barrel unbarrels cannot be excluded
     val excluded = requestedExclusions - parsedRecipes.nonExcludableMaterials
 
-    val run = resolve(cli, parsedRecipes, target, excluded)
+    val run = resolveRun(cli, parsedRecipes, target, excluded)
     val outputs = cli.outputs.ifEmpty { setOf(Output.LISTING) }
     val blueprintOutputs = Output.order.filter { it.blueprint && it in outputs }
     val outcome =
@@ -158,7 +158,6 @@ internal fun runCli(
  */
 private class OutputSinks(val out: (String) -> Unit, val err: (String) -> Unit)
 
-/** Everything the blueprint outputs need besides the plan itself. */
 private data class BlueprintContext(
     val plan: BlueprintPlan,
     val logistics: LogisticsCalculator,
@@ -170,15 +169,13 @@ private data class BlueprintContext(
     val layout by lazy { rowLayout(plan, logistics, beltEnd, powerPole) }
 }
 
-/** The resolved configuration and plan one CLI run prints. */
 private data class Run(
     val factories: Set<Factory>,
     val logistics: LogisticsCalculator,
     val result: OptimizationResult,
 )
 
-/** Resolves the selection and logistics, then optimizes [target] with them. */
-private fun resolve(
+private fun resolveRun(
     cli: CliArgs,
     parsedRecipes: ParsedRecipe,
     target: Material,

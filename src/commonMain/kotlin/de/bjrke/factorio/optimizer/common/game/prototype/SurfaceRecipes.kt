@@ -72,7 +72,6 @@ fun ParsedRecipe.forSurface(surface: Surface): ParsedRecipe {
  */
 private const val SPOILING_RECIPE_CHOICES = 2
 
-/** Whether this recipe can run on [surface], whose physical properties are [properties]. */
 private fun Recipe.runsOn(
     surface: Surface,
     properties: Map<SurfaceProperty, Int>,

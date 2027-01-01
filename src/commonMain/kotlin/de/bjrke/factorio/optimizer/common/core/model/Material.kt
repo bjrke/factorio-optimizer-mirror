@@ -47,7 +47,6 @@ private constructor(
 
     companion object {
 
-        /** Creates the material [MaterialRegistry] interns for a name; no other caller opts in. */
         @MaterialCreation
         internal fun interned(
             name: String,

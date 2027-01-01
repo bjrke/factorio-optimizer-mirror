@@ -67,15 +67,13 @@ internal fun beltRowBudget(
     )
 }
 
-/** The number of mixed pairs a row has to form to get back to [MAX_ROW_BELTS] rows. */
-internal fun pairsNeeded(materialCount: Int) = max(0, materialCount - MAX_ROW_BELTS)
-
 /** One belt row: a single material, or a pair with the direction its merge feeds from. */
 internal class BeltGroup(val materials: List<Material>, val direction: Direction?)
 
+internal fun pairsNeeded(materialCount: Int) = max(0, materialCount - MAX_ROW_BELTS)
+
 internal fun List<BeltGroup>.fits() = size <= MAX_ROW_BELTS
 
-/** One row's solid inputs and outputs with the lane capacity their packing may use. */
 internal data class RowBeltRates(
     val inputs: Map<Material, Double>,
     val outputs: Map<Material, Double>,
