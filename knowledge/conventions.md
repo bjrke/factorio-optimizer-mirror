@@ -97,8 +97,8 @@ files, and the package map in `code.md`.
 - Promote a finding into `knowledge/` only when it is reusable, stable and verified, and only
   when it is cross-file, a workflow, or a lookup map; the knowledge files remain lookup aids and
   are shortened in place, never dropped. Put a local decision, invariant, value reason or
-  symbol-specific trap in the KDoc of the symbol or file it governs. `decisions.md` is only for a
-  constraint no single owner file can carry.
+  symbol-specific trap in the KDoc of the symbol or file it governs; a constraint that spans files
+  goes in the owning `knowledge/` file's `## Traps` section.
 - Put the finding in the file that owns the area: a map fact in `code.md`, layout behavior in
   `layout.md` or `lanes-fluids.md`, planning in `planning.md`, a build fact in `build.md`, a test
   fact in `testing.md`, or a way of working here. A cross-symbol trap goes into that file's

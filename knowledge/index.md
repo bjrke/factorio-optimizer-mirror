@@ -13,7 +13,6 @@ state — notes go stale.
 | `knowledge/build.md` | a build or test task misbehaves, you run the web UI locally, or you regenerate game data or profile |
 | `knowledge/testing.md` | before writing or changing tests: suites, fixtures, source sets, jsTest |
 | `knowledge/conventions.md` | you write or restructure code, or need the Git and knowledge-promotion rules |
-| `knowledge/decisions.md` | a constraint spans files, or you need why something is the way it is |
 
 `AGENTS.md` at the repository root holds the rules that must apply to **every**
 prompt (commands, sandbox policy, Git workflow, knowledge rules). Everything an
@@ -25,7 +24,8 @@ Every fact has one home; other files cross-reference it instead of restating it.
 invariant or symbol-specific trap lives in the KDoc of the symbol or file it governs. The files
 below stay as lookup aids for cross-file constraints, workflows and the area map: move local text
 into code and shorten the section rather than dropping the file. A trap that spans symbols goes
-into the `## Traps` section of the file that owns the area.
+into the `## Traps` section of the file that owns the area. A superseded decision is rewritten or
+deleted where it lives, never kept as history.
 
 - `code.md` — where the code lives and which package may import which.
 - `layout.md` — the pipeline, the grid, routing, compaction and the output.
@@ -36,8 +36,6 @@ into the `## Traps` section of the file that owns the area.
 - `testing.md` — how tests are placed, built and asserted.
 - `conventions.md` — how the work is done: code shape, Detekt rules, naming,
   refactors, Git.
-- `decisions.md` — the constraints no single owner file can carry, and why
-  (decision + guardrail); every mechanism it names lives in that symbol's KDoc.
 
 Promote a finding to the file that owns it, then delete the duplicate. A decision
 keeps the constraint and its rationale; the mechanism is the code, the symptom is
@@ -56,10 +54,3 @@ no agent-initiated compaction, no handoff file, no `knowledge/tasks/`, no task I
 and no checkpoints:
 `knowledge/` holds the durable record and the commit message holds the change
 history.
-
-## History
-
-Commit messages hold the change history; rationale lives in the KDoc it governs
-and is promoted into the files above when it outlives the change. A decision that
-no longer applies is deleted from `decisions.md` rather than kept as history. Use
-`git log` and `git blame` to trace the change itself.
