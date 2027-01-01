@@ -54,7 +54,6 @@ enum class Output(val blueprint: Boolean = false) {
     }
 }
 
-/** The command line arguments the optimizer understands. */
 data class CliArgs(
     val material: String = ALL_SCIENCE_PACKS,
     val spaceAge: Boolean = true,

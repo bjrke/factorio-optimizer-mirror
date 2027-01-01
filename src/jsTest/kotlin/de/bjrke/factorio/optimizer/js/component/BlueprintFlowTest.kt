@@ -306,7 +306,7 @@ class BlueprintFlowTest : ComponentTest(), GameCtxTestMixin by BaseGameCtxTest()
         val paths = flowDrawPaths(flow)
 
         assertAll(
-            { assertEquals(Coordinate(4, 2), endpoints.source) },
+            { assertEquals(Coordinate(4, 2), endpoints.pickup) },
             { assertEquals(Coordinate(0, 2), endpoints.drop) },
             { assertEquals(setOf(ironPlate, copperPlate), paths.map { it.material }.toSet()) },
             { assertEquals(2, paths.size) },

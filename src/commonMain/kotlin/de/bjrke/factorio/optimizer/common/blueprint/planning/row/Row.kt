@@ -190,13 +190,7 @@ internal data class RowBelt(
         get() = load.isMixed
 }
 
-/**
- * The input and output belt rows of a row and the solid materials those lanes carry.
- *
- * The row geometry before a row exists: where the machines start and which belt rows they need.
- * [nearRow] and [farRow] are the input belts above the machines, [belowRow] a third input belt
- * below them, [outputRow] the product belt.
- */
+/** A row's first machine row and the belt rows around it. */
 internal data class RowLanes(
     val factoryTop: Int,
     val belts: List<RowBelt>,
@@ -208,7 +202,6 @@ internal data class RowLanes(
  * intermediate straight from one machine into the next.
  */
 internal class Row(
-    /** The plan row this geometry places. */
     val plannedRow: PlannedRow,
     /** The production each machine builds, left to right; one entry per machine. */
     val machines: List<PlacedMachine>,

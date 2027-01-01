@@ -79,11 +79,9 @@ internal fun rowLayout(
 
     val router = LayoutRouter(placer, failures)
     val connector = BeltEndConnector(placer, beltEnd)
-    // the import markers and west bounds the trim, compaction and power stages share
     val imports = ImportExtension()
     val fluidFeeder = FluidFeeder(placer, plan, router, beltEnd, imports, failures)
-    // places every fluid drain marker on the mirror of the import column, east of the factory
-    val outputColumn = FluidOutputColumn(placer, router, beltEnd, imports, failures)
+    val fluidOutputColumn = FluidOutputColumn(placer, router, beltEnd, imports, failures)
     val importTrimmer = ImportTrimmer(placer, connector, beltEnd, imports)
     val compactionPass = CompactionPass(placer, beltEnd, imports)
     val deliveryRouter = DeliveryRouter(placer, plan, router, connector, imports, failures)
@@ -99,18 +97,12 @@ internal fun rowLayout(
     deliveryRouter.routeProduced(deliveries.produced)
     fluidFeeder.connectLanes()
     fluidFeeder.placeDrains(rows)
-    // a failure recorded before these passes names a tile on the current board; the import
-    // trim and compaction move those tiles, so keep the failing layout in the coordinates
-    // its issues were found in. Each gate reads failures.isEmpty() at its own point in the
-    // pipeline: outputColumn.place() and placeTargetOutput() can append failures after an
-    // earlier gate passed, and a frozen snapshot would let compaction move the tiles a
-    // just-recorded issue names
     // shortcut: one failure, even a report-only fluid one, skips the trim and compaction
     // below; revisit if report-only failures become common
     if (failures.isEmpty()) importTrimmer.trim()
     UndergroundStretcher(placer).stretchAll(merge = failures.isEmpty())
     // the fluid drains set the shared output column the product connector joins later
-    outputColumn.place()
+    fluidOutputColumn.place()
     if (failures.isEmpty()) compactionPass.compact()
     // the connector goes last so compaction cannot drag it back over the routes
     deliveryRouter.placeTargetOutput(rows)

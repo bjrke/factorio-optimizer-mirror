@@ -19,11 +19,9 @@ fun blueprintMachineDirection(factory: Factory, alternate: Boolean = false) =
     if (alternate && factory == Factory.ELECTROMAGNETIC_PLANT) factory.placedDirection.opposite()
     else factory.placedDirection
 
-/** Whether a row places [factory] mirrored at an alternate slot. */
 fun blueprintMachineMirror(factory: Factory, alternate: Boolean) =
     alternate && factory == Factory.ELECTROMAGNETIC_PLANT
 
-/** Whether [this] production's recipe takes or gives a fluid. */
 internal fun FactoryProduction.usesFluid() =
     recipe.ingredients.keys.any(Material::isFluid) || recipe.result.keys.any(Material::isFluid)
 

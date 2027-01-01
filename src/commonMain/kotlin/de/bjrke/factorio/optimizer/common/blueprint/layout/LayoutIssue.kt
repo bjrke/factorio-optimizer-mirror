@@ -17,8 +17,6 @@ data class LayoutIssue(val message: String, val area: Area) {
     }
 }
 
-/** One issue on the single tile at this coordinate. */
 internal fun Coordinate.issue(message: String) = area().issue(message)
 
-/** One issue over this whole area; an entity footprint, a row, or a computed route box. */
 internal fun Area.issue(message: String) = LayoutIssue(message, this)

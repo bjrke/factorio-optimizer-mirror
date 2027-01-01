@@ -8,7 +8,6 @@ const val DEFAULT_INTERMEDIATE_LIMIT = 10
 /** The smallest selectable intermediate limit; the target itself is always built. */
 const val MIN_INTERMEDIATE_LIMIT = 1
 
-/** The largest selectable intermediate limit. */
 const val MAX_INTERMEDIATE_LIMIT = 50
 
 /** Clamps a URL/CLI value to the selectable range, falling back to the default. */

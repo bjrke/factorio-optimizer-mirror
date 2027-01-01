@@ -49,9 +49,7 @@ data class FluidPort(val tile: Coordinate, val flow: PortFlow) {
  * Never coordinate-sort the table and never infer an input from an edge: a wrong box shows up as
  * one fluid that never arrives while the other works. A port is never fed by a second fluid and
  * never costs an input inserter, and an ingredient whose assigned port is a side edge is reported
- * instead of rerouted. The turn and reflection move a port by tile index around the footprint
- * pivot, so every machine with a port table must stay square; non-square port machines are placed
- * north/south only (`BlueprintMachinePortTest` pins that).
+ * instead of rerouted.
  */
 fun prototypeFluidPorts(
     factory: Factory,

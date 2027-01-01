@@ -36,7 +36,6 @@ sealed interface MachineBody {
 
     fun fluidPorts(direction: Direction, mirror: Boolean): List<FluidPort>
 
-    /** The filters for a belt inserter of [production] handling [materials] on [io]. */
     fun beltInserterFilter(
         production: FactoryProduction,
         io: Io,

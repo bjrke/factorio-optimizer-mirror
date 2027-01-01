@@ -93,7 +93,6 @@ private fun topologyPlacements(
     )
 }
 
-/** The largest input wins a mixed group. */
 private fun preferredSide(
     planner: RowPlanner,
     unit: RowUnit,

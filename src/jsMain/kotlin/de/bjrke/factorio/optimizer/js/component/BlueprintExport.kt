@@ -184,7 +184,7 @@ internal val blueprintView =
         val boxes =
             entities.map { it.area } +
                 issues.map { it.area } +
-                flow.inserters.map { Area(it.source, it.drop).grow(1) }
+                flow.inserters.map { Area(it.pickup, it.drop).grow(1) }
         var extent = boxes.boundingBox()?.let(TileBox::of) ?: TileBox.of(Area(0, 0, 1, 1))
         for ((index, entity) in entities.withIndex()) {
             extent = placements[index]?.let { extent.union(it.bounds(entity.area)) } ?: extent

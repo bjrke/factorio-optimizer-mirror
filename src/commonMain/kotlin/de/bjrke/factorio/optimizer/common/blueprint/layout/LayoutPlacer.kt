@@ -96,13 +96,11 @@ internal class LayoutPlacer(
      */
     fun entityAt(x: Int, y: Int) = board.entityAt(x, y)
 
-    /** The tile query without building a [Coordinate], for hot route neighbors. */
     fun isReserved(x: Int, y: Int) = board.isReserved(x, y)
 
     /**
-     * The tile query without building a [Coordinate], for hot route neighbors. [rowWalls] adds
-     * row-wide product reservations, which only surface routes must avoid; a feed check reads the
-     * tile reservation alone.
+     * [rowWalls] adds row-wide product reservations, which only surface routes must avoid; a feed
+     * check reads the tile reservation alone.
      */
     fun reservedMaterialAt(x: Int, y: Int, rowWalls: Boolean = true) =
         board.reservedMaterialAt(x, y, rowWalls)
@@ -174,21 +172,15 @@ internal fun LayoutPlacer.hasReservedNeighbor(x: Int, y: Int) =
     isReserved(x, y - 1) or isReserved(x + 1, y) or isReserved(x, y + 1) or isReserved(x - 1, y)
 
 /**
- * The tile grid and the entities placed on it: the single mutable kernel behind a [LayoutPlacer].
+ * The mutable tile kernel behind a [LayoutPlacer]: the placed entities, the entity and reservation
+ * grid, tunnel marks and live extent.
  *
- * It knows only tiles: [bounds] is the fixed rectangle every placed tile must fall in. A write
- * outside it is a bug and is rejected, so the grid never has to grow, move its origin or silently
- * pad the layout. [endX]/[minY]/[endY] are the *live* extent of what is placed, which is narrower
- * than [bounds] and changes as stages place and compaction shifts; the route search reads the live
- * extent and clips its box at the rectangle.
- *
- * It owns only what a tile can answer (the entity covering it, whether a feed reserved it, which
- * underground runs pass under it) and the primitives that place or remove an entity. The placer is
- * the only caller, so the grid cannot be reached around the prototype vocabulary or the bounds
- * check.
+ * [endX]/[minY]/[endY] are the live extent of what is placed, narrower than [bounds] and changing
+ * as stages place and compaction shifts; the route search reads the live extent and clips its box
+ * at the rectangle. The placer is the only caller, so the grid cannot be reached around the
+ * prototype vocabulary or the bounds check.
  */
 private class LayoutBoard(
-    /** The fixed rectangle, from the origin; every tile a stage may touch lies in it. */
     val bounds: Area,
 ) {
 
@@ -200,7 +192,6 @@ private class LayoutBoard(
     /** The row sections a feed owns; see [LayoutPlacer.reserveRow]. */
     val rowReservations = RowReservations(bounds.height)
 
-    /** Everything placed so far, in placement order. */
     val placed = mutableListOf<LayoutEntity>()
 
     var endX = Int.MIN_VALUE
@@ -216,7 +207,6 @@ private class LayoutBoard(
 
     fun isReserved(x: Int, y: Int) = rowReservations.isReserved(x, y) || tiles.isReserved(x, y)
 
-    /** Marks [coordinate] as needed by a feed or source of [material]. */
     fun reserve(coordinate: Coordinate, material: Material, approach: Boolean = false) {
         check(tiles.contains(coordinate.x, coordinate.y)) {
             "reservation of $coordinate leaves the board $bounds"
@@ -227,7 +217,6 @@ private class LayoutBoard(
     fun reservedMaterialAt(x: Int, y: Int, rowWalls: Boolean = true) =
         tiles.reservedMaterialAt(x, y) ?: if (rowWalls) rowReservations.materialAt(x, y) else null
 
-    /** Records [entity] and marks every tile it covers as occupied. */
     fun place(entity: LayoutEntity) {
         check(bounds.contains(entity.area)) {
             "entity ${entity.name} at ${entity.area} leaves the board $bounds"
@@ -240,7 +229,6 @@ private class LayoutBoard(
         endY = maxOf(endY, area.endY)
     }
 
-    /** Replaces the entity at [index]; it must cover the same tiles as the one it replaces. */
     fun replaceAt(index: Int, entity: LayoutEntity) {
         val previous = placed[index]
         require(previous.area == entity.area) {
@@ -250,7 +238,6 @@ private class LayoutBoard(
         entity.area.forEachTile { x, y -> tiles.setEntity(x, y, entity) }
     }
 
-    /** Removes the entity covering [tile], if any, from [placed] and the grid. */
     fun removeAt(tile: Coordinate) {
         val entity = entityAt(tile.x, tile.y) ?: return
         placed.remove(entity)
@@ -259,7 +246,6 @@ private class LayoutBoard(
         }
     }
 
-    /** Drops every placed entity and tile fact; the placer re-places what it keeps. */
     fun clear() {
         placed.clear()
         tiles.clear()
@@ -331,7 +317,6 @@ private class TileGrid(private val width: Int, private val height: Int) {
         if (!approach) reserved[slot] = true
     }
 
-    /** Drops every tile fact; the board re-places the entities it still wants. */
     fun clear() {
         entities.fill(null)
         reserved.fill(false)

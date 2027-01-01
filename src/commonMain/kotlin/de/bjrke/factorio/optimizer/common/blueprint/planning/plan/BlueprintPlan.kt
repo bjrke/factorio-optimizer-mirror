@@ -21,7 +21,6 @@ internal const val MAX_ROW_BELTS = 4
 /** Slack for a machine count that should be whole but carries floating-point noise. */
 internal const val MACHINE_COUNT_EPSILON = 1e-6
 
-/** The outcome of turning an optimization result into a buildable plan. */
 sealed interface BlueprintPlanResult {
     data class Planned(val plan: BlueprintPlan) : BlueprintPlanResult
 
@@ -117,7 +116,6 @@ data class BlueprintPlan(
         material in it.beltMaterials
     }
 
-    /** The materials the plan puts on a belt at all. */
     val beltMaterials by lazy {
         rows.flatMap { it.beltMaterials }.toSet()
     }

@@ -16,7 +16,6 @@ val Coordinate.chebyshevLen: Int
 /** The tile distance without a subtraction, so the route search does not allocate per estimate. */
 fun Coordinate.manhattanDist(b: Coordinate) = abs(x - b.x) + abs(y - b.y)
 
-/** True when [to] is one tile orthogonally next to this. */
 fun Coordinate.adjacent(to: Coordinate) = manhattanDist(to) == 1
 
 /**

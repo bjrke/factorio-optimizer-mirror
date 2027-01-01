@@ -502,7 +502,6 @@ class FactoryConfig(val spaceAge: Boolean = true, val surface: Surface = Surface
                 else -> steamFactories
             }
 
-        /** The default of the steam group on [surface]. */
         private fun steamDefault(surface: Surface) =
             when (surface) {
                 Surface.VULCANUS -> null

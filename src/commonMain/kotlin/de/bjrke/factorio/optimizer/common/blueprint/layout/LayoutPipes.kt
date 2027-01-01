@@ -23,7 +23,6 @@ internal fun Plumbing.joinsAt(tile: Coordinate): Boolean =
 internal fun LayoutPlacer.touchesForeign(tile: Coordinate, material: Material): Boolean =
     tile.neighbors.any { neighbor -> touchesForeignAt(tile, neighbor, material) }
 
-/** Whether a foreign plumbing at [side] joins [tile]. */
 internal fun LayoutPlacer.touchesForeignAt(
     tile: Coordinate,
     side: Coordinate,

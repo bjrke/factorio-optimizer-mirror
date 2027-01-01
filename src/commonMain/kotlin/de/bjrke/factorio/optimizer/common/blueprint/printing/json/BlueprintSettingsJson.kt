@@ -37,8 +37,6 @@ private const val INFINITY_STOCK = 100
 internal fun LayoutEntity.putSettingsInBlueprintOrder(json: JsonObjectBuilder) {
     when (this) {
         is InfinityChestEntity -> json.put("infinity_settings", settings.chestJson())
-        // an unfiltered infinity pipe is a sink: it writes no settings, so the game deletes what
-        // reaches it
         is InfinityPipeEntity -> settings?.let { json.put("infinity_settings", it.pipeJson()) }
         is ChestEntity -> {
             requestFilter?.let { json.put("request_filters", it.requestFiltersJson()) }

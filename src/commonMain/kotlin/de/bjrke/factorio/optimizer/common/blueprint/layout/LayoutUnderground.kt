@@ -55,7 +55,6 @@ internal fun findUndergroundOutput(
     input: UndergroundEntity,
 ): UndergroundEntity? = pairedUndergroundOutput(input) { index.at(it) }
 
-/** Re-marks every underground run after the grid was rebuilt. */
 internal fun LayoutPlacer.rebuildTunnels() {
     tunnels.clear()
     for (input in placed.filterIsInstance<UndergroundEntity>().filter { it.io == Io.INPUT }) {

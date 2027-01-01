@@ -85,7 +85,6 @@ internal fun LayoutPlacer.placeLoader(
     )
 }
 
-/** Two tiles across the belt it serves. */
 internal fun LayoutPlacer.placeSplitter(
     area: Area,
     material: Material,

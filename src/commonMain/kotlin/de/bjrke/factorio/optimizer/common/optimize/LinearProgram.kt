@@ -6,7 +6,6 @@ import kotlin.math.max
 
 private const val EPS = EPSILON
 
-/** The outcome of a [LinearProgram]. */
 sealed interface LinearProgramResult {
     /**
      * An optimal [solution] (length = number of variables) with the minimized objective [value].

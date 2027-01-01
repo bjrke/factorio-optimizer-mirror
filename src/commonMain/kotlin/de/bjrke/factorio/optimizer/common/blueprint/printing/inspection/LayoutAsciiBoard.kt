@@ -111,14 +111,12 @@ private class AsciiCodes(entities: List<LayoutEntity>) {
             is PoleEntity -> '+'
         }
 
-    /** Chests and the infinity chest, one letter each. */
     private fun chestCode(chest: ChestLikeEntity): Char =
         when (chest) {
             is InfinityChestEntity -> '#'
             is ChestEntity -> chestGlyph(chest.name)
         }
 
-    /** Pipes, pipe-to-ground ends and the infinity pipe, one letter each. */
     private fun plumbingCode(plumbing: Plumbing): Char =
         when (plumbing) {
             is PipeEntity -> '-'

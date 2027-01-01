@@ -213,7 +213,7 @@ private fun inserterPaths(flow: MaterialFlow): List<FlowDrawPath> =
                 material = material,
                 points =
                     listOf(
-                        FlowPoint(inserter.source.x + 0.5, inserter.source.y + 0.5)
+                        FlowPoint(inserter.pickup.x + 0.5, inserter.pickup.y + 0.5)
                             .offset(side, offset),
                         FlowPoint(inserter.drop.x + 0.5, inserter.drop.y + 0.5)
                             .offset(side, offset),
