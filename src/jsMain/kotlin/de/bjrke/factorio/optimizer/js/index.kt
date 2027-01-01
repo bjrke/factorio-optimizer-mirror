@@ -5,9 +5,10 @@ package de.bjrke.factorio.optimizer.js
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
 import de.bjrke.factorio.optimizer.common.blueprint.layout.PowerPole
+import de.bjrke.factorio.optimizer.common.blueprint.printing.output.parseFactorioUrl
 import de.bjrke.factorio.optimizer.common.core.model.Material
+import de.bjrke.factorio.optimizer.common.game.production.DEFAULT_NORMALIZE_TARGET
 import de.bjrke.factorio.optimizer.common.game.production.RecipeLoader
-import de.bjrke.factorio.optimizer.common.game.production.normalizeTargetFromUrl
 import de.bjrke.factorio.optimizer.common.game.production.normalizeTargetToUrl
 import de.bjrke.factorio.optimizer.common.game.prototype.BeltTier
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
@@ -90,8 +91,9 @@ class FactorioOptimizerProps {
     private val params = useParams()
     private val navigate = useNavigate()
 
-    var normalizeTarget = normalizeTargetFromUrl(params[ParamName("normalizeTarget")])
-    private val selection = params[ParamName("selection")]
+    private val url = parseFactorioUrl("#/${params[ParamName("_splat")]}")
+    var normalizeTarget = url?.normalizeTarget ?: DEFAULT_NORMALIZE_TARGET
+    private val selection = url?.selection
     private val stored = selectionFromUrl(selection)
     var spaceAgeEnabled = stored.spaceAge
     var spaceAgeCaptured = stored.spaceAgeCaptured
@@ -100,14 +102,14 @@ class FactorioOptimizerProps {
     val factoryConfig = FactoryConfig(spaceAgeEnabled, surface)
     var storedFactories = stored.factories
     val factories = factoryConfig.resolveStored(storedFactories)
-    var intermediateLimit = validIntermediateLimit(params[ParamName("intermediates")])
+    var intermediateLimit = validIntermediateLimit(url?.intermediates)
 
     val parsedRecipes = RecipeLoader.forSurface(spaceAgeEnabled, surface)
     val materialRegistry = parsedRecipes.gameCtx.materialRegistry
-    var target = parsedRecipes.urlTarget(params[ParamName("target")])
+    var target = parsedRecipes.urlTarget(url?.target)
     // a material an extraction recipe supplies or a barrel unbarrels cannot be excluded
     var excludedMaterials =
-        materialRegistry.excludedMaterialsFromUrl(params[ParamName("excluded")]) -
+        materialRegistry.excludedMaterialsFromUrl(url?.excluded) -
             parsedRecipes.nonExcludableMaterials
 
     // recent target results stay cached; every configuration input drops the optimizer
@@ -136,9 +138,9 @@ class FactorioOptimizerProps {
     var beltLanes = logisticsConfig.beltLanes(stored.fullBelt)
     var storedBeltEnd = stored.beltEnd
     val beltEnd = storedBeltEnd.takeIf { it.allowedOn(surface) } ?: BeltEnd.CONSTANT_COMBINATOR
-    var storedBeltStack = params[ParamName("beltStack")]?.toIntOrNull()
+    var storedBeltStack = url?.beltStack?.toIntOrNull()
     val beltStack = logisticsConfig.beltStack(storedBeltStack?.toString(), inserter)
-    var storedInserterStack = params[ParamName("inserterStack")]?.toIntOrNull()
+    var storedInserterStack = url?.inserterStack?.toIntOrNull()
     val inserterStack = logisticsConfig.inserterStack(storedInserterStack?.toString(), inserter)
     val logistics =
         LogisticsCalculator(
@@ -248,36 +250,9 @@ private fun childRoute(rootRoute: RootRoute, path: String) =
 
 internal fun createAppRouter(history: RouterHistory = createHashHistory()) =
     createRootRoute().let { rootRoute ->
-        val indexRoute =
-            childRoute(
-                rootRoute,
-                $$"/$normalizeTarget/$target/$selection/$beltStack/$inserterStack/$intermediates/$excluded",
-            )
-
-        // a URL from before the exclusions has no seventh segment; it still decodes to no
-        // exclusions
-        val legacyExcludedRoute =
-            childRoute(
-                rootRoute,
-                $$"/$normalizeTarget/$target/$selection/$beltStack/$inserterStack/$intermediates",
-            )
-
-        // a pasted short URL has only the target pair; the selection and stacks default
-        val shortRoute = childRoute(rootRoute, $$"/$normalizeTarget/$target")
-
-        // a URL from before the intermediate limit has no sixth segment; it still decodes to the
-        // default limit
-        val legacyRoute =
-            childRoute(
-                rootRoute,
-                $$"/$normalizeTarget/$target/$selection/$beltStack/$inserterStack",
-            )
-
-        val catchAllRoute = childRoute(rootRoute, "$")
-
-        rootRoute.addChildren(
-            arrayOf(indexRoute, legacyExcludedRoute, legacyRoute, shortRoute, catchAllRoute),
-        )
+        // every URL goes through the shared parser, so segment forms cannot drift between routes
+        val splatRoute = childRoute(rootRoute, "$")
+        rootRoute.addChildren(arrayOf(splatRoute))
 
         createRouter(
             RouterOptions(

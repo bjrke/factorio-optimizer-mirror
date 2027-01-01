@@ -1,31 +1,46 @@
 package de.bjrke.factorio.optimizer.js
 
-import de.bjrke.test.assertAll
+import de.bjrke.test.ComponentTest
+import de.bjrke.test.TestingLibrary
+import de.bjrke.test.render
+import de.bjrke.test.screen
 import kotlin.test.Test
-import kotlin.test.assertEquals
+import react.FC
+import react.create
 import tanstack.history.CreateMemoryHistoryOpts
 import tanstack.history.createMemoryHistory
+import tanstack.react.router.RouterProvider
 
 /**
- * A pasted URL with only the normalize target and target still routes to that target.
+ * Urls shorter than the canonical seven segments still show the target they name.
  *
- * `matchRoutes` does not predict the live render's params for every URL: an empty segment can make
- * later values slide into earlier params, or fall back to a shorter route, and an initial load can
- * render two or three different param sets. Route-parsing behavior that depends on that belongs in
- * a render test reading `useParams`, not `matchRoutes`.
+ * Route-parsing behavior that depends on empty segments sliding into params belongs in a render
+ * test reading the real component, not `matchRoutes`.
  */
-class ShortUrlRouteTest {
-    @Test
-    fun aTwoSegmentUrlShowsTheTargetAtItsNormalizeTarget() {
-        val path = "/4.5/advanced-circuit"
+class ShortUrlRouteTest : ComponentTest() {
+    private fun assertUrlShowsTarget(path: String, expectedTarget: String): dynamic {
         val history = createMemoryHistory(CreateMemoryHistoryOpts(initialEntries = arrayOf(path)))
-        val matches = createAppRouter(history).asDynamic().matchRoutes(path)
-        val match = matches[matches.length - 1]
+        val appRouter = createAppRouter(history)
+        // the React provider otherwise suspends until its layout effect loads the router
+        return appRouter.asDynamic().load().then {
+            val app = FC { RouterProvider { router = appRouter } }
+            render(app.create())
 
-        assertAll(
-            { assertEquals($$"/$normalizeTarget/$target", match.fullPath) },
-            { assertEquals("4.5", match.params.normalizeTarget) },
-            { assertEquals("advanced-circuit", match.params.target) },
-        )
+            return@then TestingLibrary.waitFor(
+                { screen.getByPlaceholderText(expectedTarget) },
+            )
+        }
     }
+
+    @Test
+    fun aTwoSegmentUrlShowsTheTargetAtItsNormalizeTarget(): dynamic =
+        assertUrlShowsTarget("/4.5/advanced-circuit", "advanced-circuit")
+
+    @Test
+    fun aThreeSegmentUrlShowsTheTargetAtItsNormalizeTarget(): dynamic =
+        assertUrlShowsTarget("/4.5/advanced-circuit/CFSXbmr", "advanced-circuit")
+
+    @Test
+    fun aFourSegmentUrlShowsTheTargetAtItsNormalizeTarget(): dynamic =
+        assertUrlShowsTarget("/4.5/advanced-circuit/CFSXbmr/1", "advanced-circuit")
 }
