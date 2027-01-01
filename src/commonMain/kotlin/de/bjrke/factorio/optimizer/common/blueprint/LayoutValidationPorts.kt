@@ -1,6 +1,8 @@
 package de.bjrke.factorio.optimizer.common.blueprint
 
+import de.bjrke.factorio.optimizer.common.blueprint.layout.FluidPortMachine
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
+import de.bjrke.factorio.optimizer.common.blueprint.layout.connectsToNeighborPort
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.LayoutEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.MachineEntity
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
@@ -14,7 +16,6 @@ import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.game.prototype.Factory
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
 import de.bjrke.factorio.optimizer.common.model.FactoryProduction
-import kotlin.math.abs
 
 /**
  * Every fluid port a machine's recipe uses must hold a pipe carrying that fluid. A lane the layout
@@ -82,62 +83,25 @@ private fun MachineEntity.hasDirectConnection(
     io: Io,
     machines: List<MachineEntity>,
     productions: Map<Pair<Factory, String>, FactoryProduction>,
-): Boolean =
-    when (io) {
-        Io.OUTPUT -> connectsToNeighbour(this, tile, material, machines, productions)
-        Io.INPUT -> connectsToChainedNeighbour(this, tile, material, machines, productions)
-    }
-
-/**
- * A [Factory.chainedFluid] machine's side input is fed by a touching neighbour of the same kind
- * that passes the same fluid through its matching side port. The two fluid boxes connect directly,
- * so the port needs no pipe of its own.
- */
-private fun connectsToChainedNeighbour(
-    machine: MachineEntity,
-    tile: Coordinate,
-    material: Material,
-    machines: List<MachineEntity>,
-    productions: Map<Pair<Factory, String>, FactoryProduction>,
 ): Boolean {
-    if (!machine.factory.chainedFluid) return false
-    val neighbour = machines.firstOrNull { it !== machine && tile in it.area } ?: return false
-    if (!neighbour.factory.chainedFluid) return false
-    val production = productions[neighbour.factory to neighbour.recipe] ?: return false
-    if (production.recipe.ingredients.keys.count { it.isFluid } != 1) return false
-    if (material !in production.recipe.ingredients) return false
-    return prototypeFluidPorts(neighbour.factory, neighbour.direction, neighbour.mirror).any {
-        val other = neighbour.area.topLeft + it.tile
-        Io.INPUT in it.flow.io &&
-            other in machine.area &&
-            other.y == tile.y &&
-            abs(other.x - tile.x) == 1
-    }
+    val neighbor = machines.firstOrNull { it !== this && tile in it.area } ?: return false
+    val production = productions[factory to recipe] ?: return false
+    val neighborProduction = productions[neighbor.factory to neighbor.recipe] ?: return false
+    return connectsToNeighborPort(
+        fluidPortMachine(production),
+        tile,
+        material,
+        io,
+        neighbor.fluidPortMachine(neighborProduction),
+    )
 }
 
-/** A touching neighbour's matching result port makes the output plumbed without a pipe. */
-private fun connectsToNeighbour(
-    machine: MachineEntity,
-    tile: Coordinate,
-    material: Material,
-    machines: List<MachineEntity>,
-    productions: Map<Pair<Factory, String>, FactoryProduction>,
-): Boolean = machines.any { neighbour ->
-    if (neighbour === machine || tile !in neighbour.area) return@any false
-    val production = productions[neighbour.factory to neighbour.recipe] ?: return@any false
-    val ports =
-        prototypeFluidPorts(neighbour.factory, neighbour.direction, neighbour.mirror).filter {
-            Io.OUTPUT in it.flow.io
-        }
-    val outputs = production.recipe.result.keys.filter { it.isFluid }
-    val candidates =
-        if (outputs == listOf(material)) ports
-        else {
-            val index = outputs.indexOf(material)
-            if (index < 0) emptyList() else listOfNotNull(ports.getOrNull(index))
-        }
-    candidates.any { port ->
-        val other = neighbour.area.topLeft + port.tile
-        other in machine.area && other.y == tile.y && abs(other.x - tile.x) == 1
-    }
-}
+private fun MachineEntity.fluidPortMachine(production: FactoryProduction) =
+    FluidPortMachine(
+        area = area,
+        factory = factory,
+        direction = direction,
+        mirror = mirror,
+        fluidInputs = production.recipe.ingredients.keys.filter { it.isFluid },
+        fluidOutputs = production.recipe.result.keys.filter { it.isFluid },
+    )

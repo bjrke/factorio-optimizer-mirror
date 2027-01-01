@@ -37,7 +37,9 @@ trimming, fluid ports, lane shape and the feeders. Load this file when you chang
   to trim, drain outlets, pinned tiles, `fluidMarkerEast`, `poleWestBound` and
   `compactionWestBound`. `FluidFeeder` supplies every fluid through lanes only (no routed input
   fallback), drains unreached outputs, joins a drain lane back to a feed lane and keeps a touching
-  neighbour's matching output port as a direct connection. `FluidOutputColumn` puts every unreused
+  neighbour's matching output port as a direct connection. `FluidPortMachine`/`connectsToNeighborPort`
+  own the touching-port match that both the feeder and `LayoutValidationPorts` call, so a port-rule
+  change is made once. `FluidOutputColumn` puts every unreused
   drain on the shared east column and routes blocked runs; `FluidRouting` holds the shared
   free-tile/start helpers.
 - `blueprint/placing/routing/ImportTrimmer.kt`, `FluidFeedLinker.kt`, `DeliveryPreparation.kt` —

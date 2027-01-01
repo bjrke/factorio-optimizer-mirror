@@ -1,9 +1,11 @@
 package de.bjrke.factorio.optimizer.common.blueprint.placing.plumbing
 
 import de.bjrke.factorio.optimizer.common.blueprint.layout.BeltEnd
+import de.bjrke.factorio.optimizer.common.blueprint.layout.FluidPortMachine
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutIssue
 import de.bjrke.factorio.optimizer.common.blueprint.layout.LayoutPlacer
 import de.bjrke.factorio.optimizer.common.blueprint.layout.canPlacePipes
+import de.bjrke.factorio.optimizer.common.blueprint.layout.connectsToNeighborPort
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entity.Plumbing
 import de.bjrke.factorio.optimizer.common.blueprint.layout.entityAt
 import de.bjrke.factorio.optimizer.common.blueprint.layout.isFree
@@ -30,7 +32,6 @@ import de.bjrke.factorio.optimizer.common.core.model.LineSide
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.core.model.area
 import de.bjrke.factorio.optimizer.common.game.prototype.prototypeFluidPorts
-import kotlin.math.abs
 
 /**
  * Supplies every fluid in the plan. A port the port table puts on a row's north or south edge is
@@ -161,7 +162,8 @@ internal class FluidFeeder(
         val port = portAssignment.assignedPort(machine, material, Io.OUTPUT) ?: return
         // A turned neighbour puts its matching result box on the shared edge, so a touching pair
         // connects directly and needs no pipe between them.
-        if (connectsToNeighbour(row, machine, material, port)) return
+        if (portAssignment.connectsDirectlyToNeighbor(row, machine, material, Io.OUTPUT, port))
+            return
         val existing = placer.entityAt(port)
         if (existing is Plumbing && existing.material == material) return
         val coordinate = port.takeIf { placer.isFree(it) && !placer.isReserved(it) }
@@ -205,33 +207,6 @@ internal class FluidFeeder(
             return
         }
         placer.placePath(material, listOf(source) + segment)
-    }
-
-    private fun connectsToNeighbour(
-        row: Row,
-        machine: PlacedMachine,
-        material: Material,
-        port: Coordinate,
-    ): Boolean {
-        val neighbour =
-            row.machines.firstOrNull { it !== machine && port in it.area } ?: return false
-        val ownArea = machine.area
-        val factory = neighbour.production.factory
-        val ports =
-            prototypeFluidPorts(factory, neighbour.direction, neighbour.mirror).filter {
-                Io.OUTPUT in it.flow.io
-            }
-        val outputs = portAssignment.outputMaterials(neighbour)
-        val matching =
-            if (outputs == listOf(material)) ports
-            else {
-                val index = outputs.indexOf(material)
-                if (index < 0) emptyList() else listOfNotNull(ports.getOrNull(index))
-            }
-        return matching.any { candidate ->
-            val tile = neighbour.topLeft + candidate.tile
-            tile in ownArea && tile.y == port.y && abs(tile.x - port.x) == 1
-        }
     }
 
     /**
@@ -315,7 +290,7 @@ private class ChainedFluidFeed(
     private fun feedInput(row: Row, machine: PlacedMachine, material: Material) {
         if (lanes.portFor(machine, material, Io.INPUT) != null) return
         val port = portAssignment.assignedPort(machine, material, Io.INPUT) ?: return
-        if (chainedInput(row, machine, material, port)) {
+        if (portAssignment.connectsDirectlyToNeighbor(row, machine, material, Io.INPUT, port)) {
             fed += port
             return
         }
@@ -345,26 +320,31 @@ private class ChainedFluidFeed(
         }
         placer.placePath(material, listOf(source) + segment)
     }
-
-    private fun chainedInput(
-        row: Row,
-        machine: PlacedMachine,
-        material: Material,
-        port: Coordinate,
-    ): Boolean {
-        val neighbour =
-            row.machines.firstOrNull { it !== machine && port in it.area } ?: return false
-        val production = neighbour.production
-        if (!production.factory.chainedFluid) return false
-        if (production.recipe.ingredients.keys.count { it.isFluid } != 1) return false
-        if (material !in production.recipe.ingredients) return false
-        val ports = prototypeFluidPorts(production.factory, neighbour.direction, neighbour.mirror)
-        return ports.any { candidate ->
-            val other = neighbour.topLeft + candidate.tile
-            Io.INPUT in candidate.flow.io &&
-                other in machine.area &&
-                other.y == port.y &&
-                abs(other.x - port.x) == 1
-        }
-    }
 }
+
+private fun RowFluidLane.connectsDirectlyToNeighbor(
+    row: Row,
+    machine: PlacedMachine,
+    material: Material,
+    io: Io,
+    port: Coordinate,
+): Boolean {
+    val neighbor = row.machines.firstOrNull { it !== machine && port in it.area } ?: return false
+    return connectsToNeighborPort(
+        machine.fluidPortMachine(this),
+        port,
+        material,
+        io,
+        neighbor.fluidPortMachine(this),
+    )
+}
+
+private fun PlacedMachine.fluidPortMachine(portAssignment: RowFluidLane) =
+    FluidPortMachine(
+        area = area,
+        factory = production.factory,
+        direction = direction,
+        mirror = mirror,
+        fluidInputs = portAssignment.inputMaterials(this),
+        fluidOutputs = portAssignment.outputMaterials(this),
+    )
