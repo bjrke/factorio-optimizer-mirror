@@ -118,7 +118,7 @@ the rules that must apply to every prompt.
   the merge-base of `main` (see `git diff --numstat` against `git merge-base main HEAD`),
   excluding generated prototypes/icons, lockfiles and Markdown. Target
   ≤300 changed lines and ≤10 files; hard cap 600 lines or 20 files. Past the
-  target, finish the current concern and leave drive-by findings in `todo.md`;
+  target, finish the current concern and report drive-by findings;
   at the hard cap, commit, report what remains and stop. Split overflow into
   ordered slices, one slice per branch off `main`, each green with its own tests
   and knowledge update; never stack branches. Ask before starting if a genuinely
