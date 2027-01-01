@@ -52,7 +52,7 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
         // a belt closes the tile the straight run would start on
         assertTrue(stage.placer.isFree(outlet.runStart), "${outlet.runStart} is already taken")
         stage.placer.placeBelt(outlet.runStart, ironPlate, EAST)
-        stage.outputColumn.place()
+        stage.fluidOutputColumn.place()
 
         assertAll(
             { assertEquals(emptyList(), stage.failures) },
@@ -106,7 +106,7 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
         assertEquals(far.x, stage.placer.endX - 1, "the far belt is not the eastmost entity")
         assertTrue(stage.placer.isFree(feed), "$feed is already taken")
 
-        stage.outputColumn.place()
+        stage.fluidOutputColumn.place()
 
         assertAll(
             { assertEquals(emptyList(), stage.failures) },
@@ -161,7 +161,7 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
         assertTrue(stage.placer.isFree(foreign), "$foreign is already taken")
         stage.placer.placePipe(foreign, water)
 
-        stage.outputColumn.place()
+        stage.fluidOutputColumn.place()
 
         assertAll(
             {
@@ -229,7 +229,7 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
             }
         }
 
-        stage.outputColumn.place()
+        stage.fluidOutputColumn.place()
 
         val expected = outlets.map {
             LayoutIssue(
@@ -241,12 +241,11 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
     }
 
     /**
-     * `outputColumn.place()` runs after the point where `rowLayout` used to freeze `canOptimize`,
-     * and it can append a failure. The compaction gate must read `failures.isEmpty()` at its own
-     * point in the pipeline — after the output pass — not a snapshot taken before it, or compaction
-     * would move the tiles the just-recorded issue names. This test pins the state the gate reads:
-     * the output pass has appended a failure whose area names the blocked port, so
-     * `failures.isEmpty()` is false and the fixed `rowLayout` skips compaction.
+     * The fluid output pass runs before the compaction gate and can append a failure. The gate must
+     * read `failures.isEmpty()` at its own point in the pipeline, not a snapshot taken before the
+     * pass, or compaction would move the tiles the just-recorded issue names. This test pins the
+     * state the gate reads: the output pass has appended a failure whose area names the blocked
+     * port.
      */
     @Test
     fun aDrainFailureAppendedAfterTheTrimGateIsVisibleToTheCompactionGate() {
@@ -262,11 +261,11 @@ class BlueprintFluidDrainRunTest : BaseGameCtxTest() {
                 RowFluidLane().assignedPort(machine, petroleum, Io.OUTPUT),
                 "the table assigns the byproduct no port",
             )
-        // the old rowLayout froze canOptimize = failures.isEmpty() here, before the output pass
+        // no failure is recorded before the output pass; that pass appends the first one
         assertEquals(emptyList(), stage.failures)
         stage.placer.placePipe(port.south(), water)
 
-        stage.outputColumn.place()
+        stage.fluidOutputColumn.place()
 
         val issue = assertNotNull(stage.failures.firstOrNull(), "the blocked drain must report it")
         assertAll(

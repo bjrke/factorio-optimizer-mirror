@@ -115,7 +115,7 @@ internal fun nextCompaction(
     return null
 }
 
-/** Every tile of every entity, so a tile query is O(1). */
+/** The rows of a vertical corridor or the columns of a horizontal one. */
 private fun primaryRange(index: LayoutIndex, orientation: SeamOrientation) =
     if (orientation == SeamOrientation.VERTICAL) index.minY..index.maxY else index.minX..index.maxX
 
@@ -146,10 +146,11 @@ private fun corridorOf(
     return corridor
 }
 
-/** Which side of the corridor a tile or entity lies on: before it, after it, or inside it. */
-private const val CORRIDOR_BEFORE = -1
-private const val CORRIDOR_AFTER = 1
-private const val CORRIDOR_INSIDE = 2
+private enum class CorridorSide {
+    BEFORE,
+    AFTER,
+    INSIDE,
+}
 
 /**
  * One corridor shift: cut the belts/pipes inside it, move everything beyond it [width] tiles
@@ -164,51 +165,52 @@ private class CorridorShift(
     private val width: Int,
 ) {
     private val result = ArrayList<LayoutEntity>(index.entities.size)
-    private var pinnedSide = 0
+    private var pinnedSide: CorridorSide? = null
 
     fun shift(): Pair<List<LayoutEntity>, Int>? {
         for (entity in index.entities) {
             val side = sideOf(entity) ?: return null
-            if (side == CORRIDOR_INSIDE) continue
+            if (side == CorridorSide.INSIDE) continue
             if (!accept(entity, side)) return null
         }
-        return result to if (pinnedSide == CORRIDOR_AFTER) -width else 0
+        return result to if (pinnedSide == CorridorSide.AFTER) -width else 0
     }
 
     /** Keeps [entity] on its side, tracking which side the pinned import group is on. */
-    private fun accept(entity: LayoutEntity, side: Int): Boolean {
+    private fun accept(entity: LayoutEntity, side: CorridorSide): Boolean {
         // every import marker/feed tile has to stay on the same side, so the markers keep one
         // column
         if (pinned.any { it in entity.area }) {
-            if (pinnedSide == 0) pinnedSide = side else if (pinnedSide != side) return false
+            val existing = pinnedSide
+            if (existing == null) pinnedSide = side else if (existing != side) return false
         }
-        result += if (side == CORRIDOR_AFTER) entity.shifted(orientation, -width) else entity
+        result += if (side == CorridorSide.AFTER) entity.shifted(orientation, -width) else entity
         return true
     }
 
     /**
-     * The side [entity] lies on, [CORRIDOR_INSIDE] when it is a spliceable belt/pipe to cut, or
+     * The side [entity] lies on, [CorridorSide.INSIDE] when it is a spliceable belt/pipe to cut, or
      * null when it straddles the corridor or would be cut though it is not spliceable.
      */
-    private fun sideOf(entity: LayoutEntity): Int? {
-        var side = 0
+    private fun sideOf(entity: LayoutEntity): CorridorSide? {
+        var side: CorridorSide? = null
         entity.area.forEachTile { x, y ->
             val range = corridor[primaryOf(orientation, x, y)] ?: return null
             val secondary = secondaryOf(orientation, x, y)
             val tileSide =
                 when {
-                    secondary < range.first -> CORRIDOR_BEFORE
-                    secondary > range.last -> CORRIDOR_AFTER
-                    else -> CORRIDOR_INSIDE
+                    secondary < range.first -> CorridorSide.BEFORE
+                    secondary > range.last -> CorridorSide.AFTER
+                    else -> CorridorSide.INSIDE
                 }
-            if (tileSide == CORRIDOR_INSIDE) {
+            if (tileSide == CorridorSide.INSIDE) {
                 // only a plain belt/pipe is cut; every other entity is a wall
                 if (entity !is BeltEntity && entity !is PipeEntity) return null
                 // the import marker and its feed are the connection; never delete them
                 if (pinned.any { it in entity.area }) return null
-                return CORRIDOR_INSIDE
+                return CorridorSide.INSIDE
             }
-            if (side == 0) side = tileSide else if (side != tileSide) return null
+            if (side == null) side = tileSide else if (side != tileSide) return null
         }
         return side
     }

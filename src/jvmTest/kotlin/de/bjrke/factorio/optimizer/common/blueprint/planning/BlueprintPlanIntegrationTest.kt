@@ -338,9 +338,9 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
         ) { url ->
             val layout = layoutFromUrl(url)
             val plan = layout.plan
-            // a plain cable row may cover the advanced circuits: cable is no longer inserted in
-            // two bands, so the second consumer gets a row of its own. The circuit must stay a
-            // band output for the robot frames.
+            // every circuit machine must sit in a cable-to-circuit band: a plain circuit row would
+            // mean cable reaches it over a belt. The circuit stays a band output for the robot
+            // frames.
             val plainCircuit =
                 plan.rows.filter { row ->
                     row.links.isEmpty() && row.machines.first().recipe.name == "electronic-circuit"
@@ -413,9 +413,8 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
                     "no band makes cable: ${plan.rows.map { it.machines.map { m -> m.recipe.name } }}",
                 )
             },
-            // a band may make cable now, but only when every machine that takes it is linked:
-            // a cable band that had to keep a belt for another machine would still need a cable
-            // row of its own, which is what the belt row used to be
+            // a band may make cable only when every machine that takes it is linked: an unlinked
+            // machine would still need a cable row of its own
             {
                 assertEquals(
                     emptyList(),
@@ -446,7 +445,7 @@ class BlueprintPlanIntegrationTest : BaseGameCtxTest() {
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertOneBeltSourcePerMaterial(plan) },
-            // Every band is now mixed: copper plate comes straight from the smelters into the
+            // every band is mixed: copper plate comes straight from the smelters into the
             // cable plants, the gear machine inserts into the inserter, and the foundry casting
             // transport belts takes its plate from the two furnaces beside it. Only the science
             // row's own gear and plate still arrive on belts. The raised cap builds twelve science

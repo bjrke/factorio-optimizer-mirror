@@ -65,8 +65,8 @@ class OptimizerCacheKeyTest : GameCtxTestMixin by BaseGameCtxTest() {
 
     @Test
     fun configurationsThatDifferInOneInputNeverShareTheKey() {
-        // the game version leads the list: an absent selection (Space Age on) and an empty one
-        // (base game) used to collapse into one raw-string key
+        // the game version leads the key: an absent selection (Space Age on) and an empty one
+        // (base game) must not share a raw-string key
         assertTableOf(
             optimizerCacheKey(false, Surface.NAUVIS, factories, 10, emptySet()),
             optimizerCacheKey(true, Surface.VULCANUS, factories, 10, emptySet()),

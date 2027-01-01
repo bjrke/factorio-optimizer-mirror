@@ -225,12 +225,6 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         )
 
     /**
-     * A synthetic recipe with two fluid results on one machine: [target] and the other fluid. The
-     * chemical plant's two south ports give each its own drain lane, so one port can be blocked
-     * without touching the other; the electromagnetic plant's two side ports give neither a lane.
-     */
-
-    /**
      * A non-target fluid output on a side port has no lane, but the machine still has to get rid of
      * it: the drain pass routes it from its own port to a marker that deletes it, so the output
      * tank never fills.
@@ -250,7 +244,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
                 "the table assigns the byproduct no port",
             )
         stage.feeder.placeDrains(stage.rows)
-        stage.outputColumn.place()
+        stage.fluidOutputColumn.place()
 
         assertAll(
             { assertEquals(emptyList(), stage.failures) },
@@ -305,8 +299,8 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
 
     /**
      * A machine with fewer fluid ports than the recipe takes can only reach the ports it has. The
-     * catalog no longer pairs such a machine with a recipe, but a plan built without it must not
-     * lose the second fluid silently: it is reported like a lane that found no room.
+     * catalog does not pair such a machine with a recipe, but a plan built without it must not lose
+     * the second fluid silently: it is reported like a lane that found no room.
      */
     @Test
     fun aFluidInputWithNoAssignedPortIsReported() {
@@ -379,7 +373,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         val first = assertNotNull(RowFluidLane().assignedPort(machine, heavyOil, Io.OUTPUT))
         stage.feeder.placeImports(stage.rows)
         stage.feeder.placeDrains(stage.rows)
-        stage.outputColumn.place()
+        stage.fluidOutputColumn.place()
         val pipes =
             stage.placer.placed.filterIsInstance<Plumbing>().filter { it.material == petroleum }
 
@@ -492,8 +486,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
 
     /**
      * A drain lane that finds no room leaves the machine's fluid output undrained. The feed reports
-     * the port, like a skipped shaft: this is the whole-lane failure the old drain-lane error
-     * named.
+     * the port, like a skipped shaft, as a whole-lane failure.
      */
     @Test
     fun aDrainLaneThatFindsNoRoomReportsItsFluid() {
@@ -612,7 +605,7 @@ class BlueprintFluidFeederTest : BaseGameCtxTest() {
         stage.feeder.placeDrains(stage.rows)
         // the drain waits for the shared column, so the port is still free here
         assertTrue(stage.placer.isFree(portTile), "the port pipe was placed too early")
-        stage.outputColumn.place()
+        stage.fluidOutputColumn.place()
 
         assertAll(
             { assertEquals(emptyList(), stage.failures) },

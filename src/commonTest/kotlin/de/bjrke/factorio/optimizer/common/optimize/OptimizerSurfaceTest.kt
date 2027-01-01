@@ -149,8 +149,8 @@ class OptimizerSurfaceTest : BaseGameCtxTest() {
 
     @Test
     fun fulgoraScrapRecyclingConsumesWhatTheDrillProduces() {
-        // Regression: the recycler's display used the curated Factory speed (1.0) instead of the
-        // dump's crafting speed (0.5), so its scrap input showed twice the drill's scrap output.
+        // the recycler's display must use the dump's crafting speed (0.5), not the curated
+        // Factory speed (1.0), or its scrap input shows twice the drill's scrap output
         val optimizer =
             Optimizer(
                 forSurface(Surface.FULGORA),
@@ -185,7 +185,6 @@ class OptimizerSurfaceTest : BaseGameCtxTest() {
             { assertContainsNot(recipes, "electronic-circuit") },
             { assertContainsNot(recipes, "iron-plate") },
             { assertContainsNot(recipes, "copper-cable") },
-            // far less scrap than the old single-recipe chain that needed 180 drills
             { assertEquals(20.909, scrap.amount, 1e-3) },
         )
     }

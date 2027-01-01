@@ -129,10 +129,10 @@ class BlueprintFluidLaneLinkTest : BaseGameCtxTest() {
     }
 
     /**
-     * The processing-unit row puts a mixed belt on its far north row, so the gas lane used to land
-     * on that belt's U-turn and be dropped. The produced turn feeder now feeds the merge from its
-     * open side, leaving the turn row to the gas lane. The source block must move west to the
-     * shared marker column, and its connection run must still reach the lane head.
+     * The processing-unit row puts a mixed belt on its far north row; the produced turn feeder must
+     * feed the merge from its open side so it leaves the turn row to the gas lane. The source block
+     * must move west to the shared marker column, and its connection run must still reach the lane
+     * head.
      */
     @Test
     fun aMixedBeltTurnRowKeepsItsFluidLaneConnected() {
@@ -183,11 +183,11 @@ class BlueprintFluidLaneLinkTest : BaseGameCtxTest() {
     }
 
     /**
-     * The rocket-fuel row's water lane and the mixed jelly/bioflux merge share the turn row. When
-     * the water source block was placed beside the lane head before routing, its connection run
-     * surfaced on the merge's turn tile and the bioflux trunk could not route at all; the failed
-     * layout then skipped the trim, leaving the water marker off the solid markers' column. The
-     * block belongs on the shared import column before routing.
+     * The rocket-fuel row's water lane and the mixed jelly/bioflux merge share the turn row. The
+     * water source block belongs on the shared import column before routing: placing it beside the
+     * lane head would surface its connection run on the merge's turn tile and block the bioflux
+     * trunk; the failed layout would skip the trim and leave the water marker off the solid
+     * markers' column.
      */
     @Test
     fun theReportedRocketFuelUrlSharesOneMarkerColumn() {

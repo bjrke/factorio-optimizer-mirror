@@ -65,10 +65,9 @@ class UtilsKtTest {
         }
 
     /**
-     * Regression: the URL used to keep only six decimals of [normalizeTarget]. For small targets a
-     * single step in an amount input (step 1) then rounded back to the very same URL, so fields
-     * like the scrap output of the big mining drill (display 0.999) looked stuck. The stored URL
-     * must keep the display of the next step.
+     * The URL keeps enough precision that a single step in an amount input changes it, even for
+     * small targets: a six-decimal URL would round the scrap output of the big mining drill
+     * (display 0.999) back to the same value, so the field would look stuck.
      */
     @Test
     fun normalizeTargetUrlKeepsSingleInputStepsAdjustable() =

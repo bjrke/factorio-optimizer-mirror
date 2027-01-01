@@ -159,7 +159,7 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
 
     @Test
     fun theCheatFluidImportIsAnInfinityPipeAtTheFluidsDefaultTemperature() {
-        // plastic is built from petroleum gas now, so the plan imports two fluids; pin the acid one
+        // plastic is built from petroleum gas, so the plan imports two fluids; pin the acid one
         val layout = Layout("processing-unit", beltEnd = BeltEnd.INFINITY_CHEST)
         val entities = layout.blueprint.entities
         val pipe =
@@ -480,7 +480,7 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
     /**
      * The long straight piercing-rounds run must not survive compaction: a corridor that only fails
      * after stretching is ruled out by its seam and the pass continues with the next one. The plan
-     * now includes a uranium-reprocessing centrifuge row, so the bounds are that plan's size.
+     * includes a uranium-reprocessing centrifuge row, so the bounds are that plan's size.
      */
     @Test
     fun reportedUraniumRoundsUrlIsFullyCompactedAndFed() {
@@ -491,11 +491,9 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(layout.entities)) },
-            // the 5-belt firearm/piercing/uranium band is now split into a nuclear/uranium band
-            // and a firearm/piercing band, so the widest row is the nine-machine uranium band;
-            // the old 23- and 36-tile guards only held while that was one belted row. The mixed
-            // merge's straight feeder sets the import column, so the compact merge costs one
-            // column here (see reportedUraniumRoundsUrlKeepsItsCopperImportStraight)
+            // the widest row is the nine-machine uranium-processing band; the mixed merge's
+            // straight feeder sets the import column, so the compact merge costs one column here
+            // (see reportedUraniumRoundsUrlKeepsItsCopperImportStraight)
             { assertTrue(width <= 45, "layout is still $width tiles wide") },
             {
                 assertTrue(
@@ -506,10 +504,6 @@ class BlueprintLayoutIntegrationTest : BaseGameCtxTest() {
         )
     }
 
-    /**
-     * The belt tiles of [material] that a belt of another direction pours into: the side-loads that
-     * make a route turn. A corner faces the tile it turns into, so its feeder lies on another axis.
-     */
     /** The underground belt ends of the belt routes, without the fixed import connectors. */
     private fun routeTunnels(entities: List<LayoutEntity>) =
         entities.filterIsInstance<UndergroundBeltEntity>().filter { tunnel ->
@@ -633,8 +627,8 @@ class BlueprintLayoutUrlCompactionTest : BaseGameCtxTest() {
     }
 
     /**
-     * The reported logistic-science layout still compacts to a bounded size. Its mix merge sits
-     * east of the row, so it is wider than the old west-merge layout.
+     * The reported logistic-science layout still compacts to a bounded size; its mix merge sits
+     * east of the row, so the merge sets the width.
      */
     @Test
     fun theReportedLogisticScienceUrlCompacts() {
@@ -645,21 +639,15 @@ class BlueprintLayoutUrlCompactionTest : BaseGameCtxTest() {
         assertAll(
             { assertEquals(emptyList(), layout.failures) },
             { assertEquals(emptyList(), validateLayout(entities)) },
-            // smelting is planned now, so the plate rows make the layout taller than before
             { assertTrue(width <= 49, "layout is still $width tiles wide") },
             { assertTrue(height <= 68, "layout is still $height rows tall") },
         )
     }
 
     /**
-     * The reported stacked logistic-science layout compacted rows around its iron-plate tunnel
-     * exit: the exit feeds a splitter directly, so the belt in front of it is spliceable. It was 64
-     * rows tall while the seam and the tunnel stretch left that lone belt in place.
-     */
-    /**
      * The raised row cap changes the satellite geometry. Its battery and LDS lanes still join
-     * tunnel runs through plain belts, but foreign crossings now require two runs per lane. Pin
-     * those ends and the 70-row result after produced routes retain their half loads;
+     * tunnel runs through plain belts, but foreign crossings require two runs per lane. Pin those
+     * ends and the 70-row result after produced routes retain their half loads;
      * `UndergroundMergerTest` covers chains that one run can replace.
      */
     @Test
@@ -695,6 +683,11 @@ class BlueprintLayoutUrlCompactionTest : BaseGameCtxTest() {
         )
     }
 
+    /**
+     * The reported stacked logistic-science layout compacted rows around its iron-plate tunnel
+     * exit: the exit feeds a splitter directly, so the belt in front of it is spliceable and the
+     * row collapses instead of keeping the lone belt.
+     */
     @Test
     fun theReportedStackedLogisticScienceUrlCompactsItsTunnelExitRow() {
         val layout =

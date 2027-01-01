@@ -255,7 +255,7 @@ class RowFluidLaneTest : BaseGameCtxTest() {
         val stage = FluidStage(mixedBandPlan(row), listOf(row))
         stage.feeder.placeImports(stage.rows)
         stage.feeder.placeDrains(stage.rows)
-        stage.outputColumn.place()
+        stage.fluidOutputColumn.place()
         val laneRow = RowFluidLane().laneRow(row, LineSide.NORTH)
         val shaftEnd =
             stage.placer.placed.filterIsInstance<PipeToGroundEntity>().singleOrNull {

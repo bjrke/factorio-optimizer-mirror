@@ -48,7 +48,7 @@ internal class FluidStage(plan: BlueprintPlan, givenRows: List<Row>? = null) {
             imports,
             failures,
         )
-    val outputColumn =
+    val fluidOutputColumn =
         FluidOutputColumn(placer, router, BeltEnd.CONSTANT_COMBINATOR, imports, failures)
 }
 

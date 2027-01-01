@@ -300,9 +300,8 @@ class BlueprintFluidPortLayoutTest : BaseGameCtxTest() {
     }
 
     /**
-     * The reported quantum-processor chains used to band processing units and quantum processors in
-     * one row. The quantum processor's hot fluoroketone leaves through a side box, and the
-     * processing unit covers it, so the band search keeps fluid-using plants in same-recipe rows. A
+     * The quantum processor's hot fluoroketone leaves through a side box, and a processing unit
+     * beside it would cover it, so the band search keeps fluid-using plants in same-recipe rows. A
      * fluid-free plant may share a row, so the check only flags a fluid-using plant beside another
      * recipe. The benchmark configuration is the full intermediate limit and both belt lanes.
      */
