@@ -121,10 +121,10 @@ Optimizer results are reached through `model`; planning and `optimize` never imp
 | `game.selection` | `blueprint.layout`, `core.model`, `game.context`, `game.prototype` | `optimize`, `model`, the dump loader |
 | `model` | `core.model`, `game.prototype` | everything above |
 | `optimize` | `core.model`, `game.prototype`, `model`, `util` | `game.production`, `game.selection`, `blueprint` |
-| `blueprint` | `blueprint.layout`, `blueprint.layout.validation`, placing stages, `blueprint.planning.{plan,row}`, `blueprint.printing.{model,output,inspection}`, `game.prototype` | `blueprint.printing.json`, `optimize` |
+| `blueprint` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.layout.validation`, `blueprint.planning.{plan,row}`, `blueprint.printing.{model,output,inspection}`, placing stages, `core.model`, `game.prototype`, `model` | `blueprint.printing.json`, `optimize` |
 | `blueprint.layout` | `blueprint.layout.entity`, `core.model`, `game.prototype` | `optimize`, `blueprint`, stages above |
 | `blueprint.layout.entity` | `core.model`, `game.prototype` | everything else |
-| `blueprint.layout.validation` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.flow`, `core.model`, `util` | `blueprint` and above |
+| `blueprint.layout.validation` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.flow`, `core.model`, `game.prototype`, `util` | `blueprint` and above |
 | `blueprint.flow` | `blueprint.layout`, `blueprint.layout.entity`, `core.model` | validation, preview, printing, placing, planning, `blueprint`, `optimize` |
 | `blueprint.preview` | `blueprint.flow`, `blueprint.layout.entity`, `core.model` | validation, printing, placing, planning, `blueprint`, `optimize` |
 | `blueprint.planning` | `blueprint.planning.{band,plan,row}`, `core.model`, `game.production`, `game.prototype`, `model`, `util` | `layout`, placing/printing stages |
@@ -137,7 +137,7 @@ Optimizer results are reached through `model`; planning and `optimize` never imp
 | `blueprint.placing.special` | `blueprint.layout`, `blueprint.layout.entity`, `core.model`, `game.prototype`, `util` | `routing`, `blueprint` |
 | `blueprint.placing.compaction` | `blueprint.layout`, `blueprint.layout.entity`, `blueprint.layout.validation`, `blueprint.planning.plan`, `core.model` | `routing`, `blueprint` |
 | `blueprint.printing.model` | `blueprint.layout.entity` | everything above |
-| `blueprint.printing.json` | `blueprint.layout.entity`, `blueprint.printing.model`, `core.model` | **nothing may import it** (leaf writer) |
+| `blueprint.printing.json` | `blueprint.layout.entity`, `blueprint.printing.model`, `core.model`, `game.production` | **nothing may import it** (leaf writer) |
 | `blueprint.printing.inspection` | `blueprint.layout`, `blueprint.layout.entity`, `core.model` | `blueprint` and above |
 | `blueprint.printing.output` | `blueprint.layout.entity`, `blueprint.printing.model`, `core.model`, `game.production` | `blueprint`, `blueprint.printing.json` |
 

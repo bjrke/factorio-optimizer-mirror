@@ -39,7 +39,7 @@ enum class BeltEnd(val code: Char?, val identifier: String) {
         get() = if (this == INFINITY_CHEST) 1 else 3
 
     companion object {
-        /** The code table; the URL decoders in `prototype.selection` read it. */
+        /** The code table; the URL decoders in `game.selection` read it. */
         internal val byCode = entries.filter { it.code != null }.associateBy { it.code }
     }
 }

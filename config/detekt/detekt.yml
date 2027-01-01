@@ -26,12 +26,12 @@ style:
     active: false
 
   # Search and geometry helpers reject a case and return early; the guard clauses
-  # are the readable form. Functions with more exits than that stay in the baseline.
+  # are the readable form, so only the non-guard returns count.
   ReturnCount:
     excludeGuardClauses: true
 
   # A* and parser loops skip several candidate cases with `continue`. Three jumps
-  # is the readable ceiling; the messier loops stay in the baseline.
+  # is the readable ceiling.
   LoopWithTooManyJumpStatements:
     maxJumpCount: 3
 
@@ -60,10 +60,11 @@ style:
       - 'de.bjrke.test.*'
 
   # Package edges (the table lives in `knowledge/code.md`). The rule is on and the list is
-  # empty on purpose: detekt 2.0.0-alpha.6 cannot express this pipeline's edges. `allowedImports`
-  # is a single global list, and every `forbiddenImports` entry applies to *every* file, so a
-  # package can only be listed when no other package may import it. Here the builder imports every
-  # stage, the stages import each other through the shared vocabulary (`layout`, `plan`, `route`),
+  # empty on purpose: detekt's `ForbiddenImport` cannot express this pipeline's edges.
+  # `allowedImports` is a single global list, and every `forbiddenImports` entry applies to *every*
+  # file, so a package can only be listed when no other package may import it. Here the builder
+  # imports every stage, the stages import each other through the shared vocabulary (`layout`,
+  # `plan`, `route`),
   # and the drivers and tests import the read-back packages, so no package qualifies: measured,
   # every `pkg.**` entry either forbids an allowed edge or is unreachable. The edges stay enforced
   # by the compiler (`internal` symbols) and by review. `pkg.**` matches members of `pkg` and all

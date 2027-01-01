@@ -14,6 +14,11 @@ import react.create
 import web.dom.Element
 import web.html.HTMLInputElement
 
+/**
+ * Shared render and result helpers for component suites that capture per-test callbacks. The class
+ * stays public because its subclasses are public and Kotlin rejects a public subtype of an internal
+ * base.
+ */
 abstract class OptimizationResultTestBase : ComponentTest() {
     protected val normalizedTo = mutableListOf<Double>()
     protected val changedMaterials = mutableListOf<Material>()

@@ -11,7 +11,7 @@ class JsonFieldsTest {
 
     /**
      * Block body with a local `json`: an expression-body `JsonObject(...).energyValue(...)` made
-     * detekt 2.0.0-alpha.6 fail with `No receiver found in qualified expression`; keep the local.
+     * detekt fail with `No receiver found in qualified expression`; keep the local.
      */
     private fun energyValue(text: String): Double? {
         val json = JsonObject(mapOf("value" to JsonPrimitive(text)))

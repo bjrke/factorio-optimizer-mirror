@@ -30,7 +30,10 @@ The first non-flag argument is the **material** to optimize (default
 | `--belt-stack=<n>` | items per belt slot with the stack inserter | 1..4 |
 | `--inserter-stack=<n>` | items per inserter hand | up to the tier's size |
 | `--normalize=<x>` | scale the whole plan (rate multiplier) | a positive number |
-| `--cheats` | add infinity-chest test inputs/outputs to the blueprint | (flag) |
+| `--intermediates=<n>` | limit intermediate materials planned | an integer in the allowed range |
+| `--exclude=<material>` | exclude a material (repeatable) | material name |
+| `--belt-end=<marker>` | choose the solid belt end | marker identifier or code |
+| `--cheats` | alias for the infinity-chest belt end | (flag) |
 
 Tiers/machines also accept their single-letter code. `--settings` prints the
 **resolved** configuration, so you can see what a set of flags (or a pasted URL)
@@ -100,9 +103,11 @@ it decoded to:
 
 ## Repo map for deeper digging
 
-- `jvmMain/.../jvm/CliOptimizer.kt` — flags, URL parsing and output modes.
-- `commonMain/.../business/factorioUrl.kt` — `parseFactorioUrl`.
-- `commonMain/.../business/LayoutAscii.kt` — the text layout renderer.
-- `commonMain/.../business/BlueprintLayout.kt` — `buildBlueprint`,
-  `blueprintLayoutDump` (entities + failures).
-- `commonMain/.../business/BlueprintPlan.kt` — which recipes one blueprint builds.
+- `jvmMain/.../jvm/CliOptimizer.kt` — output modes; `CliArgsParser.kt` — flags, URL parsing and
+  validation.
+- `commonMain/.../blueprint/printing/output/FactorioUrl.kt` — `parseFactorioUrl`.
+- `commonMain/.../blueprint/printing/inspection/LayoutAscii.kt` — the text layout renderer.
+- `commonMain/.../blueprint/RowLayout.kt` and `LayoutResult.kt` — `rowLayout` and its
+  `blueprint()`/`layoutDump()` read-back (entities + failures).
+- `commonMain/.../blueprint/planning/BlueprintPlan.kt` — which recipes one blueprint builds;
+  `planning/plan/BlueprintMachine.kt` — machine footprints.

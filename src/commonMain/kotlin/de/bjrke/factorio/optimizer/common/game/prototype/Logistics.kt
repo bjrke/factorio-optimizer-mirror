@@ -199,7 +199,7 @@ data class LogisticsConfig(val logistics: Logistics, val spaceAge: Boolean = tru
 
     /**
      * Number of belt lanes in use. [fullBelt] selects both lanes; without it the single lane
-     * factories usually feed is used. The `selection` decoder is read in `prototype.selection`.
+     * factories usually feed is used. The `selection` decoder is read in `game.selection`.
      */
     fun beltLanes(fullBelt: Boolean) = if (fullBelt) BeltTier.MAX_LANES else 1
 
