@@ -15,7 +15,6 @@ import de.bjrke.factorio.optimizer.common.core.model.Io
 import de.bjrke.factorio.optimizer.common.core.model.Material
 import de.bjrke.factorio.optimizer.common.core.model.area
 import de.bjrke.factorio.optimizer.common.core.model.boundingBox
-import de.bjrke.factorio.optimizer.common.util.drain
 
 /**
  * The belt-flow checks: a splitter has to be fed from its back, and no belt may run in a circle
@@ -85,9 +84,8 @@ private class BeltLoop(val material: Material, val tile: Coordinate, val area: A
  * Every belt circle, reported once by its north-west tile. A circle only exists where a route hands
  * items back to a belt it already fed: a produced lane whose dead end points into its own trunk.
  *
- * The check trims the graph twice, once forwards and once backwards, and keeps what both trims
- * leave: a tile on a circle never becomes sourceless in either direction, while a belt merely
- * downstream of a circle loses its reverse source and is not reported.
+ * Each cyclic strongly connected component is one circle; a one-way belt path between two circles
+ * belongs to neither component and does not merge them.
  */
 private fun beltLoops(conveyors: List<ConveyorEntity>, index: LayoutIndex): List<BeltLoop> {
     if (conveyors.isEmpty()) return emptyList()
@@ -108,9 +106,7 @@ private fun beltLoops(conveyors: List<ConveyorEntity>, index: LayoutIndex): List
             }
             .distinct()
     }
-    val circles = trimAcyclic(edges) intersect trimAcyclic(reversed(edges))
-    if (circles.isEmpty()) return emptyList()
-    return circleGroups(circles, edges)
+    return cyclicComponents(edges)
         .map { group ->
             val tiles = group.flatMap { conveyors[it].area }
             val tile = tiles.minWith(compareBy({ it.x }, { it.y }))
@@ -123,58 +119,68 @@ private fun beltLoops(conveyors: List<ConveyorEntity>, index: LayoutIndex): List
         .sortedWith(compareBy({ it.tile.y }, { it.tile.x }))
 }
 
-/**
- * The nodes a forward or backward sweep cannot remove: with no sourceless node left to peel, a
- * circle and everything its edges can reach stays behind. Running both directions narrows that to
- * the circles themselves.
- */
-private fun trimAcyclic(edges: List<List<Int>>): Set<Int> {
-    val remaining = IntArray(edges.size)
-    for (successors in edges) for (successor in successors) remaining[successor]++
-    val queue = ArrayDeque<Int>()
-    for (node in edges.indices) if (remaining[node] == 0) queue.add(node)
-    val trimmed = BooleanArray(edges.size)
-    while (queue.isNotEmpty()) {
-        val node = queue.removeFirst()
-        if (trimmed[node]) continue
-        trimmed[node] = true
-        for (successor in edges[node]) {
-            if (--remaining[successor] == 0) queue.add(successor)
+/** The strongly connected components with at least one edge, found by Kosaraju's two sweeps. */
+private fun cyclicComponents(edges: List<List<Int>>): List<List<Int>> {
+    val order = finishingOrder(edges)
+    val incoming = reversed(edges)
+    val seen = BooleanArray(edges.size)
+    val components = mutableListOf<List<Int>>()
+    for (start in order.asReversed()) {
+        if (seen[start]) continue
+        val component = mutableListOf<Int>()
+        val stack = ArrayDeque<Int>()
+        stack.addLast(start)
+        seen[start] = true
+        while (stack.isNotEmpty()) {
+            val node = stack.removeLast()
+            component += node
+            for (previous in incoming[node]) {
+                if (!seen[previous]) {
+                    seen[previous] = true
+                    stack.addLast(previous)
+                }
+            }
+        }
+        if (component.size > 1 || component.any { it in edges[it] }) components += component
+    }
+    return components
+}
+
+/** Nodes in post-order of a depth-first sweep, without recursion for deep belt lines. */
+private fun finishingOrder(edges: List<List<Int>>): List<Int> {
+    val visited = BooleanArray(edges.size)
+    val order = mutableListOf<Int>()
+    val nodes = ArrayDeque<Int>()
+    val nextEdges = ArrayDeque<Int>()
+    for (start in edges.indices) {
+        if (visited[start]) continue
+        visited[start] = true
+        nodes.addLast(start)
+        nextEdges.addLast(0)
+        while (nodes.isNotEmpty()) {
+            val node = nodes.last()
+            val nextEdge = nextEdges.last()
+            if (nextEdge == edges[node].size) {
+                nodes.removeLast()
+                nextEdges.removeLast()
+                order += node
+            } else {
+                nextEdges.removeLast()
+                nextEdges.addLast(nextEdge + 1)
+                val next = edges[node][nextEdge]
+                if (!visited[next]) {
+                    visited[next] = true
+                    nodes.addLast(next)
+                    nextEdges.addLast(0)
+                }
+            }
         }
     }
-    return edges.indices.filterTo(mutableSetOf()) { !trimmed[it] }
+    return order
 }
 
 private fun reversed(edges: List<List<Int>>): List<List<Int>> {
     val reversed = List(edges.size) { mutableListOf<Int>() }
     edges.forEachIndexed { from, successors -> successors.forEach { reversed[it] += from } }
     return reversed
-}
-
-/** Splits the circle nodes into the separate belts that touch each other. */
-private fun circleGroups(circles: Set<Int>, edges: List<List<Int>>): List<List<Int>> {
-    val adjacent = HashMap<Int, MutableSet<Int>>()
-    for (from in circles) {
-        for (to in edges[from]) {
-            if (to !in circles) continue
-            adjacent.getOrPut(from) { mutableSetOf() } += to
-            adjacent.getOrPut(to) { mutableSetOf() } += from
-        }
-    }
-    val seen = mutableSetOf<Int>()
-    val groups = mutableListOf<List<Int>>()
-    for (start in circles) {
-        if (!seen.add(start)) continue
-        val group = mutableListOf<Int>()
-        val queue = ArrayDeque<Int>()
-        queue.add(start)
-        queue.drain { node ->
-            group += node
-            for (next in adjacent[node].orEmpty()) {
-                if (seen.add(next)) addLast(next)
-            }
-        }
-        groups += group
-    }
-    return groups
 }

@@ -115,4 +115,38 @@ class LayoutValidationFlowTest : BaseGameCtxTest() {
             validateLayout(circle),
         )
     }
+
+    /**
+     * A one-way path from a splitter's branch into a second circle is not itself a circle, and the
+     * two circles must be reported separately instead of being merged across the path.
+     */
+    @Test
+    fun twoCirclesJoinedByAOneWayPathAreReportedSeparately() {
+        val circlesAndPath: List<LayoutEntity> =
+            listOf(
+                belt(-1, 0),
+                splitter(0, 0, EAST),
+                belt(1, 0),
+                belt(2, 0, NORTH),
+                belt(2, -1, WEST),
+                belt(1, -1, WEST),
+                belt(0, -1, WEST),
+                belt(-1, -1, SOUTH),
+                belt(1, 1),
+                belt(2, 1),
+                belt(3, 1),
+                belt(4, 1),
+                belt(5, 1, SOUTH),
+                belt(5, 2, WEST),
+                belt(4, 2, NORTH),
+            )
+
+        assertEquals(
+            listOf(
+                LayoutIssue("iron-ore belt loops back at (-1,-1)", Area(-1, -1, 4, 3)),
+                LayoutIssue("iron-ore belt loops back at (4,1)", Area(4, 1, 2, 2)),
+            ),
+            validateLayout(circlesAndPath),
+        )
+    }
 }
